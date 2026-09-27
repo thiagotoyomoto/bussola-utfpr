@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-spring-session
+      author: bussola
+      changes:
+        - sqlFile:
+            path: 001-spring-session.sql
+            relativeToChangelogFile: true
+            splitStatements: true
