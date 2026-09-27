@@ -1,9 +1,11 @@
 spring:
   application:
     name: bussola-api
+
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/bussola}
-    username: ${SPRING_DATASOURCE_USERNAME:bussola}
-    password: ${SPRING_DATASOURCE_PASSWORD:bussola}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
