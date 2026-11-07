@@ -1,39 +1,268 @@
 # Módulo `registry`
 
-Cadastro de instituições, departamentos, professores, disponibilidade para
-orientação de TCC e temas de TCC.
+Cadastro de organizações, unidades organizacionais, tipos de unidade
+organizacional, professores, disponibilidade para orientação de TCC e temas de
+TCC.
+
+> **Contrato planejado.** Este documento descreve o contrato-alvo do módulo após
+> a substituição de `institutions`/`departments` por
+> `organization`/`organizational_unit`. As rotas `/organization` e
+> `/organizational-unit` e os endpoints de tipos ainda **não estão
+> implementados**; até a conclusão das próximas tasks, o código em execução
+> continua expondo as rotas antigas baseadas em `/institution`, incluindo a rota
+> aninhada `/institution/{institution_id}/department`. A renomeação é uma
+> mudança _breaking_ e passa a valer quando a implementação for concluída.
+
+## Modelo
+
+O primeiro nível da estrutura é a própria **organização**, classificada por um
+`kind` fixo definido pelo sistema. Os níveis seguintes são **unidades
+organizacionais** hierárquicas, cujo tipo pertence a um catálogo configurável
+por organização.
+
+- `organization.kind` aceita os valores `university`, `research_center`,
+  `institute`, `college` e `other`.
+- O primeiro nível **não** é um tipo do catálogo. O catálogo começa nos tipos
+  configuráveis imediatamente abaixo da organização.
+- Organizações novas começam com o catálogo **vazio**. O primeiro tipo criado
+  deve ser raiz, isto é, sem `parent_type_id`; os demais podem referenciar um
+  tipo ativo da mesma organização.
+- A hierarquia do catálogo é definida por `parent_type_id` (por exemplo,
+  `Campus` → `Departamento` → `Curso`).
+- A hierarquia das instâncias é definida por `organizational_unit.parent_id`.
+  Quando `parent_id` é informado, o tipo da unidade-pai deve ser exatamente o
+  `parent_type_id` do tipo da nova unidade. Sem `parent_id`, a unidade fica
+  diretamente sob a organização e seu tipo deve ser raiz.
+- O nível de um tipo é derivado da cadeia de `parent_type_id`: tipos raiz têm
+  `level = 1`; cada filho tem `level = level do pai + 1`.
 
 ## Camadas
 
 ```text
 domain/      entidades, erros e portas (Store)
 app/         casos de uso e validação
-store/       adapter Postgres (institutions, academic_terms, departments,
-             professors, professor_tcc_availability, professor_tcc_themes)
+store/       adapter Postgres (organization, organizational_unit,
+             organizational_unit_type, academic_terms, professors,
+             professor_tcc_availability, professor_tcc_themes)
 transport/   handlers HTTP
 ```
 
 ## Endpoints
 
-### Instituições
-
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/institution` | Lista instituições ativas |
-| `GET` | `/institution/{institution_id}` | Busca uma instituição |
-| `POST` | `/institution` | Cria uma instituição (`{"name":"..."}`) |
-| `PATCH` | `/institution/{institution_id}` | Atualiza uma instituição (`{"name":"..."}`) |
+| `GET` | `/organization` | Lista organizações ativas |
+| `GET` | `/organization/{organization_id}` | Busca uma organização |
+| `POST` | `/organization` | Cria uma organização |
+| `PATCH` | `/organization/{organization_id}` | Atualiza uma organização |
+| `GET` | `/organization/{organization_id}/organizational-unit-type` | Lista o catálogo de tipos |
+| `POST` | `/organization/{organization_id}/organizational-unit-type` | Cria um tipo |
+| `DELETE` | `/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}` | Remove um tipo (soft delete) |
+| `GET` | `/organization/{organization_id}/organizational-unit` | Lista unidades organizacionais |
+| `GET` | `/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Busca uma unidade |
+| `POST` | `/organization/{organization_id}/organizational-unit` | Cria uma unidade |
+| `PATCH` | `/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Atualiza uma unidade |
+| `GET` | `/organization/{organization_id}/academic-term` | Lista períodos letivos |
+| `GET` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Busca um período letivo |
+| `POST` | `/organization/{organization_id}/academic-term` | Cria um período letivo |
+| `PATCH` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
+| `GET` | `/professor` | Lista professores |
+| `GET` | `/professor/{professor_id}` | Busca um professor |
+| `POST` | `/professor` | Cria um professor |
+| `PATCH` | `/professor/{professor_id}` | Atualiza um professor |
+| `GET` | `/professor/{professor_id}/theme` | Lista temas do professor |
+| `GET` | `/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
+| `POST` | `/professor/{professor_id}/theme` | Cria um tema |
+| `PATCH` | `/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
+
+### Rotas renomeadas
+
+| Rota anterior | Nova rota |
+| --- | --- |
+| `/institution` | `/organization` |
+| `/institution/{institution_id}` | `/organization/{organization_id}` |
+| `/institution/{institution_id}/academic-term` | `/organization/{organization_id}/academic-term` |
+| `/institution/{institution_id}/department` | `/organization/{organization_id}/organizational-unit` |
+| `/institution/{institution_id}/department/{department_id}` | `/organization/{organization_id}/organizational-unit/{organizational_unit_id}` |
+
+Os endpoints de professor e de tema mantêm os caminhos, mas o campo
+`department_id` passa a se chamar `organizational_unit_id`.
+
+### Organizações
+
+Campos do contrato:
+
+- `kind` (obrigatório): um dos valores fixos listados em [Modelo](#modelo);
+- `name` (obrigatório): normalizado com `trim`, não pode ficar vazio;
+- `acronym` (opcional): normalizado com `trim`, no máximo 60 caracteres;
+- `description` (opcional): normalizada com `trim`.
+
+Exemplo de criação:
+
+```json
+{
+  "kind": "university",
+  "name": "Universidade Tecnológica Federal do Paraná",
+  "acronym": "UTFPR",
+  "description": "Instituição federal de ensino superior"
+}
+```
+
+Resposta (`201 Created`, com `Location: /organization/{organization_id}`):
+
+```json
+{
+  "id": "0190f3a4-7b2c-7d1e-8f00-112233445566",
+  "kind": "university",
+  "name": "Universidade Tecnológica Federal do Paraná",
+  "acronym": "UTFPR",
+  "description": "Instituição federal de ensino superior",
+  "created_at": "2026-11-07T12:00:00Z",
+  "updated_at": null
+}
+```
+
+O `PATCH` exige ao menos um campo e aceita `kind`, `name`, `acronym` e
+`description`; `kind` e `name`, quando informados, seguem as mesmas validações da
+criação. O `GET /organization` lista apenas organizações ativas.
+
+### Tipos de unidade organizacional
+
+O catálogo é sempre consultado no contexto de uma organização. O `GET` devolve
+um objeto com `organization_id`, `organization_kind` e `items`, e não uma lista
+direta.
+
+```json
+{
+  "organization_id": "0190f3a4-7b2c-7d1e-8f00-112233445566",
+  "organization_kind": "university",
+  "items": [
+    {
+      "id": "0190f3a4-7b2c-7d1e-8f00-112233445567",
+      "organization_id": "0190f3a4-7b2c-7d1e-8f00-112233445566",
+      "name": "Campus",
+      "parent_type_id": null,
+      "level": 1,
+      "created_at": "2026-11-07T12:00:00Z",
+      "updated_at": null
+    },
+    {
+      "id": "0190f3a4-7b2c-7d1e-8f00-112233445568",
+      "organization_id": "0190f3a4-7b2c-7d1e-8f00-112233445566",
+      "name": "Departamento",
+      "parent_type_id": "0190f3a4-7b2c-7d1e-8f00-112233445567",
+      "level": 2,
+      "created_at": "2026-11-07T12:00:00Z",
+      "updated_at": null
+    }
+  ]
+}
+```
+
+Regras do contrato:
+
+- `items` é sempre uma lista; quando não há tipos ativos, retorna `[]`.
+- Apenas tipos ativos (`deleted_at IS NULL`) da organização são listados.
+- `level` é calculado pela cadeia de `parent_type_id`; a ordenação é por
+  `level`, `name` e `id`.
+- `POST` recebe `{"name":"...","parent_type_id":"..."}`. `parent_type_id` é
+  opcional; quando omitido, o tipo é raiz.
+- `name` é obrigatório, normalizado com `trim`, com no máximo 120 caracteres.
+- Nomes ativos são únicos por organização, sem diferenciar maiúsculas e
+  minúsculas. O mesmo nome é permitido em organizações diferentes.
+- `POST` responde `201 Created` com `Location:
+  /organization/{organization_id}/organizational-unit-type/{id}`.
+- `DELETE` não recebe corpo e responde `204 No Content` em sucesso.
+
+Criação de um tipo raiz (`Campus`):
+
+```bash
+ORG_ID=0190f3a4-7b2c-7d1e-8f00-112233445566
+
+curl -i -X POST "http://localhost:8080/organization/$ORG_ID/organizational-unit-type" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Campus"}'
+```
+
+Criação de um tipo filho (`Departamento` com pai `Campus`):
+
+```bash
+CAMPUS_TYPE_ID=0190f3a4-7b2c-7d1e-8f00-112233445567
+
+curl -i -X POST "http://localhost:8080/organization/$ORG_ID/organizational-unit-type" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Departamento","parent_type_id":"'"$CAMPUS_TYPE_ID"'"}'
+```
+
+Listagem do catálogo:
+
+```bash
+curl "http://localhost:8080/organization/$ORG_ID/organizational-unit-type"
+```
+
+Exclusão de um tipo sem unidades e sem filhos ativos:
+
+```bash
+# ID de um tipo independente dos exemplos anteriores, sem unidades e sem filhos.
+UNUSED_TYPE_ID=0190f3a4-7b2c-7d1e-8f00-112233445571
+
+curl -i -X DELETE \
+  "http://localhost:8080/organization/$ORG_ID/organizational-unit-type/$UNUSED_TYPE_ID"
+```
+
+A exclusão é **soft delete**: grava `deleted_at`/`updated_at`, o tipo deixa de
+aparecer na listagem e não pode mais ser usado como pai. Não há endpoint de
+restauração. A exclusão é bloqueada com `409 Conflict` quando o tipo está em uso
+por unidade ativa ou possui tipo-filho ativo. A migração cria o tipo raiz
+`Departamento` apenas para organizações já existentes; organizações criadas pela
+API começam sem tipos e precisam do primeiro tipo raiz criado manualmente.
+
+### Unidades organizacionais
+
+Campos do contrato:
+
+- `type_id` (obrigatório na criação): tipo ativo do catálogo da organização;
+- `parent_id` (opcional): unidade-pai da mesma organização;
+- `name` (obrigatório): normalizado com `trim`;
+- `acronym` (opcional): normalizado com `trim`, no máximo 60 caracteres;
+- `description` (opcional): normalizada com `trim`.
+
+Exemplo de criação:
+
+```json
+{
+  "type_id": "0190f3a4-7b2c-7d1e-8f00-112233445568",
+  "parent_id": "0190f3a4-7b2c-7d1e-8f00-112233445569",
+  "name": "Departamento de Informática",
+  "acronym": "DAINF",
+  "description": "Departamento vinculado ao Campus Curitiba"
+}
+```
+
+Regras do contrato:
+
+- `type_id` inexistente, removido ou de outra organização retorna `404 Not
+  Found`.
+- Quando `parent_id` é informado, a unidade-pai precisa existir na mesma
+  organização e seu `type_id` deve ser igual ao `parent_type_id` do tipo da nova
+  unidade; caso contrário, retorna `400 Bad Request`.
+- Quando `parent_id` é omitido, o tipo da nova unidade deve ser raiz
+  (`parent_type_id` nulo); caso contrário, retorna `400 Bad Request`.
+- O `PATCH` desta entrega altera apenas `name`. `type_id` e `parent_id` são
+  imutáveis depois da criação e não há endpoint para mover uma unidade na
+  hierarquia.
 
 ### Períodos letivos (`AcademicTerm`)
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/institution/{institution_id}/academic-term` | Lista períodos letivos |
-| `GET` | `/institution/{institution_id}/academic-term/{academic_term_id}` | Busca um período |
-| `POST` | `/institution/{institution_id}/academic-term` | Cria um período letivo |
-| `PATCH` | `/institution/{institution_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
+| `GET` | `/organization/{organization_id}/academic-term` | Lista períodos letivos |
+| `GET` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Busca um período |
+| `POST` | `/organization/{organization_id}/academic-term` | Cria um período letivo |
+| `PATCH` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
 
-Exemplo de criação:
+O vínculo passa a ser `organization_id` (antes `institution_id`). Exemplo de
+criação:
 
 ```json
 {
@@ -45,14 +274,8 @@ Exemplo de criação:
 }
 ```
 
-### Departamentos
-
-| Método | Rota | Descrição |
-| --- | --- | --- |
-| `GET` | `/institution/{institution_id}/department` | Lista departamentos |
-| `GET` | `/institution/{institution_id}/department/{department_id}` | Busca um departamento |
-| `POST` | `/institution/{institution_id}/department` | Cria um departamento (`{"name":"..."}`) |
-| `PATCH` | `/institution/{institution_id}/department/{department_id}` | Atualiza um departamento (`{"name":"..."}`) |
+`year` deve estar entre 1900 e 9999, `term` entre 1 e 4, `starts_on` e `ends_on`
+usam o formato `AAAA-MM-DD` e `ends_on` deve ser posterior a `starts_on`.
 
 ### Professores
 
@@ -67,10 +290,10 @@ Exemplo de criação:
 
 ```json
 {
-  "department_id": "018f...",
+  "organizational_unit_id": "0190f3a4-7b2c-7d1e-8f00-112233445569",
   "full_name": "Nome Completo",
   "availability": {
-    "academic_term_id": "018f...",
+    "academic_term_id": "0190f3a4-7b2c-7d1e-8f00-112233445570",
     "available": true,
     "max_students": 3,
     "notes": "Preferência por TCC 1"
@@ -78,10 +301,13 @@ Exemplo de criação:
 }
 ```
 
-A disponibilidade é única por par **professor + período letivo**, permitindo
-manter o histórico por semestre. A resposta do professor expõe `availabilities`
-como lista. Para atualizar uma disponibilidade existente, envie o
-`academic_term_id` correspondente no `PATCH /professor/{professor_id}`.
+O campo `department_id` é substituído por `organizational_unit_id` na requisição
+e na resposta. A disponibilidade é única por par **professor + período letivo**,
+permitindo manter o histórico por semestre. A resposta do professor expõe
+`availabilities` como lista. Para atualizar uma disponibilidade existente, envie
+o `academic_term_id` correspondente no `PATCH /professor/{professor_id}`;
+`academic_term_id` é obrigatório dentro de `availability` e `max_students` não
+pode ser negativo quando informado.
 
 ### Temas de TCC
 
@@ -92,8 +318,37 @@ como lista. Para atualizar uma disponibilidade existente, envie o
 | `POST` | `/professor/{professor_id}/theme` | Cria um tema |
 | `PATCH` | `/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
 
+Os temas continuam vinculados ao professor. `POST` exige `title`; `description`
+é opcional e `active` é opcional na criação. Em ambos os campos de texto, os
+valores são normalizados com `trim`. O `PATCH` exige ao menos um campo entre
+`title`, `description` e `active`.
+
+## Normalização e validação
+
+- Todos os campos de texto (`name`, `acronym`, `description`, `full_name`,
+  `title`, `notes`) são normalizados com `trim` antes da persistência.
+- Campos obrigatórios não podem ficar vazios após o `trim`.
+- Limites de tamanho: `name` de organização e de unidade com até 255
+  caracteres; `acronym` com até 60; `name` de tipo com até 120.
+- `kind` de organização é validado contra a lista fixa
+  `university`, `research_center`, `institute`, `college`, `other`.
+- UUIDs inválidos em corpo ou caminho retornam `400 Bad Request`.
+
 ## Erros
 
-- `400 Bad Request`: JSON inválido, UUID inválido ou campo obrigatório ausente.
-- `404 Not Found`: instituição, período letivo, departamento, professor ou tema inexistente.
-- `409 Conflict`: violação de unicidade/chave estrangeira.
+- `400 Bad Request`: JSON inválido, UUID inválido, nome vazio, `kind`
+  desconhecido, `parent_type_id` inválido, `type_id` ausente ou combinação
+  inconsistente de `parent_id` com o tipo.
+- `404 Not Found`: organização inexistente; tipo inexistente, removido ou de
+  outra organização; período letivo, unidade, professor ou tema inexistente.
+- `409 Conflict`: nome de tipo duplicado na mesma organização; tipo em uso por
+  unidade ativa; tipo com tipo-filho ativo; violação de unicidade ou de chave
+  estrangeira no fluxo correspondente.
+- `500 Internal Server Error`: falhas inesperadas.
+
+## Observações
+
+- A renomeação da API é uma mudança _breaking_: as rotas antigas baseadas em
+  `/institution`, incluindo a rota aninhada de departamentos
+  (`/institution/{institution_id}/department`), deixarão de ser registradas
+  quando a implementação for concluída.
