@@ -1,7 +1,13 @@
 services:
-  postgres:
+  postgresql:
     image: postgres:18-alpine
+    hostname: postgresql
     mem_limit: 500m
+    # Usa o nosso postgresql.conf (defaults da imagem + conf.d).
+    command:
+      - "postgres"
+      - "-c"
+      - "config_file=/etc/postgresql/postgresql.conf"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -9,12 +15,183 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - postgresql-data:/var/lib/postgresql
+      - ./docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./docker/postgres/conf.d:/etc/postgresql/conf.d:ro
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  solr:
+    image: solr:10.0.0-slim
+    hostname: solr
+    ports:
+      - "8983:8983"
+    command: ["solr-precreate", "bussola"]
+    volumes:
+      - solr-data:/var/solr
+
+  fuseki:
+    build:
+      context: .
+      dockerfile: docker/fuseki/Dockerfile
+    hostname: fuseki
+    ports:
+      - "3030:3030"
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -Djava.io.tmpdir=/tmp"
+      FUSEKI_DATA_DIR: /fuseki/databases/bussola
+      FUSEKI_ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:-change-me-admin}
+      FUSEKI_SERVICE_PASSWORD: ${FUSEKI_SERVICE_PASSWORD:-change-me-service}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3030/$/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - fuseki-data:/fuseki/databases
+      - fuseki-run:/fuseki/run
+
+  rabbitmq:
+    image: rabbitmq:4.3.6-management
+    hostname: rabbitmq
+    ports:
+      - "15672:15672"
+      - "5672:5672"
+    environment:
+      - RABBITMQ_ENABLED_PLUGINS_FILE=/etc/rabbitmq/extensions.conf
+    volumes:
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./docker/rabbitmq/extensions.conf:/etc/rabbitmq/extensions.conf:ro
+      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - rabbitmq-data:/var/lib/rabbitmq:z
+    healthcheck:
+      test: rabbitmq-diagnostics ping
+      interval: 60s
+      timeout: 5s
+      retries: 2
+      start_period: 30s
+      start_interval: 10s
+
+  debezium:
+    image: quay.io/debezium/server:3.0.0.Final
+    hostname: debezium
+    mem_limit: 800m
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+    environment:
+      # Credenciais do banco iguais as do servico postgresql.
+      DEBEZIUM_SOURCE_DATABASE_USER: ${POSTGRES_USER:-postgres}
+      DEBEZIUM_SOURCE_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DEBEZIUM_SOURCE_DATABASE_DBNAME: ${POSTGRES_DB:-postgres}
+      # HOME e tmp gravaveis no container (read_only: true).
+      HOME: /tmp
+      JAVA_TOOL_OPTIONS: "-Djava.io.tmpdir=/tmp"
+      # Habilita o JMX exporter (config/metrics.yml) em /metrics para o otel-collector.
+      JMX_EXPORTER_PORT: 8778
+    volumes:
+      - ./docker/debezium/application.properties:/debezium/config/application.properties:ro
+      - debezium-data:/debezium/data:z
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/q/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  grafana:
+    image: docker.io/grafana/grafana
+    hostname: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana:z
+    depends_on:
+      - victoria-metrics
+      - victoria-logs
+      - victoria-traces
+
+  victoria-metrics:
+    image: docker.io/victoriametrics/victoria-metrics:v1.153.0
+    hostname: victoria-metrics
+    ports:
+      - "8428:8428"
+    volumes:
+      - victoria-metrics-data:/victoria-metrics-data
+
+  victoria-logs:
+    image: docker.io/victoriametrics/victoria-logs:v1.53.0
+    hostname: victorialogs
+    ports:
+      - "9428:9428"
+    volumes:
+      - victoria-logs-data:/victoria-logs-data
+
+  victoria-traces:
+    image: docker.io/victoriametrics/victoria-traces:v0.12.0
+    hostname: victoriatraces
+    ports:
+      - "10428:10428"
+    volumes:
+      - victoria-traces-data:/victoria-traces-data
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.129.1
+    volumes:
+      - ./docker/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    depends_on:
+      - victoria-metrics
+
+  postgres-exporter:
+    image: docker.io/prometheuscommunity/postgres-exporter:v0.20.1
+    hostname: postgres-exporter
+    command:
+      - "--config.file=/etc/postgres-exporter/config.yaml"
+      - "--collector.stat_statements"
+      - "--collector.stat_statements.exclude_users=exporter"
+    volumes:
+      - ./docker/postgres-exporter/config.yaml:/etc/postgres-exporter/config.yaml:ro
+    ports:
+      - "9187:9187"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+
 volumes:
-  postgres-data:
+  postgresql-data:
+  solr-data:
+  fuseki-data:
+  fuseki-run:
+  rabbitmq-data:
+  grafana-data:
+  victoria-metrics-data:
+  victoria-logs-data:
+  victoria-traces-data:
+  debezium-data:

@@ -1,0 +1,11 @@
+# Contexto de build do Fuseki (docker/fuseki/Dockerfile).
+# O repositorio inteiro tem centenas de MB (node_modules, .devenv, target),
+# mas a imagem so precisa das ontologias, da ontologia BrCris e dos configs.
+**
+!data/
+!data/ontologies/
+!data/ontologies/**
+!ontology.rdf
+!docker/
+!docker/fuseki/
+!docker/fuseki/**

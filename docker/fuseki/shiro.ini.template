@@ -1,0 +1,29 @@
+# Template do shiro.ini do Fuseki.
+#
+# O entrypoint.sh substitui @FUSEKI_ADMIN_PASSWORD@ e
+# @FUSEKI_SERVICE_PASSWORD@ e gera /tmp/shiro.ini antes de subir o servidor.
+# As senhas vem das variaveis de ambiente FUSEKI_ADMIN_PASSWORD e
+# FUSEKI_SERVICE_PASSWORD (definidas no compose.yaml / .env).
+#
+# Regras (o primeiro padrao que casa vence):
+#   - admin   (papeis `admins` + `datasets`) : administracao em /$/** e datasets.
+#   - service (papel `datasets`)             : somente datasets, para o back-end.
+#
+# Observacao: o filtro `roles[...]` do Shiro exige TODOS os papeis listados
+# (semantica AND). Por isso os dois usuarios compartilham o papel `datasets`
+# em vez de usar algo como `roles[services,admins]`, que negaria ambos.
+#
+# Os endpoints de diagnostico seguem anonimos (/usa /$/ping no healthcheck).
+[users]
+admin=@FUSEKI_ADMIN_PASSWORD@,admins,datasets
+service=@FUSEKI_SERVICE_PASSWORD@,datasets
+
+[urls]
+# Diagnostico publico (healthcheck e metricas).
+/$/ping    = anon
+/$/server  = anon
+/$/metrics = anon
+# Administracao (stats, datasets, painel): apenas admin.
+/$/** = authcBasic,roles[admins]
+# Datasets (SPARQL query/update e Graph Store Protocol): admin e service.
+/** = authcBasic,roles[datasets]

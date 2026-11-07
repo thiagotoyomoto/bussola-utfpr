@@ -1,0 +1,46 @@
+{
+  "vhosts": [
+    { "name": "/" }
+  ],
+  "users": [
+    { "name": "guest", "password": "guest", "tags": "administrator" },
+    { "name": "debezium", "password": "change-me-debezium", "tags": "management" }
+  ],
+  "permissions": [
+    { "user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
+    { "user": "debezium", "vhost": "/", "configure": "^$", "write": ".*", "read": "^$" }
+  ],
+  "exchanges": [
+    {
+      "name": "cdc",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    { "name": "cdc.all", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "cdc.ids", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+  ],
+  "bindings": [
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.all",
+      "destination_type": "queue",
+      "routing_key": "bussola.#",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.ids",
+      "destination_type": "queue",
+      "routing_key": "bussola.ids.#",
+      "arguments": {}
+    }
+  ]
+}

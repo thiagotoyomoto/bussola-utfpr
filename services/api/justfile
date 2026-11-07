@@ -1,0 +1,34 @@
+default:
+    just --list
+
+# Sobe a API.
+run:
+    go run ./cmd/api
+
+# Sobe a API com hot reload (air).
+dev:
+    air
+
+# Compila o binário da API em bin/api.
+build:
+    CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
+
+# Gerencia migrations. Sem argumento, lista as ações disponíveis.
+migrate *args:
+    @bash ./scripts/migrate.sh {{args}}
+
+# Roda os testes.
+test:
+    go test ./...
+
+# Roda os testes com o detector de corrida.
+test-race:
+    go test -race ./...
+
+# Instala o driver do Playwright (uma vez) usado pelo módulo lattes.
+playwright-install:
+    bash ./scripts/playwright-install.sh
+
+# Importa a UTFPR, o Departamento de Informática e os professores (idempotente).
+import-utfpr-staff *args:
+    go run ./cmd/import-utfpr-staff {{args}}

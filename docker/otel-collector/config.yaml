@@ -1,0 +1,49 @@
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: rabbitmq
+          scrape_interval: 15s
+          static_configs:
+            - targets: ["rabbitmq:15692"]
+        - job_name: postgresql
+          scrape_interval: 15s
+          metrics_path: /probe
+          params:
+            auth_module: [postgresql_local]
+          static_configs:
+            - targets: ["postgresql:5432/postgres"]
+          relabel_configs:
+            - source_labels: [__address__]
+              target_label: __param_target
+            - source_labels: [__param_target]
+              target_label: instance
+            - target_label: __address__
+              replacement: postgres-exporter:9187
+        - job_name: solr
+          scrape_interval: 15s
+          metrics_path: /solr/admin/metrics
+          params:
+            wt: [prometheus]
+          static_configs:
+            - targets: ["solr:8983"]
+        - job_name: fuseki
+          scrape_interval: 15s
+          metrics_path: /$/metrics
+          static_configs:
+            - targets: ["fuseki:3030"]
+        - job_name: debezium
+          scrape_interval: 15s
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["debezium:8778"]
+
+exporters:
+  otlphttp/victoriametrics:
+    metrics_endpoint: http://victoria-metrics:8428/opentelemetry/v1/metrics
+
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      exporters: [otlphttp/victoriametrics]

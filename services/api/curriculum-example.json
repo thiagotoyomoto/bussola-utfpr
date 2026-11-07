@@ -1,0 +1,1146 @@
+{
+  "projects": [
+    {
+      "title": "Latin American Open Data for gender equality policies focusing on leadership in STEM",
+      "nature": "Pesquisa",
+      "period": "2022 - 2025",
+      "status": "Concluído",
+      "details": "Descrição: O projeto é resultado do esforço de sete instituições de ensino superior, representando Brasil, Bolívia e Peru, e de um conjunto e pesquisadoras/es destas IES. O principal objetivo do projeto é contribuir para a geração e uso de dados abertos (OpenData) conectados, comparáveis entre países, avaliando políticas e intervenções que visem reduzir a lacuna de gênero em STEM - Ciências, Tecnologia, Engenharia e Matemática. Isso será feito em uma discussão pública destinada a aumentar o número de mulheres líderes em universidades, indústrias e instituições públicas; a promover o desenvolvimento de aplicativos móveis e web baseados em dados abertos; e aumentar a consciência da importância das mulheres em STEM. O projeto é financiado pelo International Development Research Centre (IDRC), que tem sede em Ottawa, no Canadá, e gerenciado via Fundação Uniselva, com execução prevista até 2025. O projeto é regido pelo convênio IDCR-UFMT-UNISELVA (Grant Agreement for Grant No. 109798-001m) e a parceria entre as instituições se dá via Acordo Específico de Cooperação da REDE DE PESQUISA, ENSINO E EXTENSÃO EM EDUCAÇÃO E TECNOLOGIAS ENTRE BRASIL, BOLÍVIA E PERU, rede de pesquisa intitulada ELLAS (Equality in Leadership for Latin American STEM). Organizações parceiras: - Universidade Federal de Mato Grosso (Brasil) - Universidad de Lima (Peru) - Universidade Tecnológica Federal do Paraná (Brazil) - Universidade Federal Fluminense (Brazil) - Universidade Federal Santa Catarina (Brazil) - Universidad Mayor de San Andrés (Bolivia) - Universidad Católica Boliviana San Pablo (Bolivia) Links: https://www.idrc.ca/en/news/gender-stem-research-initiative-announcement-projects https://idrc.ca/en/project/latin-american-open-data-gender-equality-policies-focusing-leadership-stem.. Situação: Concluído; Natureza: Pesquisa. Integrantes: Rita Cristina Galarraga Berardi - Integrante / José Viterbo - Integrante / Silvia Amelia Bim - Integrante / Cristiano Maciel - Coordenador / Patricia Cabero Tapia - Integrante / Luciana Frigo - Integrante / Eunice Nunes - Integrante / Luciana Cardoso de Castro Salgado - Integrante / Vinícius Carvalho Pereira - Integrante / Nadia Rodriguez - Integrante / Boris Branisa Caballero - Integrante / Guilhermo Davila - Integrante / Raquel de Barros Pinto Miguel - Integrante / Karen da Silva Figueiredo Medeiros Ribeiro - Integrante / Elizabeth Jimenez - Integrante. Financiador(es): International Development Research Center - Cooperação. Número de produções C, T & A: 1 / Número de orientações: 1",
+      "funders": "International Development Research Center - Cooperação",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "José Viterbo",
+          "role": "Integrante"
+        },
+        {
+          "name": "Silvia Amelia Bim",
+          "role": "Integrante"
+        },
+        {
+          "name": "Cristiano Maciel",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Patricia Cabero Tapia",
+          "role": "Integrante"
+        },
+        {
+          "name": "Luciana Frigo",
+          "role": "Integrante"
+        },
+        {
+          "name": "Eunice Nunes",
+          "role": "Integrante"
+        },
+        {
+          "name": "Luciana Cardoso de Castro Salgado",
+          "role": "Integrante"
+        },
+        {
+          "name": "Vinícius Carvalho Pereira",
+          "role": "Integrante"
+        },
+        {
+          "name": "Nadia Rodriguez",
+          "role": "Integrante"
+        },
+        {
+          "name": "Boris Branisa Caballero",
+          "role": "Integrante"
+        },
+        {
+          "name": "Guilhermo Davila",
+          "role": "Integrante"
+        },
+        {
+          "name": "Raquel de Barros Pinto Miguel",
+          "role": "Integrante"
+        },
+        {
+          "name": "Karen da Silva Figueiredo Medeiros Ribeiro",
+          "role": "Integrante"
+        },
+        {
+          "name": "Elizabeth Jimenez",
+          "role": "Integrante"
+        }
+      ],
+      "category": "research",
+      "description": "O projeto é resultado do esforço de sete instituições de ensino superior, representando Brasil, Bolívia e Peru, e de um conjunto e pesquisadoras/es destas IES. O principal objetivo do projeto é contribuir para a geração e uso de dados abertos (OpenData) conectados, comparáveis entre países, avaliando políticas e intervenções que visem reduzir a lacuna de gênero em STEM - Ciências, Tecnologia, Engenharia e Matemática. Isso será feito em uma discussão pública destinada a aumentar o número de mulheres líderes em universidades, indústrias e instituições públicas; a promover o desenvolvimento de aplicativos móveis e web baseados em dados abertos; e aumentar a consciência da importância das mulheres em STEM. O projeto é financiado pelo International Development Research Centre (IDRC), que tem sede em Ottawa, no Canadá, e gerenciado via Fundação Uniselva, com execução prevista até 2025. O projeto é regido pelo convênio IDCR-UFMT-UNISELVA (Grant Agreement for Grant No. 109798-001m) e a parceria entre as instituições se dá via Acordo Específico de Cooperação da REDE DE PESQUISA, ENSINO E EXTENSÃO EM EDUCAÇÃO E TECNOLOGIAS ENTRE BRASIL, BOLÍVIA E PERU, rede de pesquisa intitulada ELLAS (Equality in Leadership for Latin American STEM). Organizações parceiras: - Universidade Federal de Mato Grosso (Brasil) - Universidad de Lima (Peru) - Universidade Tecnológica Federal do Paraná (Brazil) - Universidade Federal Fluminense (Brazil) - Universidade Federal Santa Catarina (Brazil) - Universidad Mayor de San Andrés (Bolivia) - Universidad Católica Boliviana San Pablo (Bolivia) Links: https://www.idrc.ca/en/news/gender-stem-research-initiative-announcement-projects https://idrc.ca/en/project/latin-american-open-data-gender-equality-policies-focusing-leadership-stem",
+      "production_count": 1
+    },
+    {
+      "title": "Smart city concepts in Curitiba low-carbon transport and mobility in a digital society",
+      "nature": "Pesquisa",
+      "period": "2020 - 2023",
+      "status": "Concluído",
+      "details": "Descrição: The Project Smart City Concepts in Curitiba ? low-carbon transport and mobility in a digital society (henceforth the Project) explores aspects of the transformational change needed to make urban transport and mobility more energy efficient and low-carbon. We propose to address the challenges of system shifts with particular emphasis on mobility of people and transport of goods. In addition, we explore the opportunities opened by new technologies for data sourcing and analysis, and the support they can provide to promote sustainable mobility pathways... Situação: Concluído; Natureza: Pesquisa. Alunos envolvidos: Graduação: (2) / Mestrado profissional: (1) / Doutorado: (2) . Integrantes: Rita Cristina Galarraga Berardi - Integrante / Keiko Verônica Ono Fonseca - Coordenador / Thiago Silva - Integrante / Luiz Celso Gomes Jr - Integrante / Nádia Kozievitch - Integrante / Ricardo Lüders - Integrante / Alexandre A. P. Pohl - Integrante / Luis C. E. Bona - Integrante / Semida Silveira - Integrante / Marcelo de Oliveira Rosa - Integrante / Myriam Delgado - Integrante / Juliana de Santi - Integrante / Daniel Fernando - Integrante. Financiador(es): Vinnova - Cooperação. Número de produções C, T & A: 7",
+      "funders": "Vinnova - Cooperação",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Keiko Verônica Ono Fonseca",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Thiago Silva",
+          "role": "Integrante"
+        },
+        {
+          "name": "Luiz Celso Gomes Jr",
+          "role": "Integrante"
+        },
+        {
+          "name": "Nádia Kozievitch",
+          "role": "Integrante"
+        },
+        {
+          "name": "Ricardo Lüders",
+          "role": "Integrante"
+        },
+        {
+          "name": "Alexandre A. P. Pohl",
+          "role": "Integrante"
+        },
+        {
+          "name": "Luis C. E. Bona",
+          "role": "Integrante"
+        },
+        {
+          "name": "Semida Silveira",
+          "role": "Integrante"
+        },
+        {
+          "name": "Marcelo de Oliveira Rosa",
+          "role": "Integrante"
+        },
+        {
+          "name": "Myriam Delgado",
+          "role": "Integrante"
+        },
+        {
+          "name": "Juliana de Santi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Daniel Fernando",
+          "role": "Integrante"
+        }
+      ],
+      "category": "research",
+      "description": "The Project Smart City Concepts in Curitiba ? low-carbon transport and mobility in a digital society (henceforth the Project) explores aspects of the transformational change needed to make urban transport and mobility more energy efficient and low-carbon. We propose to address the challenges of system shifts with particular emphasis on mobility of people and transport of goods. In addition, we explore the opportunities opened by new technologies for data sourcing and analysis, and the support they can provide to promote sustainable mobility pathways",
+      "production_count": 7,
+      "students_involved": "Graduação: (2) / Mestrado profissional: (1) / Doutorado: (2)"
+    },
+    {
+      "title": "Plataforma de integração de dados governamentais baseada em ontologias para auxílio à tomada de decisão",
+      "nature": "Pesquisa",
+      "period": "2017 - 2020",
+      "status": "Concluído",
+      "details": "Descrição: A lei de acesso à informação trouxe para o alcance da sociedade e dos governantes uma organização e acesso a dados governamentais com potencial de tomada de decisão muito expressivo. A utilização de dados abertos integrados entre si ou até mesmo com outros dados não abertos pode trazer uma visão estratégica sobre os problemas que envolvem as cidades e as suas comunidades. Esta visão pode ocorrer por meio de simples análises estatísticas ou mineração de dados ou até mesmo com a criação de indicadores. Porém, o uso de fontes de dados heterogêneas revela um desafio para a integração, pois não há controle sobre o formato de dados das fontes que podem ser como csv, dados não estruturados ou até mesmo como dados provenientes de sensores que possuem características diferenciadas como velocidade e volatilidade. Ontologias oferecem uma interoperabilidade semântica para interpretações não ambíguas de dados. Uma anotação semântica pode oferecer informações sobre o que o dado representa, qual a sua fonte, como pode ser relacionado a outros dados e como um dado pode ser processado e interpretado (BARNAGHI et al., 2012). Se considerado o contexto de Internet das coisas (IoT), uma anotação semântica faz sentido para combinar streams de dados com outros tipos de dados e criar diferentes percepções do ambiente ou integrar os novos dados com dados já existentes em outras aplicações (SHETH, 2011). Portanto, o problema é a integração de diferentes tipos de fontes de dados em uma arquitetura que considera ontologias para que os dados possuam uma semântica independente de sua fonte, e assim tornar o processo de decisão mais unificado. Mais particularmente, para o problema de integração baseada em ontologias, decorrem questões tais como: 1. Quais ontologias devem ser utilizadas para a integração? 2. Como definir ontologias para dados voláteis? 3. Como manter a proveniência dos dados após sua integração? 4. Como integrar dados de diferentes domínios guardando o rationale da integração? 5. Uma vez integrados os dados, como disponibilizar como dado aberto para possíveis tomadas de decisão?. Situação: Concluído; Natureza: Pesquisa. Alunos envolvidos: Graduação: (1) / Mestrado acadêmico: (2) . Integrantes: Rita Cristina Galarraga Berardi - Coordenador.",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Coordenador"
+        }
+      ],
+      "category": "research",
+      "description": "A lei de acesso à informação trouxe para o alcance da sociedade e dos governantes uma organização e acesso a dados governamentais com potencial de tomada de decisão muito expressivo. A utilização de dados abertos integrados entre si ou até mesmo com outros dados não abertos pode trazer uma visão estratégica sobre os problemas que envolvem as cidades e as suas comunidades. Esta visão pode ocorrer por meio de simples análises estatísticas ou mineração de dados ou até mesmo com a criação de indicadores. Porém, o uso de fontes de dados heterogêneas revela um desafio para a integração, pois não há controle sobre o formato de dados das fontes que podem ser como csv, dados não estruturados ou até mesmo como dados provenientes de sensores que possuem características diferenciadas como velocidade e volatilidade. Ontologias oferecem uma interoperabilidade semântica para interpretações não ambíguas de dados. Uma anotação semântica pode oferecer informações sobre o que o dado representa, qual a sua fonte, como pode ser relacionado a outros dados e como um dado pode ser processado e interpretado (BARNAGHI et al., 2012). Se considerado o contexto de Internet das coisas (IoT), uma anotação semântica faz sentido para combinar streams de dados com outros tipos de dados e criar diferentes percepções do ambiente ou integrar os novos dados com dados já existentes em outras aplicações (SHETH, 2011). Portanto, o problema é a integração de diferentes tipos de fontes de dados em uma arquitetura que considera ontologias para que os dados possuam uma semântica independente de sua fonte, e assim tornar o processo de decisão mais unificado. Mais particularmente, para o problema de integração baseada em ontologias, decorrem questões tais como: 1. Quais ontologias devem ser utilizadas para a integração? 2. Como definir ontologias para dados voláteis? 3. Como manter a proveniência dos dados após sua integração? 4. Como integrar dados de diferentes domínios guardando o rationale da integração? 5. Uma vez integrados os dados, como disponibilizar como dado aberto para possíveis tomadas de decisão?",
+      "students_involved": "Graduação: (1) / Mestrado acadêmico: (2)"
+    },
+    {
+      "title": "A web 2.0 e seus impactos nas organizações e sociedade",
+      "nature": "Pesquisa",
+      "period": "2017 - 2020",
+      "status": "Concluído",
+      "details": "Descrição: A Web 2.0 considera os usuários como geradores de conteúdo e não apenas consumidores de informações na web. O objetivo deste projeto é desenvolver um entendimento sobre como o uso da web 2.0 pode ter impacto nas relações organizacionais e na própria sociedade. O entendimento sobre a inserção da internet como uma ferramenta de geração de informações e conhecimento pode gerar mecanismos de sucessos para novos negócios e até mesmo criar novos conceitos na própria sociedade, como as redes sociais já dão indicativos que fizeram surgir novos hábitos de consumo e comportamento. A chamada inteligência das massas, com a geração coletiva de informação e consequentemente conhecimento coletivo, pode concretizar uma um meio tecnológico efetivo para sejam criadas, consumidas e utilizadas informações que impactem na sociedade como um todo. Compreender estes impactos faz parte deste projeto, através da análise dos fatores que consciente ou inconscientemente motivam as pessoas a não apenas consumir informações, mas também gerar e disseminá-las através da internet. Ainda, busca-se também avaliar se essa geração coletiva é efetiva em determinados aspectos relacionados a negócios ou no tratamento de assuntos sociais. Serão feitas análises qualitativas e quantitativas quanto à geração e uso de informação na web 2.0, observando seus recursos, impactos em contexto organizacional tanto social, e verificando como é constatada a qualidade do que é gerado coletivamente.. Situação: Concluído; Natureza: Pesquisa. Integrantes: Rita Cristina Galarraga Berardi - Coordenador.",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Coordenador"
+        }
+      ],
+      "category": "research",
+      "description": "A Web 2.0 considera os usuários como geradores de conteúdo e não apenas consumidores de informações na web. O objetivo deste projeto é desenvolver um entendimento sobre como o uso da web 2.0 pode ter impacto nas relações organizacionais e na própria sociedade. O entendimento sobre a inserção da internet como uma ferramenta de geração de informações e conhecimento pode gerar mecanismos de sucessos para novos negócios e até mesmo criar novos conceitos na própria sociedade, como as redes sociais já dão indicativos que fizeram surgir novos hábitos de consumo e comportamento. A chamada inteligência das massas, com a geração coletiva de informação e consequentemente conhecimento coletivo, pode concretizar uma um meio tecnológico efetivo para sejam criadas, consumidas e utilizadas informações que impactem na sociedade como um todo. Compreender estes impactos faz parte deste projeto, através da análise dos fatores que consciente ou inconscientemente motivam as pessoas a não apenas consumir informações, mas também gerar e disseminá-las através da internet. Ainda, busca-se também avaliar se essa geração coletiva é efetiva em determinados aspectos relacionados a negócios ou no tratamento de assuntos sociais. Serão feitas análises qualitativas e quantitativas quanto à geração e uso de informação na web 2.0, observando seus recursos, impactos em contexto organizacional tanto social, e verificando como é constatada a qualidade do que é gerado coletivamente"
+    },
+    {
+      "title": "A gestão do conhecimento como ferramenta de suporte ao processo decisório nas organizações",
+      "nature": "Pesquisa",
+      "period": "2015 - 2016",
+      "status": "Concluído",
+      "details": "Descrição: A tomada de decisão estratégica é um processo constante nas organizações, sendo o conhecimento peça fundamental aos decisores para dispor de decisões confiáveis. No entanto, a eficácia desta gestão está relacionada com a eficácia na representação do conhecimento, de forma que seja adequada para permitir as manipulações necessárias do mesmo. Assim, se justifica o estudo avançado de técnicas computacionais sobre a representação do conhecimento de acordo com diferentes contextos, portes das organizações e tipos de negócios. Assim, o principal objetivo deste projeto é avançar nas técnicas de representação do conhecimento, de forma a descobrir a informação associada a cada processo decisório e representá-la de forma a transformá-la em conhecimento utilizável em tal processo. Dentre os benefícios do projeto proposto estão (i) o desenvolvimento local através da participação ativa das organizações locais e da aplicação da pesquisa nos seus ambientes reais trazendo os benefícios dos resultados alcançados, (ii) formação acadêmica, visto que o projeto acontecerá de fato através de dissertações de mestrado no PPGCO e de trabalhos de iniciação científica nas graduações, (iii) produção científica através da publicação dos resultados alcançados na pesquisa tanto na área tecnológica da representação do conhecimento, assim como na área de administração com a evolução dos processos decisórios nas organizações e (iv) sinergia entre academia e organizações com a pesquisa aplicada utilizando de ambientes reais para levantamento de dados e aplicação de resultados. A pesquisa está filiada à linha de pesquisa em Organizações e Conhecimento do Programa de Pós-Graduação em Gestão do Conhecimento do uniCesumar.. Situação: Concluído; Natureza: Pesquisa. Alunos envolvidos: Graduação: (2) / Mestrado acadêmico: (4) . Integrantes: Rita Cristina Galarraga Berardi - Coordenador / Amanda Chaves - Integrante / Bruno Oliveira - Integrante / Camila Santos - Integrante / Luiz Cláudio Buzeti - Integrante / Rafael Florindo - Integrante / Thiago Barbosa - Integrante. Número de produções C, T & A: 4",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Amanda Chaves",
+          "role": "Integrante"
+        },
+        {
+          "name": "Bruno Oliveira",
+          "role": "Integrante"
+        },
+        {
+          "name": "Camila Santos",
+          "role": "Integrante"
+        },
+        {
+          "name": "Luiz Cláudio Buzeti",
+          "role": "Integrante"
+        },
+        {
+          "name": "Rafael Florindo",
+          "role": "Integrante"
+        },
+        {
+          "name": "Thiago Barbosa",
+          "role": "Integrante"
+        }
+      ],
+      "category": "research",
+      "description": "A tomada de decisão estratégica é um processo constante nas organizações, sendo o conhecimento peça fundamental aos decisores para dispor de decisões confiáveis. No entanto, a eficácia desta gestão está relacionada com a eficácia na representação do conhecimento, de forma que seja adequada para permitir as manipulações necessárias do mesmo. Assim, se justifica o estudo avançado de técnicas computacionais sobre a representação do conhecimento de acordo com diferentes contextos, portes das organizações e tipos de negócios. Assim, o principal objetivo deste projeto é avançar nas técnicas de representação do conhecimento, de forma a descobrir a informação associada a cada processo decisório e representá-la de forma a transformá-la em conhecimento utilizável em tal processo. Dentre os benefícios do projeto proposto estão (i) o desenvolvimento local através da participação ativa das organizações locais e da aplicação da pesquisa nos seus ambientes reais trazendo os benefícios dos resultados alcançados, (ii) formação acadêmica, visto que o projeto acontecerá de fato através de dissertações de mestrado no PPGCO e de trabalhos de iniciação científica nas graduações, (iii) produção científica através da publicação dos resultados alcançados na pesquisa tanto na área tecnológica da representação do conhecimento, assim como na área de administração com a evolução dos processos decisórios nas organizações e (iv) sinergia entre academia e organizações com a pesquisa aplicada utilizando de ambientes reais para levantamento de dados e aplicação de resultados. A pesquisa está filiada à linha de pesquisa em Organizações e Conhecimento do Programa de Pós-Graduação em Gestão do Conhecimento do uniCesumar",
+      "production_count": 4,
+      "students_involved": "Graduação: (2) / Mestrado acadêmico: (4)"
+    },
+    {
+      "title": "Hewlett Packward - R3 - Formalizing and reasoning over responsibilities in the RDA methodology",
+      "nature": "Pesquisa",
+      "period": "2010 - 2011",
+      "status": "Concluído",
+      "details": "Descrição: The objective of this project is to define a framework (models, algorithms and tools) to formalize and to support automated reasoning over responsibilities and network of responsibilities that arise from the analysis of Roles in the contextual layer of the Role Domain Architecture Methodology.. Situação: Concluído; Natureza: Pesquisa. Alunos envolvidos: Graduação: (1) / Mestrado acadêmico: (2) / Doutorado: (1) . Integrantes: Rita Cristina Galarraga Berardi - Integrante / Karin Breitman - Coordenador / Simone Barbosa - Integrante. Financiador(es): Hewlett-Packard Brasil - Matriz - Auxílio financeiro.",
+      "funders": "Hewlett-Packard Brasil - Matriz - Auxílio financeiro",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Karin Breitman",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Simone Barbosa",
+          "role": "Integrante"
+        }
+      ],
+      "category": "research",
+      "description": "The objective of this project is to define a framework (models, algorithms and tools) to formalize and to support automated reasoning over responsibilities and network of responsibilities that arise from the analysis of Roles in the contextual layer of the Role Domain Architecture Methodology",
+      "students_involved": "Graduação: (1) / Mestrado acadêmico: (2) / Doutorado: (1)"
+    },
+    {
+      "title": "Paleoprospec",
+      "nature": "Pesquisa",
+      "period": "2009 - 2009",
+      "status": "Em andamento",
+      "details": "Descrição: Este projeto de pesquisa é em parceria entre PUCRS e PETROBRAS tem por objetivo principal desenvolver modelos numéricos que simulem a evolução paleogeográfica e paleoclimática do Atlântico Sul, com ênfase na probabilidade de estabelecimento de condições favoráveis para a deposição e preservação de sedimentos ricos em matéria orgânica no espaço e no tempo, e conseqüentemente predição de ocorrência de potenciais rochas geradoras de petróleo.. Situação: Em andamento; Natureza: Pesquisa. Alunos envolvidos: Graduação: (10) / Mestrado acadêmico: (5) / Doutorado: (2) . Integrantes: Rita Cristina Galarraga Berardi - Integrante / Duncan Dubugras Ruiz - Coordenador / Rodrigo Coelho Barros - Integrante. Financiador(es): PETROBRÁS - Remuneração.",
+      "funders": "PETROBRÁS - Remuneração",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Duncan Dubugras Ruiz",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Rodrigo Coelho Barros",
+          "role": "Integrante"
+        }
+      ],
+      "category": "research",
+      "description": "Este projeto de pesquisa é em parceria entre PUCRS e PETROBRAS tem por objetivo principal desenvolver modelos numéricos que simulem a evolução paleogeográfica e paleoclimática do Atlântico Sul, com ênfase na probabilidade de estabelecimento de condições favoráveis para a deposição e preservação de sedimentos ricos em matéria orgânica no espaço e no tempo, e conseqüentemente predição de ocorrência de potenciais rochas geradoras de petróleo",
+      "students_involved": "Graduação: (10) / Mestrado acadêmico: (5) / Doutorado: (2)"
+    },
+    {
+      "title": "Modelagem de Ambientes Inteligentes Distribuídos de Ensino para Treinamento Virtual - MAIDE (Cod. COCEPE 1.03.04.006)",
+      "nature": "Pesquisa",
+      "period": "2003 - 2004",
+      "status": "Em andamento",
+      "details": "Descrição: Descrição: O objetivo deste projeto é o estudo e implementação de modelos de Ambientes Inteligentes Distribuídos de Aprendizagem (Distributed Intelligent Learning Environment - DILE) baseado na abordagem de Arquiteturas Multiagentes, bem como a seu respectivo Projeto Pedagógico, visando a sua utilização como plataforma de suporte ao desenvolvimento de programas de ensino virtual (E-Learning).. Situação: Em andamento; Natureza: Pesquisa. Alunos envolvidos: Graduação ( 0) / Especialização ( 0) / Mestrado acadêmico ( 0) / Mestrado profissionalizante ( 0) / Doutorado ( 0) . Integrantes: Beatriz Wilges- Integrante/ Ricardo Azambuja Silveira- Coordenador/ Marina Keiko Nakayama- Integrante/ Bianca Smith Pilla- Integrante/ Rosa Maria Vicari- Integrante/ Luciano Agostini- Integrante/ Eduardo Rodrigues Gomes- Integrante/ Igor Pinon- Integrante/ Raquel Proano- Integrante/ Erlaine Binoto- Integrante/ João Artur de Souza- Integrante/ Gertrudes A Dandolini- Integrante/ Gabriel Rossato- Integrante/ Michele Silva dos Santos- Integrante/ Joel Pinho Lucas- Integrante. Finaciador(es): Conselho Nacional de Desenvolvimento Científico e Tecnológico- Auxílio finaceiro/ Universidade Federal do Rio Grande do Sul- Auxílio finaceiro. Número de produções C, T &A: 5.. Situação: Concluído; Natureza: Pesquisa. Alunos envolvidos: Graduação: (0) / Especialização: (0) / Mestrado acadêmico: (0) / Mestrado profissional: (0) / Doutorado: (0) . Integrantes: Rita Cristina Galarraga Berardi - Coordenador.",
+      "members": [
+        {
+          "name": "Beatriz Wilges- Integrante"
+        },
+        {
+          "name": "Ricardo Azambuja Silveira- Coordenador"
+        },
+        {
+          "name": "Marina Keiko Nakayama- Integrante"
+        },
+        {
+          "name": "Bianca Smith Pilla- Integrante"
+        },
+        {
+          "name": "Rosa Maria Vicari- Integrante"
+        },
+        {
+          "name": "Luciano Agostini- Integrante"
+        },
+        {
+          "name": "Eduardo Rodrigues Gomes- Integrante"
+        },
+        {
+          "name": "Igor Pinon- Integrante"
+        },
+        {
+          "name": "Raquel Proano- Integrante"
+        },
+        {
+          "name": "Erlaine Binoto- Integrante"
+        },
+        {
+          "name": "João Artur de Souza- Integrante"
+        },
+        {
+          "name": "Gertrudes A Dandolini- Integrante"
+        },
+        {
+          "name": "Gabriel Rossato- Integrante"
+        },
+        {
+          "name": "Michele Silva dos Santos- Integrante"
+        },
+        {
+          "name": "Joel Pinho Lucas- Integrante. Finaciador(es): Conselho Nacional de Desenvolvimento Científico e Tecnológico- Auxílio finaceiro"
+        },
+        {
+          "name": "Universidade Federal do Rio Grande do Sul- Auxílio finaceiro. Número de produções C, T &A: 5.. Situação: Concluído; Natureza: Pesquisa. Alunos envolvidos: Graduação: (0)"
+        },
+        {
+          "name": "Especialização: (0)"
+        },
+        {
+          "name": "Mestrado acadêmico: (0)"
+        },
+        {
+          "name": "Mestrado profissional: (0)"
+        },
+        {
+          "name": "Doutorado: (0) . Integrantes: Rita Cristina Galarraga Berardi",
+          "role": "Coordenador"
+        }
+      ],
+      "category": "research",
+      "description": "Descrição: O objetivo deste projeto é o estudo e implementação de modelos de Ambientes Inteligentes Distribuídos de Aprendizagem (Distributed Intelligent Learning Environment - DILE) baseado na abordagem de Arquiteturas Multiagentes, bem como a seu respectivo Projeto Pedagógico, visando a sua utilização como plataforma de suporte ao desenvolvimento de programas de ensino virtual (E-Learning)",
+      "students_involved": "Graduação ( 0) / Especialização ( 0) / Mestrado acadêmico ( 0) / Mestrado profissionalizante ( 0) / Doutorado ( 0)"
+    },
+    {
+      "title": "TIChers",
+      "nature": "Extensão",
+      "period": "2020 - Atual",
+      "status": "Em andamento",
+      "details": "Descrição: O projeto TIChers tem o objetivo de realizar oficinas sobre diversos temas da Computação para docentes do educação básica e educação fundamental. Acreditamos que a conscientização e formação de docentes nestes níveis de ensino, sobre a Computação, é uma estratégia para ampliar a divulgação da área e conquistar pessoas aliadas para incentivar a maior participação de mulheres. As ações do projeto tiveram início em setembro de 2019 em parceria com a Secretaria Municipal de Educação da Prefeitura de Curitiba.. Situação: Em andamento; Natureza: Extensão. Alunos envolvidos: Graduação: (11) / Mestrado profissional: (1) . Integrantes: Rita Cristina Galarraga Berardi - Coordenador / Nadia KOZIEVITCH - Integrante. Número de produções C, T & A: 13",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Nadia KOZIEVITCH",
+          "role": "Integrante"
+        }
+      ],
+      "category": "extension",
+      "description": "O projeto TIChers tem o objetivo de realizar oficinas sobre diversos temas da Computação para docentes do educação básica e educação fundamental. Acreditamos que a conscientização e formação de docentes nestes níveis de ensino, sobre a Computação, é uma estratégia para ampliar a divulgação da área e conquistar pessoas aliadas para incentivar a maior participação de mulheres. As ações do projeto tiveram início em setembro de 2019 em parceria com a Secretaria Municipal de Educação da Prefeitura de Curitiba",
+      "production_count": 13,
+      "students_involved": "Graduação: (11) / Mestrado profissional: (1)"
+    },
+    {
+      "title": "Universidade Cidadã",
+      "nature": "Extensão",
+      "period": "2020 - Atual",
+      "status": "Em andamento",
+      "details": "Descrição: O projeto de extensão Universidade Cidadão tem como objetivo tender as demandas da prefeitura de Curitiba para a solução de problemas de desenvolvimento urbano sustentável através do exercício de cidadania pela comunidade docente e discente da UTFPR campus Curitiba. Situação: Em andamento; Natureza: Extensão. Alunos envolvidos: Graduação: (1) / Mestrado acadêmico: (1) . Integrantes: Rita Cristina Galarraga Berardi - Integrante / Keiko Verônica Ono Fonseca - Integrante / Nádia Kozievitch - Coordenador / Ricardo Lüders - Integrante / Marcelo de Oliveira Rosa - Integrante / Daniel Pigatto - Integrante.",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Keiko Verônica Ono Fonseca",
+          "role": "Integrante"
+        },
+        {
+          "name": "Nádia Kozievitch",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Ricardo Lüders",
+          "role": "Integrante"
+        },
+        {
+          "name": "Marcelo de Oliveira Rosa",
+          "role": "Integrante"
+        },
+        {
+          "name": "Daniel Pigatto",
+          "role": "Integrante"
+        }
+      ],
+      "category": "extension",
+      "description": "O projeto de extensão Universidade Cidadão tem como objetivo tender as demandas da prefeitura de Curitiba para a solução de problemas de desenvolvimento urbano sustentável através do exercício de cidadania pela comunidade docente e discente da UTFPR campus Curitiba",
+      "students_involved": "Graduação: (1) / Mestrado acadêmico: (1)"
+    },
+    {
+      "title": "Emilias-Armação em Bits",
+      "nature": "Extensão",
+      "period": "2016 - 2019",
+      "status": "Concluído",
+      "details": "Descrição: Esta pesquisa considera questões de gênero na computação, no contexto real, permitindo que as análises sejam focadas no produto social, ou seja, nas formas como os papéis são promulgados e executados no dia a dia das estudantes do curso de BSI. Estes resultados serão utilizados para que além de atrair mulheres para o curso de BSI estas possam ser mantidas durante todo o curso. É preciso manter o interesse de nossas alunas ao longo do curso. E para isto é necessário que todo o corpo docente esteja capacitado para lidar com as diferenças. Além disto, este projeto faz parte do projeto nacional Meninas Digitais, coordenado pelo professor Cristiano Maciel (UFMT) apoiado pela Sociedade Brasileira de Computação, que tem por objetivo promover atividades junto a meninas do ensino médio para apresentar conceitos da área da Computação. Pretende-se com este projeto nacional, promover uma melhor compreensão sobre as possibilidades de atuação do profissional de Informática de modo a despertar nas meninas um maior interesse pela área. Desde 2011, durante o Women in Information Technology (WIT), evento que compõe o Congresso da Sociedade Brasileira de Computação, acontece o Fórum Meninas Digitais que discute as iniciativas do projeto realizadas em todo o Brasil... Situação: Concluído; Natureza: Extensão. Alunos envolvidos: Graduação: (4) / Mestrado profissional: (2) . Integrantes: Rita Cristina Galarraga Berardi - Integrante / Silvia Amelia Bim - Integrante / Maria Claudia Emer - Coordenador / Mariangela Gomes Setti - Integrante.",
+      "members": [
+        {
+          "name": "Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Silvia Amelia Bim",
+          "role": "Integrante"
+        },
+        {
+          "name": "Maria Claudia Emer",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Mariangela Gomes Setti",
+          "role": "Integrante"
+        }
+      ],
+      "category": "extension",
+      "description": "Esta pesquisa considera questões de gênero na computação, no contexto real, permitindo que as análises sejam focadas no produto social, ou seja, nas formas como os papéis são promulgados e executados no dia a dia das estudantes do curso de BSI. Estes resultados serão utilizados para que além de atrair mulheres para o curso de BSI estas possam ser mantidas durante todo o curso. É preciso manter o interesse de nossas alunas ao longo do curso. E para isto é necessário que todo o corpo docente esteja capacitado para lidar com as diferenças. Além disto, este projeto faz parte do projeto nacional Meninas Digitais, coordenado pelo professor Cristiano Maciel (UFMT) apoiado pela Sociedade Brasileira de Computação, que tem por objetivo promover atividades junto a meninas do ensino médio para apresentar conceitos da área da Computação. Pretende-se com este projeto nacional, promover uma melhor compreensão sobre as possibilidades de atuação do profissional de Informática de modo a despertar nas meninas um maior interesse pela área. Desde 2011, durante o Women in Information Technology (WIT), evento que compõe o Congresso da Sociedade Brasileira de Computação, acontece o Fórum Meninas Digitais que discute as iniciativas do projeto realizadas em todo o Brasil",
+      "students_involved": "Graduação: (4) / Mestrado profissional: (2)"
+    },
+    {
+      "title": "Projeto ARQNET",
+      "nature": "Pesquisa",
+      "period": "2003 - 2004",
+      "status": "Em andamento",
+      "details": "Descrição: Descrição: Este projeto adota como tema central de investigação a atividade docente de produção de materiais didáticos relativos à representação gráfica digital e adequados à Educação a Distância. Inicialmente delimitam-se as questões relativas ao saber-objeto de conteúdo, partindo-se da consideração de que a área de representação gráfica enfatiza seu caráter interdisciplinar ao se valer dos meios informáticos. As atividades de representação da geometria e da aparência dos objetos, a partir destes meios, estruturam-se em saberes oriundos de distintas disciplinas, permeando a área da representação gráfica com novos elementos de saber. Identifica-se a Modelagem Geométrica e Visual como um corpo de saber capaz de caracterizar a atividade de representação a partir dos meios informáticos. Este saber, específico da Informática Gráfica, ao ser apropriado por atividades profissionais de distintas naturezas, vai adquirindo características diferenciadas, de acordo com cada profissão. Em relação à atividade docente de produção de materiais didáticos, tem-se que as instituições educativas, responsáveis por executar a tarefa formativa de profissionais específicos, adotam como conteúdos àqueles saberes estruturados pela ciência e selecionados como pertinentes à resolução de problemas próprios de cada área de atuação profissional. Reconhecer estruturas de saber e seus mecanismos de adaptação a cada contexto ou a cada situação didática faz parte do trabalho docente como tarefa prévia à atividade de produção de materiais didáticos. A Teoria Antropológica da Didática, de Yves Chevallar, a partir do conceito de praxeologia e de Transposição Didática, é capaz de suportar tal atividade sendo adotada como marco teórico e metodológico desta linha de investigação. . Situação: Em andamento; Natureza: Pesquisa. Alunos envolvidos: Graduação ( 0) / Especialização ( 0) / Mestrado acadêmico ( 0) / Mestrado profissionalizante ( 0) / Doutorado ( 0) . Integrantes: Neusa Rodrigues Felix- Int. Situação: Concluído; Natureza: Extensão. Alunos envolvidos: Graduação: (0) / Especialização: (0) / Mestrado acadêmico: (0) / Mestrado profissional: (0) / Doutorado: (0) . Integrantes: Rita Cristina Galarraga Berardi - Coordenador.",
+      "members": [
+        {
+          "name": "Neusa Rodrigues Felix- Int. Situação: Concluído; Natureza: Extensão. Alunos envolvidos: Graduação: (0)"
+        },
+        {
+          "name": "Especialização: (0)"
+        },
+        {
+          "name": "Mestrado acadêmico: (0)"
+        },
+        {
+          "name": "Mestrado profissional: (0)"
+        },
+        {
+          "name": "Doutorado: (0) . Integrantes: Rita Cristina Galarraga Berardi",
+          "role": "Coordenador"
+        }
+      ],
+      "category": "extension",
+      "description": "Descrição: Este projeto adota como tema central de investigação a atividade docente de produção de materiais didáticos relativos à representação gráfica digital e adequados à Educação a Distância. Inicialmente delimitam-se as questões relativas ao saber-objeto de conteúdo, partindo-se da consideração de que a área de representação gráfica enfatiza seu caráter interdisciplinar ao se valer dos meios informáticos. As atividades de representação da geometria e da aparência dos objetos, a partir destes meios, estruturam-se em saberes oriundos de distintas disciplinas, permeando a área da representação gráfica com novos elementos de saber. Identifica-se a Modelagem Geométrica e Visual como um corpo de saber capaz de caracterizar a atividade de representação a partir dos meios informáticos. Este saber, específico da Informática Gráfica, ao ser apropriado por atividades profissionais de distintas naturezas, vai adquirindo características diferenciadas, de acordo com cada profissão. Em relação à atividade docente de produção de materiais didáticos, tem-se que as instituições educativas, responsáveis por executar a tarefa formativa de profissionais específicos, adotam como conteúdos àqueles saberes estruturados pela ciência e selecionados como pertinentes à resolução de problemas próprios de cada área de atuação profissional. Reconhecer estruturas de saber e seus mecanismos de adaptação a cada contexto ou a cada situação didática faz parte do trabalho docente como tarefa prévia à atividade de produção de materiais didáticos. A Teoria Antropológica da Didática, de Yves Chevallar, a partir do conceito de praxeologia e de Transposição Didática, é capaz de suportar tal atividade sendo adotada como marco teórico e metodológico desta linha de investigação",
+      "students_involved": "Graduação ( 0) / Especialização ( 0) / Mestrado acadêmico ( 0) / Mestrado profissionalizante ( 0) / Doutorado ( 0)"
+    },
+    {
+      "title": "Pró-FCSI - Programa de Formação e Capacitação em Sistemas de Informação",
+      "nature": "Desenvolvimento",
+      "period": "2007 - 2008",
+      "status": "Em andamento",
+      "details": "Descrição: Linha de Pesquisa 1: Análise, Monitoramento, Previsão e Otimização de Processos de Desenvolvimento de Software Objetivo: Pesquisar funcionalidades necessárias a um ambiente de apoio a análise, monitoração, previsão e otimização do desempenho de PDSs, baseado em métricas, considerando em especial os requisitos estabelecidos nas práticas do CMMI níveis 4 e 5. Equipe: Dois bolsistas estagiários, sendo um deles em nível de doutorado, e outro, em nível de mestrado. Linha de Pesquisa 2: Arquiteturas Orientadas a Serviços Objetivo: Pesquisar os elementos que influem na definição de SOA a partir de processos de negócio, com enfoque na adaptatividade de processos Equipe: Um bolsista estagiário em nível de mestrado. Projeto originalmente conduzido pela profa. Karin Becker, de 03/2004 a 02/2006, e de 03/2006 até 07/2006. Situação: Em andamento; Natureza: Desenvolvimento. Alunos envolvidos: Mestrado acadêmico ( 4) Doutorado ( 1) . Integrantes: Rita Cristina G. Berardi - Integrante / Duncan D. Ruiz - Coordenador / Nelson Tenório - Integrante / John Igor B. da Cruz - Integrante / Samuel C. Souza - Integrante / Rodrigo Coelho Barros - Integrante.. Situação: Concluído; Natureza: Desenvolvimento. Alunos envolvidos: Mestrado acadêmico: (4) Doutorado: (1) . Integrantes: Rita Cristina Galarraga Berardi - Integrante / Duncan Dubugras Ruiz - Coordenador / Rodrigo Coelho Barros - Integrante / John Igor Cruz - Integrante / Samuel Souza - Integrante / Nelson Tenório - Integrante. Financiador(es): Hewlett Packard EAS Porto Alegre - Bolsa.",
+      "funders": "Hewlett Packard EAS Porto Alegre - Bolsa",
+      "members": [
+        {
+          "name": "Rita Cristina G. Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Duncan D. Ruiz",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Nelson Tenório",
+          "role": "Integrante"
+        },
+        {
+          "name": "John Igor B. da Cruz",
+          "role": "Integrante"
+        },
+        {
+          "name": "Samuel C. Souza",
+          "role": "Integrante"
+        },
+        {
+          "name": "Rodrigo Coelho Barros - Integrante.. Situação: Concluído; Natureza: Desenvolvimento. Alunos envolvidos: Mestrado acadêmico: (4) Doutorado: (1) . Integrantes: Rita Cristina Galarraga Berardi",
+          "role": "Integrante"
+        },
+        {
+          "name": "Duncan Dubugras Ruiz",
+          "role": "Coordenador"
+        },
+        {
+          "name": "Rodrigo Coelho Barros",
+          "role": "Integrante"
+        },
+        {
+          "name": "John Igor Cruz",
+          "role": "Integrante"
+        },
+        {
+          "name": "Samuel Souza",
+          "role": "Integrante"
+        },
+        {
+          "name": "Nelson Tenório",
+          "role": "Integrante"
+        }
+      ],
+      "category": "development",
+      "description": "Linha de Pesquisa 1: Análise, Monitoramento, Previsão e Otimização de Processos de Desenvolvimento de Software Objetivo: Pesquisar funcionalidades necessárias a um ambiente de apoio a análise, monitoração, previsão e otimização do desempenho de PDSs, baseado em métricas, considerando em especial os requisitos estabelecidos nas práticas do CMMI níveis 4 e 5. Equipe: Dois bolsistas estagiários, sendo um deles em nível de doutorado, e outro, em nível de mestrado. Linha de Pesquisa 2: Arquiteturas Orientadas a Serviços Objetivo: Pesquisar os elementos que influem na definição de SOA a partir de processos de negócio, com enfoque na adaptatividade de processos Equipe: Um bolsista estagiário em nível de mestrado. Projeto originalmente conduzido pela profa. Karin Becker, de 03/2004 a 02/2006, e de 03/2006 até 07/2006",
+      "students_involved": "Mestrado acadêmico ( 4) Doutorado ( 1)"
+    }
+  ],
+  "education": [
+    {
+      "period": "2010 - 2015",
+      "details": "Doutorado em Informática. Pontifícia Universidade Católica do Rio de Janeiro, PUC-Rio, Brasil. com período sanduíche em Universität Koblenz-Landau (Orientador: Steffen Staab). Título: Design Rationale para processos de triplificação, Ano de obtenção: 2015. Orientador: Marco Antônio Casanova. Coorientador: Karin Breitman. Bolsista do(a): Coordenação de Aperfeiçoamento de Pessoal de Nível Superior, CAPES, Brasil. Palavras-chave: qualidade de dados; data provenance; linked data quality; Triplification. Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Banco de Dados. Grande Área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Web Semantica. Grande Área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Representação de Conhecimento."
+    },
+    {
+      "period": "2007 - 2009",
+      "details": "Mestrado em Ciência da Computação. Pontifícia Universidade Católica do Rio Grande do Sul, PUCRS, Brasil. Título: Avaliação de Qualidade de Dados de Esforço de Software baseada em Data Provenance e Lógica Fuzzy, Ano de Obtenção: 2009. Orientador: Duncan Dubugras Alcoba Ruiz. Bolsista do(a): Hewlett Packard Porto Alegre, HP EAS, Brasil. Palavras-chave: qualidade de dados; banco de dados; sistema de informações. Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Metodologia e Técnicas da Computação / Especialidade: Banco de Dados. Grande Área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Metodologia e Técnicas da Computação / Especialidade: Engenharia de Software."
+    },
+    {
+      "period": "2002 - 2006",
+      "details": "Graduação em Ciência da Computação. Universidade Federal de Pelotas, UFPEL, Brasil. Bolsista do(a): FUNDACAO DE AMPARO A PESQUISA DO ESTADO DO RIO GRANDE DO SUL, FAPERGS, Brasil."
+    },
+    {
+      "period": "1997 - 2000",
+      "details": "Curso técnico/profissionalizante em Habilitação em Magistério. Instituto Estadual de Educação Assis Brasil, IEEAB, Brasil."
+    },
+    {
+      "period": "1997 - 2000",
+      "details": "Ensino Médio (2º grau). Instituto Estadual de Educação Assis Brasil, IEEAB, Brasil."
+    }
+  ],
+  "publications": [
+    {
+      "doi": "http://dx.doi.org/10.17705/1relc.00101",
+      "text": "OENNING AMADOR, BRUNA 2025 OENNING AMADOR, BRUNA ; GALARRAGA BERARDI, RITA CRISTINA ; PUCHALSKI KOZIEVITCH, NADIA . Ontology and knowledge representation in GIS. Revista Latinoamericana Y Del Caribe De La Associacion De Sistemas De Informacion , v. 17, p. 1-17, 2025.",
+      "year": "2025",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "doi": "http://dx.doi.org/10.5753/jis.2024.3853",
+      "text": "BERARDI, Rita Cristina Galarraga 2024 BERARDI, Rita Cristina Galarraga ; AUCELI, P. ; MACIEL, C. ; FRITOLI, R. ; DAVILA, G. ; GUZMAN, I. ; MENDES, L. . ELLAS Architecture and Process: Collecting and Curating Data on Women?s Presence in STEM. Journal on Interactive Systems , v. 15, p. 530-540, 2024. Citações: 2",
+      "year": "2024",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "MACIEL, C. 2024 MACIEL, C. ; GUZMAN, I. ; BERARDI, RITA C. G. ; RODRIGUEZ, N. ; SALGADO, L. C. C. ; FRIGO, L. ; CABALLERO, B. B. ; JIMENEZ, E. . An Open Data Platform to Advance Gender Equality in STEM in Latin America. COMMUNICATIONS OF THE ACM , v. 68, p. 1, 2024. Citações: 2",
+      "year": "2024",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "SOUZA, V. L. 2023 SOUZA, V. L. ; Berardi, R. C. G. . Elaboration of an Ontology to Address Women?s Presence on Computer Courses in Brazil. Revista de la Carrera de Ingeniería de Sistemas , v. 18, p. 31, 2023.",
+      "year": "2023",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "MICHELON, G. A. 2023 MICHELON, G. A. ; BERARDI, Rita Cristina Galarraga . Comparative Study of Tools for Modeling, Storage, and Integration of Dataon the Semantic Web for the ELLAS Network Platform. Revista de la Carrera de Ingeniería de Sistemas , v. 18, p. 75, 2023.",
+      "year": "2023",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "FRITOLI, R. 2023 FRITOLI, R. ; Berardi, R. C. G. . Arquitetura e pipeline de automatização da governança do grafo de conhecimento da rede ELLAS. Revista de la Carrera de Ingeniería de Sistemas , v. 18, p. 113, 2023.",
+      "year": "2023",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "doi": "http://dx.doi.org/10.5753/jis.2022.2854",
+      "text": "BERARDI, Rita Cristina Galarraga 2022 BERARDI, Rita Cristina Galarraga ; AMADOR, BRUNA OENNING ; HOGER, MAYARA DAL VESCO ; TURATO, PATRICIA ABE ; SANTOS, LARA MORGADO DA SILVA ; BIM, SÍLVIA AMÉLIA . The demand for stereotype-free computing courses for Elementary School Teachers. Journal on Interactive Systems , v. 13, p. 410-418, 2022. Citações: 2",
+      "year": "2022",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "doi": "http://dx.doi.org/10.17705/1relc.00085",
+      "text": "BELIZARIO, M. G. 2021 BELIZARIO, M. G. ; Berardi, R. C. G. . Achieving Citizen Centric Smart Cities through Linked Open Data Platforms based on Human-Data Interaction Concepts. Revista Latino-americana e Caribenha da AIS , v. 13, p. 1-18, 2021.",
+      "year": "2021",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "SOUZA, L. N. 2019 SOUZA, L. N. ; CHIARATO, A. ; BERARDI, Rita Cristina Galarraga ; Macuch, R. . A criação de indicadores de monitoramento para a gestão do conhecimento no ensino superior por meio de games digitais. REVISTA VALORE , v. 4, p. 167-195, 2019.",
+      "year": "2019",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "GRANATTO, C. F. 2018 GRANATTO, C. F. ; CAMENAR, L. M. O. ; Nádia Kozievitch ; BERARDI, Rita Cristina Galarraga ; Bim, S. A. ; Emer, M. C. ; Setti, M.G. . Girls perception about Computer Science Courses and their career intention - Study with High School Students. REVISTA DE INFORMÁTICA APLICADA , v. 14, p. 51-61-61, 2018.",
+      "year": "2018",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga 2017 BERARDI, Rita Cristina Galarraga ; Bim, S. A. . A crise de identidade dos cursos de Sistemas de Informação é percebida ?além-muros? das universidades no sul do Brasil?. iSys - Revista Brasileira de Sistemas de Informação , v. 10, p. 24-44, 2017.",
+      "year": "2017",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "Borda, A.B.A.S. 2006 Borda, A.B.A.S. ; FÉLIX, Neusa Rodrigues ; BERARDI, Rita Cristina Galarraga . @GD: Ambiente de RepositóRio de OBjetos de Aprendizagem para Gráfica Digital.. Educação Gráfica (UNESP. Bauru) , v. 1, p. 109-118, 2006.",
+      "year": "2006",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga 2004 BERARDI, Rita Cristina Galarraga ; BASTOS, André ; SILVEIRA, Ricardo . Webduc: uma proposta de ferramenta de avaliação formativa no ambiente TelEduc. RENOTE. Revista Novas Tecnologias na Educação , v. 2, p. 161/1-169, 2004.",
+      "year": "2004",
+      "category": "Artigos completos publicados em periódicos"
+    },
+    {
+      "text": "Panossian, M. (Org.) ; BIM, SÍLVIA AMÉLIA (Org.) ; HOGER, MAYARA DAL VESCO (Org.) ; TURATO, PATRICIA ABE (Org.) ; AMADOR, B. O. (Org.) ; BERARDI, Rita Cristina Galarraga (Org.) . O ensino de criptografia na Educação Básica: articulações entre a matemática e a computação.. 1. ed. Curitiba: , 2022. 64p .",
+      "year": "2022",
+      "category": "Livros publicados/organizados ou edições"
+    },
+    {
+      "text": "SANTORO, F. M. ; ARAÚJO, Rafael Dias ; BERARDI, Rita Cristina Galarraga ; GRAEML, A. R. . Vinte Anos do Simpósio Brasileiro de Sistemas de Informação: reflexões sobre essa jornada. História e Construção da Área de Sistemas de Informação no Brasil: Relatos e Estudos sob a Perspectiva da Computação. 1ed.: SBC, 2025, v. , p. 239-268.",
+      "year": "2025",
+      "category": "Capítulos de livros publicados"
+    },
+    {
+      "text": "Maciel, Cristiano ; Guzman, Indira ; Ribeiro, Karen ; Suni-Lopez, Franci ; Frigo, Luciana ; Salgado, Luciana ; GALARRAGA BERARDI, RITA CRISTINA ; BIM, SÍLVIA AMÉLIA ; Branisa, Boris ; Jimenez, Elizabeth ; Bulgarelli Mendes, Luana . Fostering Open Data on Women in STEM across Latin America: The ELLAS Network. Dismantling Gender Barriers in STEM. 1ed.: African Minds, 2025, v. , p. 117-.",
+      "year": "2025",
+      "category": "Capítulos de livros publicados"
+    },
+    {
+      "text": "Berardi, R. C. G. . Dados: o mais valioso recurso no mundo atual?. In: Alfredo de J. Flores; Alejandro Montiel Alvarez; Anderson Vichinkeski Teixeira; Wagner Feloniuk. (Org.). Perspectivas do discurso jurídico: revolução digital e sociedade globalizada. 1ed.Rio Grande: Editora da Furg, 2020, v. 11, p. 9-23.",
+      "year": "2020",
+      "category": "Capítulos de livros publicados"
+    },
+    {
+      "text": "Fonseca, K. ; KOZIEVITCH, N. ; Berardi, R. C. G. ; SCHMEISKE, O. R. M. . Information Technology Macro Trends Impacts on Cities: Guidelines for Urban Planners. Information Technology Macro Trends Impacts on Cities: Guidelines for Urban Planners. 1ed.: Springer International Publishing, 2020, v. , p. 1-24.",
+      "year": "2020",
+      "category": "Capítulos de livros publicados"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Dal Forno, L ; CHAVES, A. . Competência em Informação: O caminh o interdisciplinar para uma gestão empreendedora no Ensino Superior Privado. In: PICANÇO, Fabiana Cristina de Azevedo; GALVÃO, Margareth Soares; CARNEIRO, Reginaldo Aparecido; PERIOTTO, Tânia Regina Corredato.. (Org.). Coletânia de artigos. 1ed.Maringá: Unicesumar Empresarial, 2016, v. 1, p. 265-290.",
+      "year": "2016",
+      "category": "Capítulos de livros publicados"
+    },
+    {
+      "text": "Macuch, R. ; BERARDI, Rita Cristina Galarraga ; ACENCIO, F. R. . A usabilidade das TIC e o envelhecimento inclusivo na sociedade da Informação. In: Gilberto Cezar Pavanelli; Rose Mari Bennemann; Lucia Elaine Ranieri Cortez; Diogenes Aparicio Garcia Cortez.. (Org.). Envelhecer Saudável ? planejando os próximos 30 anos.. 11ed.Maringá: ICETI - Instituto Cesumar de Ciência, Tecnologia e Inovação, 2016, v. 1, p. 29-45.",
+      "year": "2016",
+      "category": "Capítulos de livros publicados"
+    },
+    {
+      "text": "HILDEBRAND, NICOLE D. ; BANDEIRA, MARIA EDUARDA B. ; HOGER, MAYARA D.V. ; TURATO, PATRICIA A. ; JULIAN, BRUNO C. ; FODRA, CAIO A. P. ; BERARDI, RITA C.G. ; FABRO, JOÃO A. ; KOZIEVITCH, NÁDIA P. . A Multidisciplinary Approach for Primary Education Teachers: Integrating Robotics, Cryptography and History. In: 2025 IEEE Engineering Education World Conference (EDUNINE), 2025, Montevideo. 2025 IEEE Engineering Education World Conference (EDUNINE), 2025. p. 1.",
+      "year": "2025",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "AMADOR, BRUNA O. ; BERARDI, RITA C. G. ; KOZIEVITCH, N. . Ontologia e Representação do Conhecimento em GIS: Revisão Sistemática de Literatura. In: Information Systems in Latin America - ISLA 2025, 2025, Online. Anais da 9a. Conferência sobre Sistemas de Informação na América Latina, 2025. v. 1.",
+      "year": "2025",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "DUARTE, M. E. L. ; HILDEBRAND, NICOLE D. ; Guilherme,, F. ; OTTA, M. C. ; Ribeiro, Y. ; SCHULTZ, G. V. ; BERARDI, RITA C. G. ; Nádia Kozievitch . Computação em Nuvem, Inteligência Artificial e Sustentabilidade: Uma Abordagem Desplugada para a Formação Docente. In: Information Systems in Latin America - ISLA 2025, 2025, Online. Anais do ISLA 2025, 2025. v. 1.",
+      "year": "2025",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "LOCATELLI, ÍRIS A. S. ; BARROS, HENRIQUE L. DE ; ALMEIDA, GUSTAVO M. DE ; SILVA, JOÃO GUILHERME M. ; GRAEML, AUGUSTO C. ; Berardi, Rita ; KOZIEVITCH, NÁDIA P. . Por Trás das Telas: Metodologias Ativas para Desvelar a Poluição Invisível da Era Digital para a Formação Docente. In: Workshop de Informática na Escola, 2025, Brasil. Anais do XXXI Workshop de Informática na Escola (WIE 2025). p. 13.",
+      "year": "2025",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "MENDES, LUANA B. ; Maciel, Cristiano ; Berardi, Rita ; NUNES, EUNICE P. DOS SANTOS . Frameworks and Methods for Evaluating Open Data Platforms Under the Lens of Human-Data Interaction: A Systematic Review. In: Simpósio Brasileiro sobre Fatores Humanos em Sistemas Computacionais, 2025, Brasil. Anais do XXIV Simpósio Brasileiro sobre Fatores Humanos em Sistemas Computacionais (IHC 2025). p. 1651.",
+      "year": "2025",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "GONÇALVES, YASMIN L. M. ; SILVA, MARIA L. C. DA ; SILVA, MARIA E. M. DA ; MOSSATO, FELIPE DA S. ; OLIVEIRA, LARISSA R. DE ; BERARDI, RITA C. G. . Resíduos Eletrônicos e Inteligência Artificial na Educação Básica: Uma Abordagem Desplugada e Transdisciplinar. In: Workshop sobre Educação em Computação, 2025, Brasil. Anais do XXXIII Workshop sobre Educação em Computação (WEI 2025). p. 433.",
+      "year": "2025",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "TURATO, PATRICIA A. ; HOGER, MAYARA D. V. ; AMADOR, BRUNA O. ; JULIAN, BRUNO C. ; FODRA, CAIO A. P. ; KOZIEVITCH, NÁDIA P. ; BERARDI, RITA C. G. . Digital Citizenship in Brazil - Insights from a Workshop to Inspire K-8 Teachers. In: 2024 IEEE World Engineering Education Conference (EDUNINE), 2024, Guatemala City. 2024 IEEE World Engineering Education Conference (EDUNINE), 2024. p. 1.",
+      "year": "2024",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Hildebrand, N. ; AMADOR, BRUNA O. ; MACIEL, C. ; BERARDI, RITA C. G. . A Escassez de Dados Abertos Estruturados em Países Latino-Americanos com Enfoque de Gênero na Educação Superior. In: Women in Information Technology (WIT), 2024, Brasília. Anais do XVIII Women in Information Technology, 2024. p. 161-172.",
+      "year": "2024",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "AMADOR, B. O. ; BERARDI, RITA C. G. . Processo de ETL para inserção de dados estatísticos do ensino superior brasileiro com foco em mulheres nas áreas STEM no grafo de conhecimento da plataforma ELLAS. In: XXXIX Simpósio Brasileiro de Banco de Dados, 2024, Florianópolis. Anais Estendidos do Simpósio Brasileiro de Banco de Dados, 2024, Brasil, 2024. v. 1. p. 15.",
+      "year": "2024",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "AUCELI, P. ; BERARDI, RITA C. G. . Construção de grafos de conhecimento baseados em dados não-estruturados com envolvimento de especialistas de domínio. In: ONTOBRAS 2024 Seminar on Ontology Research in Brazil, 2024, Vitória. Proceedings of the 17th Seminar on Ontology Research in Brazil (ONTOBRAS 2024) and 8th Doctoral and Masters Consortium on Ontologies (WTDO 2024), 2024. v. 1.",
+      "year": "2024",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "RESENDE, D. ; BERARDI, RITA C. G. ; Gomes, L. . Diversity in computing majors: how gender, sociability and personality can affect team performance?. In: Simpósio Brasileiro de Informática na Educação, 2024, Rio de Janeiro. Anais do XXXV Simpósio Brasileiro de Informática na Educação (SBIE 2024), 2024. v. 1. p. 1602.",
+      "year": "2024",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "M. S ; M. Gonzaga ; Gomes, L. ; Nádia Kozievitch ; BERARDI, RITA C. G. . Análise de Evasão no Ensino Superior na Modalidade EAD Utilizando Estatística e Machine Learning. In: 8th Conference on Information Systems in Latin America, 2024, Online. ISLA 2024, 2024, Online. 8th Conference on Information Systems in Latin America, 2024, Online. ISLA 2024, 2024.",
+      "year": "2024",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERTUCINI, O. T. ; BERARDI, Rita Cristina Galarraga ; BELIZARIO, M. G. ; KOZIEVITCH, N. . Garantindo a Qualidade de Dados na Fusão de Dados Conectados: Um caso de uso de SHACL em dados abertos de Mobilidade e Educação de Curitiba. In: XVIII Escola Regional de Banco de Dados, 2023, Palmas. Anais da XVIII Escola Regional de Banco de Dados, 2023.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BELIZARIO, M. G. ; BERLEZE, L. M. G. ; SEVERO, J. P. C. ; Berardi, R. C. G. . Inovação de Serviços em Cidades Inteligentes: Interação de Pessoas Não-Especialistas com Knowledge Graphs.. In: XIX Simpósio Brasileiro de Sistemas de Informação, 2023, Maceió. Anais Estendidos do XIX Simpósio Brasileiro de Sistemas de Informação, 2023. p. 117-119.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "AMADOR, B. O. ; TURATO, P. A. ; Bim, S. A. ; BERARDI, Rita Cristina Galarraga . Sobre o Impacto da Atuação na Extensão Universitária na Formação de Estudantes. In: XIV Computer on the Beach, 2023, Florianópolis. Anais do Computer on the Beach, 2023. v. 14. p. 131-136.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; AUCELI, P. ; MACIEL, C. ; DAVILA, G. ; GUZMAN, I. ; MENDES, L. . 'ELLAS: Uma plataforma de dados abertos com foco em lideranças femininas em STEM no contexto da América Latina.. In: CSBC - XVII Women in Information Technology., 2023, João Pessoa. Anais do XVII Women in Information Technology. SBC, 2023. p. 124-135.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "MACIEL, C. ; GUZMAN, I. ; BERARDI, Rita Cristina Galarraga ; CABALLERO, B. B. ; JIMENEZ, E. ; FRIGO, L. ; SALGADO, L. C. C. ; RODRIGUEZ, N. ; Bim, S. A. ; TAPIA, P. C. . Open data platform to promote gender equality policies in STEM. In: 2023 Western Decision Sciences Institute Conference (WDSI), 2023, 2023, Portland. Oregon: Decision Sciences Institute, 2023., 2023.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "SILVA, L. ; KOZIEVITCH, N. ; LUZ, M. ; Berardi, R. C. G. . Pontualidade do Transporte Público de Curitiba: Uma Visão a partir de dados abertos. In: XVIII Escola Regional de Banco de Dados, 2023, Palmas, PR. Anais da XVIII Escola Regional de Banco de Dados, 2023. v. 1. p. 60-69.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "DA COSTA, MATHEUS B.D. ; KOZIEVITCH, NÁDIA P. ; FONSECA, KEIKO V.O. ; Berardi, Rita ; FLAUSINO, MAIARA G. . A GIS Approach to Vehicle Wear Index Calculation in Maintenance Programs. In: 2023 IEEE International Smart Cities Conference (ISC2), 2023, Bucharest. 2023 IEEE International Smart Cities Conference (ISC2), 2023. p. 1.",
+      "year": "2023",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "PEREIRA, W. ; Nádia Kozievitch ; Berardi, R. C. G. ; LUZ, M. . Dados Abertos - Caso de uso com a Secretaria de Saúde de Curitiba.. In: XVII Escola Regional de Banco de Dados, 2022, Lages, Santa Catarina. Anais da XVII Escola Regional de Banco de Dados 2022, 2022.",
+      "year": "2022",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "KOZIEVITCH, N. ; Fonseca, K. ; ROSA, M. O. ; Berardi, R. C. G. ; GUTIERREZ, M. B. ; BELIZARIO, M. G. . Assessment of Open Data Portals: A Brazilian case study. In: 8ht IEEE Internacional Smart Cities Conference 2022, 2022, Paphos, Cytrus. 8ht IEEE Internacional Smart Cities Conference 2022, 2022.",
+      "year": "2022",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BELIZARIO, M. G. ; BERARDI, Rita Cristina Galarraga . Linked Open Data in Smart Cities: An application in the domains of Mobility and Education. In: XVII Escola Regional de Banco de Dados, 2022, 2022, Lages, Santa Catarina. XVII Escola Regional de Banco de Dados 2022, 2022.",
+      "year": "2022",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "AMADOR, B. O. ; TURATO, P. A. ; HOGER, M. D. V. ; SANTOS, L. M. S. ; Bim, S. A. ; Berardi, R. C. G. . O papel das professoras no incentivo à carreira de Computação para meninas no Ensino Fundamental. In: WOMEN IN INFORMATION TECHNOLOGY (WIT), 2021, Evento online. ANAIS DO WOMEN IN INFORMATION TECHNOLOGY (WIT), 2021.",
+      "year": "2021",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BELIZARIO, M. G. ; Berardi, R. C. G. . Citizen Centric Smart Cities: A Systematic Review On Potential Profiles Using Linked Open Data. In: 5th Conference on Information Systems in Latin America (ISLA 2021), 2021, Evento online. ISLA 2021 Proceedings, 2021.",
+      "year": "2021",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "LEAL, M. F. ; Berardi, R. C. G. ; KOZIEVITCH, N. . Análise da violência doméstica no município de Curitiba. In: ESCOLA REGIONAL DE BANCO DE DADOS, 2021, Evento online. 2021: ANAIS DO XVI ESCOLA REGIONAL DE BANCO DE DADOS, 2021.",
+      "year": "2021",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "TURATO, P. A. ; Bim, S. A. ; Berardi, R. C. G. ; AMADOR, B. O. . Extensão online - estratégias em tempo de pandemia. In: XI Seminário de Extensão e Inovação, 2021, Curitiba. XI Seminário de Extensão e Inovação, 2021.",
+      "year": "2021",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "AUCELI, P. ; BELIZARIO, M. G. ; Nádia Kozievitch ; Berardi, R. C. G. . Uma discussão sobre a relação entre Segurança e Desempenho Acadêmico de estudantes do ensino médio apoiada por dados abertos conectados de Curitiba. In: Simpósio Brasileiro de Informática na Educação, 2020, Natal. Anais do Simpósio Brasileiro de Informática na Educação 2020, 2020.",
+      "year": "2020",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Berardi, R. C. G. ; Bim, S. A. . Tudo junto e misturado - como explorar a diversidade de conhecimentos em turmas iniciantes?. In: WORKSHOP SOBRE EDUCAÇÃO EM COMPUTAÇÃO (WEI), 2020, Cuiabá. Anais do XXVIII Workshop sobre Educação em Computação. Porto Alegre: Sociedade Brasileira de Computação,, 2020. p. 106-110.",
+      "year": "2020",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "RESENDE, D. ; Gomes, L. ; Berardi, R. C. G. . A influência da diversidade de gênero e da sociabilidade no desempenho acadêmico de equipes de estudantes de graduação em Computação - uma análise preliminar. In: Simpósio Brasileiro de Informática na Educação, 2020, Natal. Anais do XXXI Simpósio Brasileiro de Informática na Educação. Porto Alegre: Sociedade Brasileira de Computação,, 2020.",
+      "year": "2020",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "NUNES, G. M. O. ; Berardi, R. C. G. . Ontological Model for Decision Support About Bariatric Surgery. In: ONTOBRAS - Ontology Research in Brazil, 2020, Vitória. Proceedings of the XIII Seminar on Ontology Research in Brazil and IV Doctoral and Masters Consortium on Ontologies (ONTOBRAS 2020), 2020.",
+      "year": "2020",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "COSTA, G. R. ; Berardi, R. C. G. ; OLIVEIRA, E. S. ; STADNIK, A. M. W. . Embracement with Risk Classification: Lead Time Assessment of the Patient in a Tocogynecology Emergency Service. In: Congresso Brasileiro de Engenharia Biomédica, 2020, Vitória. Anais do XXVII Congresso Brasileiro de Engenharia Biomédica, 2020.",
+      "year": "2020",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "SOUZA, F. X. ; BAUER, P. ; Fonseca, K. ; Gadda, T. ; Berardi, R. C. G. ; Nádia Kozievitch . Visualização de Dados de Origem-Destino - Foco em Unidades de Saúde e Educação. In: Brazilian Symposium on GeoInformatics, 2020, São José dos Campos. Proceedings of the XXI Brazilian Symposium on GeoInformatics, 2020.",
+      "year": "2020",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Kageyama, M. ; Nádia Kozievitch ; BERARDI, Rita Cristina Galarraga . Acidentes nas rodovias brasileiras nos últimos 10 anos: uma análise com dados abertos. In: XV Escola Regional de Banco de Dados, 2019, Chapecó. XV Escola Regional de Banco de Dados, 2019.",
+      "year": "2019",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BELIZARIO, M. G. ; BERARDI, Rita Cristina Galarraga . Use of Smart and Open Data in Smart Cities. In: THE AMERICAS CONFERENCE ON INFORMATION SYSTEMS, 2019, Cancún. AMCIS 2019 Proceedings, 2019.",
+      "year": "2019",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Nádia Kozievitch ; Bim, S. A. ; AUCELI, P. . Oficina de Banco de Dados com Aprendizado Cinestésico para Meninas do Ensino Médio. In: Congresso Brasileiro de Informática na Educação CBIE, 2019, Brasília. Workshop de Informática na Escola, 2019.",
+      "year": "2019",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BELIZARIO, M. G. ; TAQUES, R. M. ; FARIAS, E. M. B. ; TACLA, C. A. ; BERARDI, Rita Cristina Galarraga . Arquitetura para Construção de Índices Ambientais Apoiada por Ontologias: um Estudo Exploratório sobre Qualidade do Ar. In: 1º Workshop Brasileiro de Cidades Inteligentes (WBCI), 2018, Natal. Anais Workshop Brasileiro de Cidades Inteligentes, 2018.",
+      "year": "2018",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Bim, S. A. ; Macuch, R. ; Dal Forno, L . Experiência de Uso de Caixas de Ovos no Apoio ao Ensino de Vetores e Matrizes. In: Workshop de Ensino de Informática, 2018, Natal. Workshop de Ensino de Informática, 2018.",
+      "year": "2018",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "COSTA, G. R. ; STADNIK, A. M. W. ; BERARDI, Rita Cristina Galarraga ; SOUZA, R. G. M. . Health information systems applied to maternity hospitals: A systematic review. In: XXVI Congresso Brasileiro de Engenharia Biomédica, 2018, Rio de Janeiro. XXVI Congresso Brasileiro de Engenharia Biomédica, 2018.",
+      "year": "2018",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Nádia Kozievitch ; BERARDI, Rita Cristina Galarraga ; Bim, S. A. ; Paulla Pereira ; Jean Rangel . A presença de mulheres no corpo discente do curso de Sistemas de Informação da UTFPR-Curitiba. In: XLIV Latin American Computing Conference, 2018, São Paulo. XLIV Latin American Computing Conference, 2018.",
+      "year": "2018",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Mônica Cristina Barazzetti ; BERARDI, Rita Cristina Galarraga . Uma Proposta de Visualizador de Ontologias para Usuários Não Técnicos. In: Seminar on Ontology Research in Brazil, 2018, São Paulo. Seminar on Ontology Research in Brazil, 2018.",
+      "year": "2018",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "TAQUES, R. M. ; TACLA, C. A. ; BELIZARIO, M. G. ; BERARDI, Rita Cristina Galarraga . Uma ontologia de aplicação para descrição de indicadores de poluição do meio ambiente. In: Seminar on Ontology Research in Brazil, 2018, São Paulo. Seminar on Ontology Research in Brazil, 2018.",
+      "year": "2018",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Costa, N. M. G. ; KOZIEVITCH, N. ; Fonseca, K. ; Gadda, T. ; BERARDI, Rita Cristina Galarraga . Integração de Dados de Redutores de Velocidade no Transporte Público de Curitiba. In: XIII Escola Regional de Banco de Dados, 2017, Passo Fundo, RS. Anais da XIII Escola Regional de Banco de Dados.. Passo Fundo: Universidade de Passo Fundo, 2017. p. 123-123.",
+      "year": "2017",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Bettin, G. ; Manica, H. ; BERARDI, Rita Cristina Galarraga . Modelagem de Uma Ontologia de Contexto no Domínio de Urgência e Emergência Médica Hospitalar. In: IX Seminar on Ontology Research in Brazil, 2017, Brasília. Proceedings of the IX Seminar on Ontology Research in Brazil and I Doctoral and Masters Consortium on Ontologies, 2017. v. 1908. p. 125-130.",
+      "year": "1908",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "Macuch, R. ; Dal Forno, L ; BERARDI, Rita Cristina Galarraga . Uma Análise Interdisciplinar da Relação entre Gestão da Informação e Conhecimento e a Pesquisa em Educação. In: 5º Congresso Ibero-Americano em Investigação Qualitativa, 2016, Porto. 5º Congresso Ibero-Americano em Investigação Qualitativa, 2016.",
+      "year": "2016",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "FLORINDO, R. ; BERARDI, Rita Cristina Galarraga . Representação do Conhecimento com ontologias em dados governamentais: estudo de caso da Prova Brasil. In: XXIV Ciclo de Palestras sobre Novas Tecnologias na Educação, 2016, Porto Alegre. Anais do XXIV Ciclo de Palestras sobre Novas Tecnologias na Educação. Porto Alegre: UFRGS, 2016. p. 197-206.",
+      "year": "2016",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Vidal, V. ; CASANOVA, Marco A. . R2BA - Rationalizing. In: International Conference on Enterprise Information System, 2015, Barcelona. Proc. 17th International Conference on Enterprise Information System, 2015.",
+      "year": "2015",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "OLIVEIRA, B. ; Santos, Camila ; BERARDI, Rita Cristina Galarraga . Big Data como ferramenta de apoio ao processo decisório das pequenas e médias empresas. In: Encontro Internacional de Produção Científica Unicesumar, 2015, Maringá. IX Encontro Internacional de Produção Científica Unicesumar, 2015.",
+      "year": "2015",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "OLIVEIRA, B. ; BERARDI, Rita Cristina Galarraga ; Emily, C. . Big Data como Ferramenta de Apoio ao Processo Decisório de Pequenas e Médias Empresas. In: Encontro Internacional de Produção Científica da Unicesumar, 2015, Maringá. IX EPCC- Encontro Internacional de Produção Científica da Unicesumar, 2015.",
+      "year": "2015",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Marcelo Schiessl ; Matthias Thimm ; CASANOVA, Marco A. . The Role of Design Rationale in the Ontology Matching Step during the Triplification of Relational Databases. In: 25th International Conference on Database and Expert Systems Applications - DEXA 2014, 2014, Munique. 25th International Conference on Database and Expert Systems Applications - DEXA 2014, 2014.",
+      "year": "2014",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Karin Breitman ; CASANOVA, Marco A. ; LOPES, G. ; MEDEIROS, Adriana P. . StdTrip+K: Design Rationale in the RDB-to-RDF process. In: 24th International Conference on Database and Expert Systems Applications, 2013, Praga. Proc. 24th International Conference on Database and Expert Systems Applications, 2013.",
+      "year": "2013",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BREITMAN. K. K. ; BARBOSA, S. ; SALAS ; BERARDI, Rita Cristina Galarraga ; VITERBO. J. ; FREITAS. T. ; BATISTA. T. . Understanding IT Organizations Using Viewpoints.. In: IEEE International Conference on the Engineering of Computer-Based Systems, 2011, Las Vegas. Proceedings of the 18th IEEE International Conference on the Engineering of Computer-Based Systems. los alamitos: EEE Computer Society Press, 2011. v. 1. p. 111-119.",
+      "year": "2011",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "TENORIO, N. ; Ashihara, M. ; BERARDI, Rita Cristina Galarraga . FDQ-TOOL Uma Ferramenta para a Análise da Qualidade da Métrica de Esforço do PDS. In: VII Encontro Internacional de Produção Científica, 2011, Maringá. VII Encontro Internacional de Produção Científica, 2011.",
+      "year": "2011",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BARTOLINI, C. ; BREITMAN. K. K. ; BARBOSA, S. ; BERARDI, Rita Cristina Galarraga ; CAMPOS ; SALLE, M. . Modeling and Reasoning over Roles and Responsibilities in ICT Organizations. In: IISoLA 2010 - 4th International Symposium On Leveraging Applications of Formal Methods, 2010, Amirandes, Heraclion, Crete. Lecture Notes in Computer Science - Leveraging Applications of Formal Methods, Verification and Validation... Heidelberg: Springer Verlag, 2010. v. VII. p. 227-235.",
+      "year": "2010",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; RUIZ, Duncan . Fuzzy-Provenance Architecture for Effort Metric Data.. In: VIII Simpósio Brasileiro de Qualidade de Software, 2009, Ouro Preto - MG. Anais do VIII Simpósio Brasileiro de Qualidade de Software. Rio de Janeiro: Universidade Federal Fluminense, 2009. v. 1. p. 9-23.",
+      "year": "2009",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; AZAMBUJA, Flávia ; Ana Marilza Pernas ; BARROS, R.C. . Modelagem Relacional e Multidimensional: uma análise envolvendo Sistemas de Apoio à Decisão. In: V Simpósio de Informática da Região Centro do RS, 2006, Santa Maria. Anais do V Simpósio de Informática da Região Centro do RS, 2006.",
+      "year": "2006",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; MATEUS, Gustavo Pereira ; BLASCO, Ezequiel ; SILVA, Thaísa Leal da ; SAWABE, Érico . Exploração do Espaço de Projeto em Arquiteturas para cálculo da Raiz Quadrada Inteira. In: XI Workshop IBERCHIP, 2005, Salvador. XI Taller IBERCHIP Workshop, 2005.",
+      "year": "2005",
+      "category": "Trabalhos completos publicados em anais de congressos"
+    },
+    {
+      "text": "FRITOLI, R. ; BERARDI, RITA C. G. . Infraestrutura da arquitetura e pipeline de automação da governança de um grafo de conhecimento com fontes de dados estruturadas e não estruturadas: Uma aplicação na plataforma ELLAS. In: ONTOBRAS 2024 Seminar on Ontology Research in Brazil, 2024, Vitória. Proceedings of the 17th Seminar on Ontology Research in Brazil (ONTOBRAS 2024) and 8th Doctoral and Masters Consortium on Ontologies (WTDO 2024), 2024. v. 1.",
+      "year": "2024",
+      "category": "Resumos expandidos publicados em anais de congressos"
+    },
+    {
+      "text": "AMADOR, B. O. ; BERARDI, Rita Cristina Galarraga ; TURATO, P. A. ; Bim, S. A. . Mapeamento das Diretrizes para Ensino de Computação na Educação Básica em uma Oficina de Banco de Dados. In: Computer on the Beach, 2021, online. Computer on The Beach 2021, 2021. v. 12. p. 520-522.",
+      "year": "2021",
+      "category": "Resumos expandidos publicados em anais de congressos"
+    },
+    {
+      "text": "GUZMAN, I. ; Berardi, R. C. G. ; MACIEL, C. ; TAPIA, P. C. ; MARIN-RAVENTOS, G. ; RODRIGUEZ, M. . Gender Gap in IT in Latin America. In: AMERICAS CONFERENCE ON INFORMATION SYSTEMS (AMCIS) 2020, 2020, Utah. AMCIS 2020 PROCEEDINGS, 2020. p. 1-6.",
+      "year": "2020",
+      "category": "Resumos expandidos publicados em anais de congressos"
+    },
+    {
+      "text": "AUCELI, P. ; BERARDI, Rita Cristina Galarraga ; KOZIEVITCH, N. . Integração semântica entre dados dos domínios da educação e segurança: um caso de Curitiba. In: XV Escola Regional de Banco de Dados, 2019, Chapecó. XV Escola Regional de Banco de Dados, 2019.",
+      "year": "2019",
+      "category": "Resumos expandidos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; RUIZ, Duncan . Evaluating Data Quality of Software Effort: A Data Provenance Framework Based on Fuzzy-Logic. In: International Conference on Information Quality, 2008, Cambridge, Massachusetts. Proceedings of the 13th International Conference on Information Quality, 2008. v. 1. p. 46-46.",
+      "year": "2008",
+      "category": "Resumos expandidos publicados em anais de congressos"
+    },
+    {
+      "text": "DUARTE, M. E. L. ; BERARDI, RITA C. G. ; KOZIEVITCH, N. . TIChers como Espaço de Aplicação e Reflexão em Sistemas de Informação.. In: 9th Conference on Information Systems in Latin America - Your Research in A video, 2025, 2025, Online. 9th Conference on Information Systems in Latin America - Your Research in A video, 2025. v. 1.",
+      "year": "2025",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "GONCALVES, Y. ; KOZIEVITCH, N. ; BERARDI, RITA C. G. . Computação Verde na formação docente - Uma abordagem de oficinas de forma desplugada e transdisciplinar.. In: XV Seminário de Extensão e Inovação e XXX Seminário de Iniciação Científica e Tecnológica da UTFPR, 2025, Curitiba. Anais do XV Seminário de Extensão e Inovação e XXX Seminário de Iniciação Científica e Tecnológica da UTFPR, 2025.",
+      "year": "2025",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "MENDES, L. ; MACIEL, C. ; BERARDI, RITA C. G. ; NUNES, E. ; FARIA, V. . Human-Data Interaction in the Evaluation of Open Data Platforms: A Systematic Review of Frameworks and Methods. In: IFIP Conference on Human-Computer Interaction, 2025, Belo Horizonte. Human-Computer Interaction ? INTERACT 2025, 2025. v. 1. p. 265-269.",
+      "year": "2025",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "HOGER, M. D. V. ; AMADOR, B. O. ; TURATO, P. A. ; SANTOS, L. M. S. ; BERARDI, Rita Cristina Galarraga ; Bim, S. A. . Desconstruindo Estereótipos em uma Oficina de Criptografia para Docentes da Educação Básica. In: Women in Technology - Congresso da Sociedade Brasileira de Computação, 2022, Niterói. ANAIS DO WOMEN IN INFORMATION TECHNOLOGY (WIT), 2022.",
+      "year": "2022",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "Bim, S. A. ; Berardi, R. C. G. . Apresentando a Computação com equidade de gênero para docentes da Educação Básica. In: I Congreso internacional en Interculturalidad, Inclusión y Equidad en Educación (INCLUYE 2021), 2021, Evento online. I Congreso internacional en Interculturalidad, Inclusión y Equidad en Educación (INCLUYE 2021), 2021.",
+      "year": "2021",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "Bim, S. A. ; Berardi, R. C. G. . TIChers - conscientização e formação de docentes da Educação Básica por mais mulheres na Computação.. In: Women in Information Technology, 2020, Cuiabá. Anais do XIV Women in Information Technology, 2020.",
+      "year": "2020",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "CRUZ, M. ; Bim, S. A. ; BATTEZZATI, L. ; SANTOS, M. ; Berardi, R. C. G. ; PAIVA, V. . Criação de representações usando e-lixo para homenagear mulheres da Computação. In: Women in Information Technology, 2020, Cuiabá. Anais do XIV Women in Information Technology. Porto Alegre: Sociedade Brasileira de Computação,, 2020.",
+      "year": "2020",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "Rodrigo Vargas ; WEBBER, T. ; CZEKSTER, R. ; BERARDI, Rita Cristina Galarraga . Análise do processo de faturamento de contas de internação hospitalar combinando BPMN e Simulação. In: Simpósio Brasileiro de Computação Aplicada à Saúde, 2018, Natal. Simpósio Brasileiro de Computação Aplicada à Saúde, 2018.",
+      "year": "2018",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "Marino, M. C. ; BERARDI, Rita Cristina Galarraga ; Bim, S. A. . Pequenas grandes violências: uma análise do preconceito relacionado a gênero. In: 11º WIT - Women in Information Technology, 2017, São Paulo. Anais do XXXVII Congresso da Sociedade Brasileira de Computação, 2017.",
+      "year": "2017",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "CHAVES, A. ; BERARDI, Rita Cristina Galarraga . Os Benefícios do uso de Ontologias para a Gestão de Competências: Uma discussão na Educação Superior. In: Simpósio de Excelência em Gestão e Tecnologia, 2015, Resende. XII Simpósio de Excelência em Gestão e Tecnologia, 2015.",
+      "year": "2015",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "Marcelo Schiessl ; BERARDI, Rita Cristina Galarraga ; BRASCHER, M. . Similarity between text and RDF.. In: ELPUB: International Conference on Electronic Publishing, 2014, Thessaloniki. International Conference on Electronic Publishing, 2014.",
+      "year": "2014",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; AZAMBUJA, Flávia ; Ana Marilza Pernas . Desenvolvimento e implantação de um SI web para gerência, armazenamento, recuperação e disponibilização das informações referentes às necessidades do plano estratégico para a atração de investimentos em Pelotas. In: 1º Salão de Extensão e Cultura, 2006, Pelotas. 1º Salão de Extensão e Cultura - UFPEL, 2006.",
+      "year": "2006",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; AZAMBUJA, Flávia . Desenvolvimento de um sistema de informações e data webhouse para gerenciamento, armazenamento e recuperação de informações referentes às necessidades do plano estratégico para a atração de investimentos em Pelotas. In: XIV Congresso de Iniciação Científica, 2005, Pelotas. XIV Congresso de Iniciação Científica - UCPEL, 2005.",
+      "year": "2005",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga . Processo de Integração da ferramenta de avaliação ao ambiente Teleduc. In: Ciência e Conciência- XII CONGRESSO DE INICIAÇÃO CIENTÍFICA DA UCPEL, 2004, Pelotas. Anais, 2004.",
+      "year": "2004",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; SILVEIRA, Ricardo Azambuja . Automatização do processo de integração de uma ferramenta ao ambiente Teleduc.. In: XII Congresso de Iniciação Científica da UFPEL, 2003, Pelotas. Anais, 2003.",
+      "year": "2003",
+      "category": "Resumos publicados em anais de congressos"
+    },
+    {
+      "text": "OLIVEIRA, F. B. ; MARTINEZ, L. M. ; BERARDI, RITA C. G. . Mulheres em STEM no Brasil e no Mundo: Te mostramos os números. 2024. (Apresentação de Trabalho/Conferência ou palestra).",
+      "year": "2024",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga . Dados Abertos Conectados e a Tomada de Decisão. 2022. (Apresentação de Trabalho/Outra).",
+      "year": "2022",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Berardi, R. C. G. . Dados Abertos Conectados na Tomada de Decisão. 2022. (Apresentação de Trabalho/Outra).",
+      "year": "2022",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Berardi, R. C. G. . Grafos de Conhecimento aliados ao Processo de Tomada de Decisão. 2022. (Apresentação de Trabalho/Seminário).",
+      "year": "2022",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Berardi, R. C. G. . Computação e Sociedade (e Gênero). 2022. (Apresentação de Trabalho/Outra).",
+      "year": "2022",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Berardi, R. C. G. . Mesa-redonda - Reflexões e Relatos de Experiência do Ensino de Computação durante a Pandemia. 2021. (Apresentação de Trabalho/Conferência ou palestra).",
+      "year": "2021",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Berardi, R. C. G. . Como uma Pessoa Apaixonada pela Indústria de Software Optou pela Carreira Acadêmica?. 2021. (Apresentação de Trabalho/Conferência ou palestra).",
+      "year": "2021",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Berardi, R. C. G. . Ciência de Dados: Uma visão geral e Aplicações. 2021. (Apresentação de Trabalho/Conferência ou palestra).",
+      "year": "2021",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Bim, S. A. ; BERARDI, Rita Cristina Galarraga . Linguagem Neutra de Gênero. 2020. (Apresentação de Trabalho/Outra).",
+      "year": "2020",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "Graeml, A. ; BERARDI, Rita Cristina Galarraga . Professor youtuber. 2020. (Apresentação de Trabalho/Conferência ou palestra).",
+      "year": "2020",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Bim, S. A. . Mulheres na computação - precisamos falar sobre isso. 2018. (Apresentação de Trabalho/Outra).",
+      "year": "2018",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga . Minha pesquisa, minha vida. 2018. (Apresentação de Trabalho/Conferência ou palestra).",
+      "year": "2018",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Setti, M.G. . Divulgação UTFPR e Mulheres na Computação. 2018. (Apresentação de Trabalho/Comunicação).",
+      "year": "2018",
+      "category": "Apresentações de Trabalho"
+    },
+    {
+      "text": "PIGATTO, D. ; BERARDI, RITA C. G. ; KOZIEVITCH, N. ; MACIEL, C. . Ciclo de Lives 2024: Projetos internacionais: cooperações de pesquisa e o impacto na sociedade. 2024.. 2024. (Programa de rádio ou TV/Mesa redonda).",
+      "year": "2024",
+      "category": "Entrevistas, mesas redondas, programas e comentários na mídia"
+    },
+    {
+      "text": "BERARDI, Rita Cristina Galarraga ; Bim, S. A. . Eu Sou a Cara da Computação. 2017; Tema: Popularização dos diferentes perfis de profissionais da computação. (Blog).",
+      "year": "2017",
+      "category": "Redes sociais, websites e blogs"
+    }
+  ],
+  "identification": {
+    "orcid_url": "https://orcid.org/0000-0002-0281-8952",
+    "orcid_id": "0000-0002-0281-8952",
+    "nationality": "Brasil",
+    "citation_names": [
+      "BERARDI, Rita Cristina Galarraga",
+      "Berardi, R. C. G.",
+      "Berardi, Rita",
+      "BERARDI, RITA C. G.",
+      "BERARDI, RITA C.G.",
+      "Galarraga Berardi, Rita. C.",
+      "GALARRAGA BERARDI, RITA CRISTINA"
+    ]
+  },
+  "research_areas": [
+    {
+      "area": "Ciência da Computação",
+      "details": "Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação.",
+      "large_area": "Ciências Exatas e da Terra"
+    },
+    {
+      "area": "Ciência da Computação",
+      "details": "Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Metodologia e Técnicas da Computação/Especialidade: Banco de Dados.",
+      "subarea": "Metodologia e Técnicas da Computação",
+      "specialty": "Banco de Dados",
+      "large_area": "Ciências Exatas e da Terra"
+    },
+    {
+      "area": "Ciência da Computação",
+      "details": "Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Web Semantica.",
+      "subarea": "Web Semantica",
+      "large_area": "Ciências Exatas e da Terra"
+    },
+    {
+      "area": "Ciência da Computação",
+      "details": "Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Metodologia e Técnicas da Computação/Especialidade: Sistemas de Informação.",
+      "subarea": "Metodologia e Técnicas da Computação",
+      "specialty": "Sistemas de Informação",
+      "large_area": "Ciências Exatas e da Terra"
+    },
+    {
+      "area": "Ciência da Computação",
+      "details": "Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Metodologia e Técnicas da Computação/Especialidade: Engenharia de Software.",
+      "subarea": "Metodologia e Técnicas da Computação",
+      "specialty": "Engenharia de Software",
+      "large_area": "Ciências Exatas e da Terra"
+    },
+    {
+      "area": "Ciência da Computação",
+      "details": "Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Gestão de Projetos.",
+      "subarea": "Gestão de Projetos",
+      "large_area": "Ciências Exatas e da Terra"
+    }
+  ],
+  "research_lines": []
+}

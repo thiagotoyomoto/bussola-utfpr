@@ -1,0 +1,61 @@
+{
+  "identification": {
+    "citation_names": [
+      "KOLBERG, F. S.",
+      "KOLBERG, FABRICIO SCHIAVON",
+      "SCHIAVON KOLBERG, F.",
+      "KOLBERG, FABRICIO"
+    ],
+    "nationality": "Brasil"
+  },
+  "education": [
+    {
+      "period": "2016 - 2021",
+      "details": "Doutorado em Informática. Universidade Federal do Paraná, UFPR, Brasil. Título: Circular Arc Bigraphs and their Helly Subclass O Portal Brasileiro de Publicações e Dados Científicos em Acesso Aberto (Oasisbr) é uma iniciativa do Instituto Brasileiro de Informação em Ciência e Tecnologia (Ibict) que reúne a produção científica e os dados de pesquisa em acesso aberto, publicados em revistas científicas, repositórios digitais de publicações científicas, repositórios digitais de dados de pesquisa e bibliotecas digitais de teses e dissertações. , Ano de obtenção: 2021. Orientador: Marina Esther Groshaus. Coorientador: André Luiz Pires Guedes. Bolsista do(a): Coordenação de Aperfeiçoamento de Pessoal de Nível Superior, CAPES, Brasil. Palavras-chave: arco circular; Helly; grafo bipartido. Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Teoria da Computação / Especialidade: Análise de Algoritmos e Complexidade de Computação. Grande Área: Engenharias / Área: Engenharia de Produção / Subárea: Pesquisa Operacional / Especialidade: Teoria dos Grafos."
+    },
+    {
+      "period": "2014 - 2016",
+      "details": "Mestrado em Informática. Universidade Federal do Paraná, UFPR, Brasil. Título: Grafos Bi-Arco-Circulares O Portal Brasileiro de Publicações e Dados Científicos em Acesso Aberto (Oasisbr) é uma iniciativa do Instituto Brasileiro de Informação em Ciência e Tecnologia (Ibict) que reúne a produção científica e os dados de pesquisa em acesso aberto, publicados em revistas científicas, repositórios digitais de publicações científicas, repositórios digitais de dados de pesquisa e bibliotecas digitais de teses e dissertações. , Ano de Obtenção: 2016. Orientador: Renato José da Silva Carmo. Coorientador: Marina Esther Groshaus. Bolsista do(a): Coordenação de Aperfeiçoamento de Pessoal de Nível Superior, CAPES, Brasil. Palavras-chave: grafos bi-arco-circulares; grafos bi-arco-circulares Helly; grafos bi-intervalo; grafos bipartidos; grafos coroa; complexidade de reconhecimento. Grande área: Ciências Exatas e da Terra / Área: Ciência da Computação / Subárea: Teoria da Computação / Especialidade: Análise de Algoritmos e Complexidade de Computação. Setores de atividade: Pesquisa e desenvolvimento científico."
+    },
+    {
+      "period": "2008 - 2013",
+      "details": "Graduação em Bacharelado em Ciência da Computação. Universidade Federal do Paraná, UFPR, Brasil. Título: Uma Introdução à Lógica Aplicada à Programação. Orientador: Renato José da Silva Carmo."
+    }
+  ],
+  "research_lines": [],
+  "research_areas": [],
+  "projects": [],
+  "publications": [
+    {
+      "category": "Artigos completos publicados em periódicos",
+      "text": "GROSHAUS, MARINA 2019 GROSHAUS, MARINA ; GUEDES, ANDRÉ L.P. ; KOLBERG, FABRICIO SCHIAVON . Subclasses of Circular-Arc Bigraphs: Helly, Normal and Proper. ELECTRONIC NOTES IN THEORETICAL COMPUTER SCIENCE , v. 346, p. 497-509, 2019. Citações: 1",
+      "year": "2019",
+      "doi": "http://dx.doi.org/10.1016/j.entcs.2019.08.044"
+    },
+    {
+      "category": "Capítulos de livros publicados",
+      "text": "Groshaus, M. ; Guedes, A. L. P. ; KOLBERG, F. S. . On the Helly Subclasses of Interval Bigraphs and Circular Arc Bigraphs. Lecture Notes in Computer Science. 1ed.: Springer International Publishing, 2020, v. 12118, p. 637-648.",
+      "year": "2020"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "ALVARES, B. ; BREDER, B. ; CAMPOS, P. ; DUARTE, G. ; FARIA, M. ; MENDONÇA, M. ; NOTINI, L. ; PIRES, M. ; SANTOS, W. ; SCHIAVON KOLBERG, F. . Optimizing Supply Chain Scheduling in Steel Mills: An Algorithm Leveraging Digital Twin Technology. In: AISTech 2024, 2024. AISTech 2024 Proceedings, 2024. v. 1. p. 2108.",
+      "year": "2024"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "ALVARES, B. ; BREDER, B. ; CAMPOS, P. ; DUARTE, G. ; LIMA, F. ; MENDONÇA, M. ; PINTO, T. ; SCHIAVON KOLBERG, F. ; SILVA, G. ; VIEIRA, D. . Real-Time Hot Metal Rate Optimization in Steel Mills Through Innovative Digital Twin Technology. In: AISTech 2024, 2024. AISTech 2024 Proceedings, 2024. p. 2168.",
+      "year": "2024"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "KOLBERG, FABRICIO ; GROSHAUS, MARINA ; GUEDES, ANDRÉ . Subclass Hierarchy on Circular Arc Bigraphs. In: 9th Latin-American Workshop on Cliques in Graphs, 2022, remoto (período da pandemia). Matemática Contemporânea. Rio de Janeiro - RJ: Sociedade Brasileira de Matemática, 2021. v. 48. p. 74-83.",
+      "year": "2021"
+    },
+    {
+      "category": "Resumos expandidos publicados em anais de congressos",
+      "text": "KOLBERG, F. S. ; Marina Groshaus ; André Luiz Pires Guedes ; Renato Carmo . Results on Circular-Arc Bigraphs. In: I Encontro de Teoria da Computação, CSBC - 2016, 2016, Porto Alegre - RS - Brasil. CSBC 2016. Porto Alegre - RS - Brasil: EDIPUCRS, 2016. p. 846-847.",
+      "year": "2016"
+    }
+  ]
+}

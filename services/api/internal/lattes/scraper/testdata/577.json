@@ -1,0 +1,77 @@
+{
+  "identification": {
+    "citation_names": [
+      "GONÇALVES, M. M.",
+      "GONÇALVES, MARCELO MIKOSZ"
+    ],
+    "nationality": "Brasil"
+  },
+  "education": [
+    {
+      "period": "1994 - 1997",
+      "details": "Mestrado em Engenharia Elétrica e Informática Industrial. Universidade Tecnológica Federal do Paraná, UTFPR, Brasil. Título: Implementação de um agente Q3 para uma rede de transporte PDH, Ano de Obtenção: 1997. Orientador: Manoel Camilo Oliveira Penna Neto. Palavras-chave: TMN; AGENTE; PDH. Grande área: Engenharias Setores de atividade: Desenvolvimento de Programas (Software)."
+    },
+    {
+      "period": "1988 - 1994",
+      "details": "Graduação em Engenharia da Computação. Pontifícia Universidade Católica do Paraná, PUC/PR, Brasil. Título: Sistema de controle de pessagem usando 8031. Orientador: Gerson Mog."
+    }
+  ],
+  "research_lines": [],
+  "research_areas": [
+    {
+      "details": "Grande área: Engenharias / Área: Engenharia Elétrica / Subárea: Telecomunicações.",
+      "large_area": "Engenharias",
+      "area": "Engenharia Elétrica",
+      "subarea": "Telecomunicações"
+    }
+  ],
+  "projects": [],
+  "publications": [
+    {
+      "category": "Artigos completos publicados em periódicos",
+      "text": "AMARAL, MARÍLIA ABRAHÃO 2017 AMARAL, MARÍLIA ABRAHÃO ; EMER, MARIA CLAUDIA FIGUEIREDO PEREIRA ; BIM, SILVIA AMÉLIA ; SETTI, MARIANGELA GOMES ; GONÇALVES, MARCELO MIKOSZ . Investigando questões de gênero em um curso da área de Computação. ESTUDOS FEMINISTAS , v. 25, p. 857-874, 2017. Citações: 5",
+      "year": "2017",
+      "doi": "http://dx.doi.org/10.1590/1806-9584.2017v25n2p857"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "SETTI, M. O. G. ; AMARAL, M. A. ; EMER, M. C. F. P. ; GONÇALVES, M. M. ; MERKLE, L. E. . Proposta de Reformulação Curricular do Curso de Sistemas de Informação ofertado pela UTFPR-Curitiba.. In: XXII Workshop sobre Educação em Computação (WEI2014), 2014, Brasília. Anais do XXXIV Congresso da Sociedade Brasileira de Computação. Porto Alegre: Sociedade Brasileira de Computação (SBC), 2014. p. 1360-1369.",
+      "year": "2014"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "TEIXEIRA, M. R. W. ; GONÇALVES, M. M. ; FERLIN, E. P. . Development of Software for philanthropic institutions in a extension service project at Positivo University. In: International Conference on Engineering Education ICEE 2010, 2010, Gliwice. International Conference on Engineering Education ICEE 2010, 2010.",
+      "year": "2010"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "FERLIN, E. P. ; PILLA JUNIOR, V. ; CUNHA, J. C. ; TEIXEIRA, M. R. W. ; Perreto, M. ; GONÇALVES, M. M. . The Research Lines of the Computer Engineering Program as Guidelines to Themes of Scientific Initiation and Undergraduate Thesis. In: ICEE 2010 - International Conference on Engineering Education, 2010, Gliwice. ICEE 2010 - International Conference on Engineering Education, 2010.",
+      "year": "2010"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "THOME, A. C. ; GONÇALVES, M. M. ; ZIMMER, A. . Incentivando a Realização de Projetos de Extensão Universitária Durante as Aulas de Disciplinas Curriculares. In: XXVIII Congresso da Sociedade Brasileira de Computação, 2008, Belém. XXVIII Congresso da Sociedade Brasileira de Computação - Workshop de Educação em Computação, 2008.",
+      "year": "2008"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "THOME, A. C. ; ZIMMER, A. ; GONÇALVES, M. M. . Trazendo a Responsabilidade Social para Dentro da Sala de Aula Através da Realização de Trabalhos MultidisciplinaresIDISCIPLINARES. In: COBENGE 2007 - XXXV Congresso Brasileiro de Educação em Engenharia, 2007, Curitiba. COBENGE 2007 - XXXV Congresso Brasileiro de Educação em Engenharia, 2007.",
+      "year": "2007"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "FERLIN, E. P. ; CUNHA, J. C. ; GONÇALVES, M. M. ; ZIMMER, A. . A Gestão Participativa e sua Inter-Relação com a Engenharia da Computação no UnicenP. In: COBENGE 2007 - XXXV Congresso Brasileiro de Educação em Engenharia, 2007, Curitiba. COBENGE 2007 - XXXV Congresso Brasileiro de Educação em Engenharia, 2007.",
+      "year": "2007"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "FERLIN, E. P. ; GONÇALVES, M. M. ; PILLA JUNIOR, V. . The Integration of Hardware Area Courses in the Computer Engineering Program at UnicenP. In: FIE 2005 - 35rd ASEE/IEEE Frontiers in Education Conference, 2005, Indianápolis. FIE 2005 - 35rd ASEE/IEEE Frontiers in Education Conference, 2005.",
+      "year": "2005"
+    },
+    {
+      "category": "Trabalhos completos publicados em anais de congressos",
+      "text": "PILLA JUNIOR, V. ; FERLIN, E. P. ; CUNHA, J. C. ; GONÇALVES, M. M. . A Integração de Disciplinas na Linha de Hardware no Curso de Engenharia da Computação do UnicenP. In: COBENGE 2003 - XXXI Congresso Brasileiro de Ensino de Engenharia, 2003, Rio de Janeiro. COBENGE 2003 - XXXI Congresso Brasileiro de Ensino de Engenharia, 2003.",
+      "year": "2003"
+    }
+  ]
+}

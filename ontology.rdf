@@ -1,0 +1,3234 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="https://brcris.ibict.br/ontology/"
+     xml:base="https://brcris.ibict.br/ontology/"
+     xmlns:obo="http://purl.obolibrary.org/obo/"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:vitro="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#"
+     xmlns:bussola="https://bussola.utfpr.edu.br/ontology/"
+     xmlns:ontology="https://brcris.ibict.br/ontology/">
+    <owl:Ontology rdf:about="https://brcris.ibict.br/ontology/">
+        <vitro:ontologyPrefixAnnot>brcris</vitro:ontologyPrefixAnnot>
+        <rdfs:label xml:lang="en-us">BrCris Ontology</rdfs:label>
+        <rdfs:label>BrCris</rdfs:label>
+        <owl:versionInfo rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">0.1</owl:versionInfo>
+        <owl:versionInfo rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">0.7</owl:versionInfo>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/IAO_0000112 -->
+
+
+    <owl:AnnotationProperty rdf:about="http://purl.obolibrary.org/obo/IAO_0000112"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/IAO_0000115 -->
+
+
+    <owl:AnnotationProperty rdf:about="http://purl.obolibrary.org/obo/IAO_0000115"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#descriptionAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#descriptionAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#displayLimitAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#displayLimitAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#displayRankAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#displayRankAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#hiddenFromDisplayBelowRoleLevelAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#hiddenFromDisplayBelowRoleLevelAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#hiddenFromPublishBelowRoleLevelAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#hiddenFromPublishBelowRoleLevelAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#inClassGroup -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#inClassGroup"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#inPropertyGroupAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#inPropertyGroupAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#offerCreateNewOptionAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#offerCreateNewOptionAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#ontologyPrefixAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#ontologyPrefixAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#prohibitedFromUpdateBelowRoleLevelAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#prohibitedFromUpdateBelowRoleLevelAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#publicDescriptionAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#publicDescriptionAnnot"/>
+    
+
+
+    <!-- http://vitro.mannlib.cornell.edu/ns/vitro/0.7#selectFromExistingAnnot -->
+
+
+    <owl:AnnotationProperty rdf:about="http://vitro.mannlib.cornell.edu/ns/vitro/0.7#selectFromExistingAnnot"/>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/associatedDegreeDate -->
+
+
+    <owl:AnnotationProperty rdf:about="https://brcris.ibict.br/ontology/associatedDegreeDate">
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+    </owl:AnnotationProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/defenseDate -->
+
+
+    <owl:AnnotationProperty rdf:about="https://brcris.ibict.br/ontology/defenseDate">
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+    </owl:AnnotationProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/resultOfAdvising -->
+
+
+    <owl:AnnotationProperty rdf:about="https://brcris.ibict.br/ontology/resultOfAdvising">
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+    </owl:AnnotationProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/targetPublication -->
+
+
+    <owl:AnnotationProperty rdf:about="https://brcris.ibict.br/ontology/targetPublication">
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#AdvisingRelationship"/>
+    </owl:AnnotationProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Datatypes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#AdvisingRelationship -->
+
+
+    <rdfs:Datatype rdf:about="http://vivoweb.org/ontology/core#AdvisingRelationship"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#DateTimeValue -->
+
+
+    <rdfs:Datatype rdf:about="http://vivoweb.org/ontology/core#DateTimeValue"/>
+    
+
+
+    <!-- http://www.w3.org/2006/vcard/ns#Location -->
+
+
+    <rdfs:Datatype rdf:about="http://www.w3.org/2006/vcard/ns#Location"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000050 -->
+
+
+    <owl:ObjectProperty rdf:about="http://purl.obolibrary.org/obo/BFO_0000050"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000051 -->
+
+
+    <owl:ObjectProperty rdf:about="http://purl.obolibrary.org/obo/BFO_0000051"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#conceptAssociatedWith -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#conceptAssociatedWith"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#dateTimeValue -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#dateTimeValue"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#hasAssociatedConcept -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#hasAssociatedConcept"/>
+    
+
+
+    <!-- http://www.w3.org/2004/02/skos/core#inScheme -->
+
+
+    <owl:ObjectProperty rdf:about="http://www.w3.org/2004/02/skos/core#inScheme"/>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/associatedDegreeDate -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/associatedDegreeDate">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#dateTimeValue"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/associatedDegreeDate"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/dateMostRecentArticleAdded -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/dateMostRecentArticleAdded">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#dateTimeValue"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/dateMostRecentArticleAdded"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/defenseDate -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/defenseDate">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#dateTimeValue"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/defenseDate"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/diadorimAccessionedDate -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/diadorimAccessionedDate">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#dateTimeValue"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/diadorimAccessionedDate"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/evaluatedBy -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/evaluatedBy">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/evaluatedBy"/>
+        <owl:inverseOf rdf:resource="https://brcris.ibict.br/ontology/evaluates"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="https://brcris.ibict.br/ontology/RefereeRole"/>
+        <obo:IAO_0000115>A thesis being evaluated by a referee</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>refereeing</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/evaluates -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/evaluates">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/evaluates"/>
+        <rdfs:domain rdf:resource="https://brcris.ibict.br/ontology/RefereeRole"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/evaluationAreaFor -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/evaluationAreaFor">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#conceptAssociatedWith"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/evaluationAreaFor"/>
+        <owl:inverseOf rdf:resource="https://brcris.ibict.br/ontology/hasEvaluationArea"/>
+        <rdfs:domain rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <rdfs:range rdf:resource="https://brcris.ibict.br/ontology/GraduateProgram"/>
+        <obo:IAO_0000115>The knowledge area under which a graduate program is evaluated</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupresearch"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Graduate programs evaluated under this knowledge area</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>evaluation area for</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/firstYearOpenAccessContent -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/firstYearOpenAccessContent">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#dateTimeValue"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/firstYearOpenAccessContent"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/graduateProgramIn -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/graduateProgramIn">
+        <rdfs:subPropertyOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000050"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/graduateProgramIn"/>
+        <rdfs:domain rdf:resource="https://brcris.ibict.br/ontology/GraduateProgram"/>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The graduate programs offered by an organization, usually an university</obo:IAO_0000115>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>institution</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasBirthLocation -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/hasBirthLocation">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/hasBirthLocation"/>
+        <rdfs:domain rdf:resource="http://www.w3.org/2006/vcard/ns#Individual"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasConcept -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/hasConcept">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/hasConcept"/>
+        <owl:inverseOf rdf:resource="http://www.w3.org/2004/02/skos/core#inScheme"/>
+        <rdfs:domain rdf:resource="http://www.w3.org/2004/02/skos/core#ConceptScheme"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <obo:IAO_0000115>The concepts making up a scheme.</obo:IAO_0000115>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">10</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The concepts making up a scheme.</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>has concept</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasEvaluationArea -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/hasEvaluationArea">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#hasAssociatedConcept"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/hasEvaluationArea"/>
+        <rdfs:domain rdf:resource="https://brcris.ibict.br/ontology/GraduateProgram"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <obo:IAO_0000115>The knowledge area under which a graduate program is evaluated</obo:IAO_0000115>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupresearch"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The knowledge area under which a graduate program is evaluated</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>evaluation area</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasGraduateProgram -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/hasGraduateProgram">
+        <rdfs:subPropertyOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000051"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/hasGraduateProgram"/>
+        <owl:inverseOf rdf:resource="https://brcris.ibict.br/ontology/graduateProgramIn"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="https://brcris.ibict.br/ontology/GraduateProgram"/>
+        <obo:IAO_0000115>The graduate programs offered by an organization, usually an university</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoutreach"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The graduate programs offered by an organization, usually an university</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>graduate programs</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasProject -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/hasProject">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/hasProject"/>
+        <owl:inverseOf rdf:resource="https://brcris.ibict.br/ontology/performedBy"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasPublication -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/hasPublication">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/hasPublication"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/performedBy -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/performedBy">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/performedBy"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The projects executed by an organization</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>executed by</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/producedIn -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/producedIn">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/producedIn"/>
+        <owl:inverseOf rdf:resource="https://brcris.ibict.br/ontology/hasPublication"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <obo:IAO_0000115>Publications related to a Course or Graduate Program</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>produced at</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/resultOfAdvising -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/resultOfAdvising">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/resultOfAdvising"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/targetPublication -->
+
+
+    <owl:ObjectProperty rdf:about="https://brcris.ibict.br/ontology/targetPublication">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topObjectProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/targetPublication"/>
+        <owl:inverseOf rdf:resource="https://brcris.ibict.br/ontology/resultOfAdvising"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#dateTimeInterval -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#dateTimeInterval"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#end -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#end"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#hasResearchArea -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#hasResearchArea"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#relatedBy -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#relatedBy"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#relates -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#relates"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#researchAreaOf -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#researchAreaOf"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#start -->
+
+
+    <owl:ObjectProperty rdf:about="http://vivoweb.org/ontology/core#start"/>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/academicTermIn -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/academicTermIn">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/hasAcademicTerm"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The organization, usually a university, that offers an academic term</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>institution</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/departmentOf -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/departmentOf">
+        <rdfs:subPropertyOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000050"/>
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/hasDepartment"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Department"/>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The organization, usually a university, to which a department belongs</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>institution</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/facultyMemberIn -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/facultyMemberIn">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/hasFacultyMember"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#Department"/>
+        <obo:IAO_0000115>The department to which a faculty member is assigned</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>department</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/forAcademicTerm -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/forAcademicTerm">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#dateTimeInterval"/>
+        <rdfs:domain rdf:resource="https://bussola.utfpr.edu.br/ontology/AdvisingAvailability"/>
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
+        <obo:IAO_0000115>The academic term to which an advising availability applies</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>academic term</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/hasAcademicTerm -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/hasAcademicTerm">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/academicTermIn"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
+        <obo:IAO_0000115>The academic terms offered by an organization, usually a university</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>academic terms</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/hasDepartment -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/hasDepartment">
+        <rdfs:subPropertyOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000051"/>
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/departmentOf"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#Department"/>
+        <obo:IAO_0000115>The departments that belong to an organization, usually a university</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>departments</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/hasFacultyMember -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/hasFacultyMember">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/facultyMemberIn"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Department"/>
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
+        <obo:IAO_0000115>The faculty members assigned to a department</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>faculty members</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://aims.fao.org/aos/geopolitical.owl#hasCurrency -->
+
+
+    <owl:DatatypeProperty rdf:about="http://aims.fao.org/aos/geopolitical.owl#hasCurrency"/>
+    
+
+
+    <!-- http://purl.org/dc/terms/type -->
+
+
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/type"/>
+    
+
+
+    <!-- http://purl.org/ontology/bibo/abstract -->
+
+
+    <owl:DatatypeProperty rdf:about="http://purl.org/ontology/bibo/abstract"/>
+    
+
+
+    <!-- http://purl.org/ontology/bibo/identifier -->
+
+
+    <owl:DatatypeProperty rdf:about="http://purl.org/ontology/bibo/identifier"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#abbreviation -->
+
+
+    <owl:DatatypeProperty rdf:about="http://vivoweb.org/ontology/core#abbreviation"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#hasMonetaryAmount -->
+
+
+    <owl:DatatypeProperty rdf:about="http://vivoweb.org/ontology/core#hasMonetaryAmount"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#identifier -->
+
+
+    <owl:DatatypeProperty rdf:about="http://vivoweb.org/ontology/core#identifier"/>
+    
+
+
+    <!-- http://www.w3.org/2006/vcard/ns#url -->
+
+
+    <owl:DatatypeProperty rdf:about="http://www.w3.org/2006/vcard/ns#url"/>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/DOAJAcceptedAfterMarch2014 -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/DOAJAcceptedAfterMarch2014">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/DOAJAcceptedAfterMarch2014"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>Whether the journal was accepted after March 2014 by DOAJ</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Whether the journal was accepted after March 2014 by DOAJ</vitro:publicDescriptionAnnot>
+        <rdfs:label>DOAJ accepted after March 2014</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/DOAJSeal -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/DOAJSeal">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/DOAJSeal"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>Whether the journal has the DOAJ seal. The DOAJ Seal is awarded to journals that demonstrate best practices in open access publishing. </obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Whether the journal has the DOAJ seal</vitro:publicDescriptionAnnot>
+        <rdfs:label>DOAJ seal</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/DeweyClassification -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/DeweyClassification">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/DeweyClassification"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal Dewey classification</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal Dewey classification</vitro:publicDescriptionAnnot>
+        <rdfs:label>Dewey classification</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/OAMandateMandated -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/OAMandateMandated">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/OAMandateMandated"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The Open Access mandate situation</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The Open Access mandate situation</vitro:publicDescriptionAnnot>
+        <rdfs:label>OA mandate mandated</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/OAMandateUri -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/OAMandateUri">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/OAMandateUri"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <obo:IAO_0000115>The Open Access mandate URI</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The Open Access mandate URI</vitro:publicDescriptionAnnot>
+        <rdfs:label>OA mandate URI</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/accessType -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/accessType">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/accessType"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000112>Open access, subscription</obo:IAO_0000112>
+        <obo:IAO_0000115>The publication&apos;s access type</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s access type</vitro:publicDescriptionAnnot>
+        <rdfs:label>access type</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/aggregator -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/aggregator">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/aggregator"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal aggregator</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal aggregator</vitro:publicDescriptionAnnot>
+        <rdfs:label>aggregator</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/allowUnrestrictedReuseBOAI -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/allowUnrestrictedReuseBOAI">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/allowUnrestrictedReuseBOAI"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>Whether the journal allows unrestricted reuse of its contents under the Budapest Open Access Initiative</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Whether the journal allows unrestricted reuse of its contents under the Budapest Open Access Initiative</vitro:publicDescriptionAnnot>
+        <rdfs:label>allow unrestricted reuse BOAI</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/apcAmount -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/apcAmount">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#hasMonetaryAmount"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/apcAmount"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The article processing charge for the journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The article processing charge for the journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>APC amount</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/apcCurrency -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/apcCurrency">
+        <rdfs:subPropertyOf rdf:resource="http://aims.fao.org/aos/geopolitical.owl#hasCurrency"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/apcCurrency"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The currency for the journal article processing charge</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The currency for the journal article processing charge</vitro:publicDescriptionAnnot>
+        <rdfs:label>APC currency</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/associatedDegreeDate -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/associatedDegreeDate">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#DateTimeValue"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/bdtdIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/bdtdIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/bdtdIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s identifier in the BDTD (Biblioteca Digital de Teses e Dissertações) platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s identifier in the BDTD (Biblioteca Digital de Teses e Dissertações) platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>BDTD identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/brcrisIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/brcrisIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/brcrisIdentifier"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The entity&apos;s BrCris identifier</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The entity&apos;s BrCris identifier</vitro:publicDescriptionAnnot>
+        <rdfs:label>BrCris identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/callAbbreviation -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/callAbbreviation">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#abbreviation"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/callAbbreviation"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The abbreviation of the call for projects that contemplated the project.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The abbreviation of the call for projects that contemplated the project.</vitro:publicDescriptionAnnot>
+        <rdfs:label>call abbreviation</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/callName -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/callName">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/callName"/>
+        <obo:IAO_0000115>The name of the call for projects that contemplated the project.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The name of the call for projects that contemplated the project.</vitro:publicDescriptionAnnot>
+        <rdfs:label>call name</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/capesIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/capesIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/capesIdentifier"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The entity&apos;s identifier attributed by Capes</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The entity&apos;s identifier attributed by Capes</vitro:publicDescriptionAnnot>
+        <rdfs:label>Capes identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/cienciaId -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/cienciaId">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/cienciaId"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The person&apos;s ciencia id</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The person&apos;s ciencia id</vitro:publicDescriptionAnnot>
+        <rdfs:label>Ciencia id</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/circulation -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/circulation">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/circulation"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal circulation</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal circulation</vitro:publicDescriptionAnnot>
+        <rdfs:label>circulation</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/citationName -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/citationName">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/citationName"/>
+        <rdfs:domain rdf:resource="http://www.w3.org/2006/vcard/ns#Name"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The person&apos;s citation name, as it appears in publications and bibliographic references</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaddress"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The person&apos;s citation name</vitro:publicDescriptionAnnot>
+        <rdfs:label>citation name</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/cnpjNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/cnpjNumber">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/cnpjNumber"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The organization&apos;s CNPJ number</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The organization&apos;s CNPJ number</vitro:publicDescriptionAnnot>
+        <rdfs:label>CNPJ number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/cnpqIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/cnpqIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/cnpqIdentifier"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization assigned by CNPq</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization assigned by CNPq</vitro:publicDescriptionAnnot>
+        <rdfs:label>CNPq identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/compatibility -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/compatibility">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/compatibility"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal compatibility information</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal compatibility information</vitro:publicDescriptionAnnot>
+        <rdfs:label>compatibility</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/copyrightWithoutRestrictions -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/copyrightWithoutRestrictions">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/copyrightWithoutRestrictions"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>Whether the journal provides copyright without restrictions for articles</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Whether the journal provides copyright without restrictions for articles</vitro:publicDescriptionAnnot>
+        <rdfs:label>copyright without restrictions</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/countryCode -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/countryCode">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/countryCode"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The code of the country where the patent was filed.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The code of the country where the patent was filed.</vitro:publicDescriptionAnnot>
+        <rdfs:label>country code</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/coverage -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/coverage">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/coverage"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s coverage</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s coverage</vitro:publicDescriptionAnnot>
+        <rdfs:label>coverage</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/cpcClassification -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/cpcClassification">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/cpcClassification"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The classification of the patent according to the Cooperative Patent Classification.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The classification of the patent according to the Cooperative Patent Classification.</vitro:publicDescriptionAnnot>
+        <rdfs:label>CPC classification</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/cpfNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/cpfNumber">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/cpfNumber"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The person&apos;s CPF (Cadastro de Pessoa Física) number</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The person&apos;s CPF (Cadastro de Pessoa Física) number</vitro:publicDescriptionAnnot>
+        <rdfs:label>CPF number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/dateMostRecentArticleAdded -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/dateMostRecentArticleAdded">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#DateTimeValue"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/decimalClassification -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/decimalClassification">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/decimalClassification"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal decimal classification</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal decimal classification</vitro:publicDescriptionAnnot>
+        <rdfs:label>decimal classification</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/defenseDate -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/defenseDate">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#DateTimeValue"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/degreeLevel -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/degreeLevel">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/degreeLevel"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Course"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000112>Undergraduate, master, doctoral</obo:IAO_0000112>
+        <obo:IAO_0000115>The course&apos;s degree level</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The course&apos;s degree level</vitro:publicDescriptionAnnot>
+        <rdfs:label>degree level</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/depositPolicyDirectory -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/depositPolicyDirectory">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/depositPolicyDirectory"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal deposit policy directory</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal deposit policy directory</vitro:publicDescriptionAnnot>
+        <rdfs:label>deposit policy directory</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/diadorimAccessRights -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/diadorimAccessRights">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/diadorimAccessRights"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal access rights in the Diadorim platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal access rights in the Diadorim platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Diadorim access rights</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/diadorimAccessionedDate -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/diadorimAccessionedDate">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#DateTimeValue"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/diadorimIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/diadorimIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/diadorimIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal identifier in the Diadorim platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal identifier in the Diadorim platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Diadorim identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/digitalArchivingPolicy -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/digitalArchivingPolicy">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/digitalArchivingPolicy"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal digital archiving policy</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal digital archiving policy</vitro:publicDescriptionAnnot>
+        <rdfs:label>digital archiving policy</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/distributionRoutes -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/distributionRoutes">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/distributionRoutes"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal distribution routes</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal distribution routes</vitro:publicDescriptionAnnot>
+        <rdfs:label>distribution routes</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/distributionType -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/distributionType">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/distributionType"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal distribution type</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal distribution type</vitro:publicDescriptionAnnot>
+        <rdfs:label>distribution type</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/duration -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/duration">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/duration"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Grant"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The grant&apos;s time duration</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The grant&apos;s time duration</vitro:publicDescriptionAnnot>
+        <rdfs:label>duration</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/embargoedTime -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/embargoedTime">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/embargoedTime"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The embargo time for articles published in the journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The embargo time for articles published in the journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>embargoed time</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/espacenetAbstract -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/espacenetAbstract">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/abstract"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/espacenetAbstract"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The patent abstract in the Espacenet platform.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The patent abstract in the Espacenet platform.</vitro:publicDescriptionAnnot>
+        <rdfs:label>Espacenet abstract</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/espacenetNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/espacenetNumber">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/espacenetNumber"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The patent number in the Espacenet platform.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The patent number in the Espacenet platform.</vitro:publicDescriptionAnnot>
+        <rdfs:label>Espacenet number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/espacenetTitle -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/espacenetTitle">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/espacenetTitle"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The patent title in the Espacenet platform.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The patent title in the Espacenet platform.</vitro:publicDescriptionAnnot>
+        <rdfs:label>Espacenet title</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/evaluates -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/evaluates">
+        <rdfs:range rdf:resource="http://purl.org/ontology/bibo/Document"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/firstYearOpenAccessContent -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/firstYearOpenAccessContent">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#DateTimeValue"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/fullTextFormats -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/fullTextFormats">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/fullTextFormats"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The format of full texts provided by this journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The format of full texts provided by this journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>full text formats</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/fundrefIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/fundrefIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/fundrefIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization in the FundRef funders list</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization in the FundRef funders list</vitro:publicDescriptionAnnot>
+        <rdfs:label>FundRef identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/geographicDistribution -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/geographicDistribution">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/geographicDistribution"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal geographic distribution</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal geographic distribution</vitro:publicDescriptionAnnot>
+        <rdfs:label>geographic distribution</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/gridIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/gridIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/gridIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization in the Global Research Identifier Database (GRID)</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization in the Global Research Identifier Database (GRID)</vitro:publicDescriptionAnnot>
+        <rdfs:label>GRID identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/handleIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/handleIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/handleIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s handle identifier</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s handle identifier</vitro:publicDescriptionAnnot>
+        <rdfs:label>handle identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasBirthLocation -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/hasBirthLocation">
+        <rdfs:range rdf:resource="http://www.w3.org/2006/vcard/ns#Location"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasProject -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/hasProject">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/hasPublication -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/hasPublication">
+        <rdfs:range rdf:resource="http://purl.org/ontology/bibo/Document"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/inepIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/inepIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/inepIdentifier"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization assigned by the Instituto Nacional de Estudos e Pesquisas Educacionais Anísio Teixeira (Inep) </obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization assigned by the Instituto Nacional de Estudos e Pesquisas Educacionais Anísio Teixeira (Inep) </vitro:publicDescriptionAnnot>
+        <rdfs:label>Inep identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/ipcClassification -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/ipcClassification">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/ipcClassification"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The classification of the patent according to the International Patent Classification.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The classification of the patent according to the International Patent Classification.</vitro:publicDescriptionAnnot>
+        <rdfs:label>IPC classification</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/isiNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/isiNumber">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/isiNumber"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s identifier in the ISI (International Scientific Indexing) platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s identifier in the ISI (International Scientific Indexing) platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>ISI number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/isniIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/isniIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/isniIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The organization&apos;s International Standard Name Identifier (ISNI)</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The organization&apos;s International Standard Name Identifier (ISNI)</vitro:publicDescriptionAnnot>
+        <rdfs:label>ISNI</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/issnl -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/issnl">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/issnl"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal linking ISSN. The linking ISSN, or ISSN-L, is a specific ISSN that groups the different media of the same serial publication. A single ISSN-L is designated for all media of a serial publication, irrespective of how many there are. 
+A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal linking ISSN (ISSN-L)</vitro:publicDescriptionAnnot>
+        <rdfs:label>ISSN-L</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/journalStatus -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/journalStatus">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/journalStatus"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal status</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal status</vitro:publicDescriptionAnnot>
+        <rdfs:label>journal status</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/latindexIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/latindexIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/latindexIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal identifier in the Latindex platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal identifier in the Latindex platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Latindex identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/lattesAbstract -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/lattesAbstract">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/abstract"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/lattesAbstract"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The patent abstract in the Lattes platform.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The patent abstract in the Lattes platform.</vitro:publicDescriptionAnnot>
+        <rdfs:label>Lattes abstract</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/lattesIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/lattesIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/lattesIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The person&apos;s identifier in the Lattes platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The person&apos;s identifier in the Lattes platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Lattes identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/lattesNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/lattesNumber">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/lattesNumber"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The patent number in the Lattes platform.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The patent number in the Lattes platform.</vitro:publicDescriptionAnnot>
+        <rdfs:label>Lattes number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/lattesShortIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/lattesShortIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/lattesShortIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The person&apos;s short identifier in the Lattes platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The person&apos;s short identifier in the Lattes platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Lattes short identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/lattesTitle -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/lattesTitle">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/lattesTitle"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Patent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The patent title in the Lattes platform.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The patent title in the Lattes platform.</vitro:publicDescriptionAnnot>
+        <rdfs:label>Lattes title</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/licenseAttributes -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/licenseAttributes">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/licenseAttributes"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal license attributes</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal license attributes</vitro:publicDescriptionAnnot>
+        <rdfs:label>license attributes</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/mecIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/mecIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/mecIdentifier"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization assigned by the Brazilian Ministry of Education and Culture (MEC)</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization assigned by the Brazilian Ministry of Education and Culture (MEC)</vitro:publicDescriptionAnnot>
+        <rdfs:label>MEC Identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/modalityCode -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/modalityCode">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/modalityCode"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The code for the project&apos;s modality according to the CNPq classification</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The code for the project&apos;s modality according to the CNPq classification</vitro:publicDescriptionAnnot>
+        <rdfs:label>modality code</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/modalityName -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/modalityName">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/modalityName"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The name of the project&apos;s modality according to the CNPq classification.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The name of the project&apos;s modality according to the CNPq classification.</vitro:publicDescriptionAnnot>
+        <rdfs:label>modality name</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/nationalArchiving -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/nationalArchiving">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/nationalArchiving"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal national archiving information</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal national archiving information</vitro:publicDescriptionAnnot>
+        <rdfs:label>national archiving</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/neighborhood -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/neighborhood">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/neighborhood"/>
+        <rdfs:domain rdf:resource="http://www.w3.org/2006/vcard/ns#Address"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The address neighborhood</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGrouplocation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The address neighborhood</vitro:publicDescriptionAnnot>
+        <rdfs:label>neighborhood</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/notes -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/notes">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/notes"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>Any additional notes on the resource</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Any additional notes on the resource</vitro:publicDescriptionAnnot>
+        <rdfs:label>notes</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/oaiIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/oaiIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/oaiIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The Open Archives Initiative identifier for the journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The Open Archives Initiative identifier for the journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>OAI identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/oaipmhUrl -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/oaipmhUrl">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2006/vcard/ns#url"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/oaipmhUrl"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <obo:IAO_0000115>The resource OAI-PMH protocol URL</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The resource OAI-PMH protocol URL</vitro:publicDescriptionAnnot>
+        <rdfs:label>OAI-PMH url</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/oasisbrIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/oasisbrIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/oasisbrIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s identifier in the OasisBr platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s identifier in the OasisBr platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Oasisbr identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/oldTitle -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/oldTitle">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/oldTitle"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal former title, in case it has changed over time</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal former title, in case it has changed over time</vitro:publicDescriptionAnnot>
+        <rdfs:label>old title</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/opendoarIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/opendoarIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/opendoarIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal identifier in the OpenDOAR platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal identifier in the OpenDOAR platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>OpenDOAR identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/organizationNature -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/organizationNature">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/organizationNature"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The organization&apos;s nature</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The organization&apos;s nature</vitro:publicDescriptionAnnot>
+        <rdfs:label>nature</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/orgrefIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/orgrefIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/orgrefIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization in the OrgRef database</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization in the OrgRef database</vitro:publicDescriptionAnnot>
+        <rdfs:label>OrgRef identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/posPrintDeposit -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/posPrintDeposit">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/posPrintDeposit"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal pos-print deposit</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal pos-print deposit</vitro:publicDescriptionAnnot>
+        <rdfs:label>pos-print deposit</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/processNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/processNumber">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/processNumber"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The number that identifies the process associated with the project, opened and managed by the funding agency that funds it.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The number that identifies the process associated with the project, opened and managed by the funding agency that funds it.</vitro:publicDescriptionAnnot>
+        <rdfs:label>process number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/projectStatus -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/projectStatus">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/projectStatus"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The status of the project</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The status of the project</vitro:publicDescriptionAnnot>
+        <rdfs:label>project status</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/publicationFormat -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/publicationFormat">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/publicationFormat"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal publication format</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal publication format</vitro:publicDescriptionAnnot>
+        <rdfs:label>publication format</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/publicationFrequency -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/publicationFrequency">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/publicationFrequency"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal publication periodicity</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal publication periodicity</vitro:publicDescriptionAnnot>
+        <rdfs:label>publication frequency</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/publicationRightsWithoutRestrictions -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/publicationRightsWithoutRestrictions">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/publicationRightsWithoutRestrictions"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>Whether the journal provides publication rights without restrictions for articles</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Whether the journal provides publication rights without restrictions for articles</vitro:publicDescriptionAnnot>
+        <rdfs:label>publication rights without restrictions</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/resultOfAdvising -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/resultOfAdvising">
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#AdvisingRelationship"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/reviewProcess -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/reviewProcess">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/reviewProcess"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The review process for the articles submitted to this journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The review process for the articles submitted to this journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>review process</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/rightsTime -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/rightsTime">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/rightsTime"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The rights time for articles published in this journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The rights time for articles published in this journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>rights time</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/rorIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/rorIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/rorIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization in the Research Organization Registry (ROR) project</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization in the Research Organization Registry (ROR) project</vitro:publicDescriptionAnnot>
+        <rdfs:label>ROR identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/schemaIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/schemaIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/schemaIdentifier"/>
+        <rdfs:domain rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the concept inside the scheme it belongs to.</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the concept inside the scheme it belongs to.</vitro:publicDescriptionAnnot>
+        <rdfs:label>identifier in scheme</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/scpNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/scpNumber">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/scpNumber"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s Scopus number</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s Scopus number</vitro:publicDescriptionAnnot>
+        <rdfs:label>SCP number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/series -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/series">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/series"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s series</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s series</vitro:publicDescriptionAnnot>
+        <rdfs:label>series</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/sourceType -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/sourceType">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/sourceType"/>
+        <rdfs:domain rdf:resource="http://purl.obolibrary.org/obo/ERO_0000005"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The service&apos;s source type</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The service&apos;s source type</vitro:publicDescriptionAnnot>
+        <rdfs:label>source type</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/submissionAmmount -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/submissionAmmount">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#hasMonetaryAmount"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/submissionAmmount"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The amount charged by the journal for article submission</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The amount charged by the journal for article submission</vitro:publicDescriptionAnnot>
+        <rdfs:label>submission amount</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/submissionUrl -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/submissionUrl">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2006/vcard/ns#url"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/submissionUrl"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <obo:IAO_0000115>The journal article submission URL</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal article submission URL</vitro:publicDescriptionAnnot>
+        <rdfs:label>submission url</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/subtitle -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/subtitle">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/subtitle"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Document"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The publication&apos;s subtitle</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The publication&apos;s subtitle</vitro:publicDescriptionAnnot>
+        <rdfs:label>subtitle</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/targetPublication -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/targetPublication">
+        <rdfs:range rdf:resource="http://purl.org/ontology/bibo/Document"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/timeToPublication -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/timeToPublication">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/timeToPublication"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The mean time from submission to publication in the journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The mean time from submission to publication in the journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>time to publication</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/totalRecordedArticles -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/totalRecordedArticles">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/totalRecordedArticles"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+        <obo:IAO_0000115>The journal total number of recorded articles</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal total number of recorded articles</vitro:publicDescriptionAnnot>
+        <rdfs:label>total recorded articles</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/ulrichswebIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/ulrichswebIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/ontology/bibo/identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/ulrichswebIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The journal identifier in the Ulrichsweb platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The journal identifier in the Ulrichsweb platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Ulrichsweb identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/uriIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/uriIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/uriIdentifier"/>
+        <rdfs:domain rdf:resource="http://purl.org/ontology/bibo/Journal"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The URI as an identifier for the journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The URI as an identifier for the journal</vitro:publicDescriptionAnnot>
+        <rdfs:label>URI identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/uses -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/uses">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/uses"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#Project"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupresearch"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>uses</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/wikidataIdentifier -->
+
+
+    <owl:DatatypeProperty rdf:about="https://brcris.ibict.br/ontology/wikidataIdentifier">
+        <rdfs:subPropertyOf rdf:resource="http://vivoweb.org/ontology/core#identifier"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2002/07/owl#topDataProperty"/>
+        <rdfs:subPropertyOf rdf:resource="https://brcris.ibict.br/ontology/wikidataIdentifier"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The identifier of the organization in the Wikidata platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The identifier of the organization in the Wikidata platform</vitro:publicDescriptionAnnot>
+        <rdfs:label>Wikidata identifier</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://purl.org/dc/terms/created -->
+
+
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/created"/>
+    
+
+
+    <!-- http://purl.org/dc/terms/modified -->
+
+
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/modified"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#dateTime -->
+
+
+    <owl:DatatypeProperty rdf:about="http://vivoweb.org/ontology/core#dateTime"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#termLabel -->
+
+
+    <owl:DatatypeProperty rdf:about="http://vivoweb.org/ontology/core#termLabel"/>
+    
+
+
+    <!-- http://xmlns.com/foaf/0.1/name -->
+
+
+    <owl:DatatypeProperty rdf:about="http://xmlns.com/foaf/0.1/name"/>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/academicYear -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/academicYear">
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+        <obo:IAO_0000115>The calendar year of an academic term, for example 2026 in 2026/1</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>academic year</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/deletedAt -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/deletedAt">
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#dateTime"/>
+        <obo:IAO_0000115>The date and time when a resource was logically deleted</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>deleted at</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/isActive -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/isActive">
+        <rdfs:domain rdf:resource="https://bussola.utfpr.edu.br/ontology/TccTheme"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <obo:IAO_0000115>Whether a TCC theme is currently offered for advising</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>active</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/isAvailable -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/isAvailable">
+        <rdfs:domain rdf:resource="https://bussola.utfpr.edu.br/ontology/AdvisingAvailability"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <obo:IAO_0000115>Whether a faculty member is available to advise TCC students in an academic term</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>available</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/maxStudents -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/maxStudents">
+        <rdfs:domain rdf:resource="https://bussola.utfpr.edu.br/ontology/AdvisingAvailability"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+        <obo:IAO_0000115>The maximum number of TCC students a faculty member is available to advise in an academic term</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>maximum students</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/termNumber -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/termNumber">
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+        <obo:IAO_0000115>The ordinal number of an academic term inside its year, for example 1 in 2026/1</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>term number</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000001 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/BFO_0000001"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000002 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/BFO_0000002"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000004 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/BFO_0000004"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000017 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/BFO_0000017"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000020 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/BFO_0000020"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/BFO_0000023 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/BFO_0000023"/>
+    
+
+
+    <!-- http://purl.obolibrary.org/obo/ERO_0000005 -->
+
+
+    <owl:Class rdf:about="http://purl.obolibrary.org/obo/ERO_0000005"/>
+    
+
+
+    <!-- http://purl.org/ontology/bibo/Journal -->
+
+
+    <owl:Class rdf:about="http://purl.org/ontology/bibo/Journal"/>
+    
+
+
+    <!-- http://purl.org/ontology/bibo/Patent -->
+
+
+    <owl:Class rdf:about="http://purl.org/ontology/bibo/Patent"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#Course -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#Course"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#Grant -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#Grant"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#Program -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#Program"/>
+    
+
+
+    <!-- http://www.w3.org/2004/02/skos/core#Concept -->
+
+
+    <owl:Class rdf:about="http://www.w3.org/2004/02/skos/core#Concept"/>
+    
+
+
+    <!-- http://www.w3.org/2004/02/skos/core#ConceptScheme -->
+
+
+    <owl:Class rdf:about="http://www.w3.org/2004/02/skos/core#ConceptScheme"/>
+    
+
+
+    <!-- http://www.w3.org/2006/vcard/ns#Address -->
+
+
+    <owl:Class rdf:about="http://www.w3.org/2006/vcard/ns#Address"/>
+    
+
+
+    <!-- http://www.w3.org/2006/vcard/ns#Individual -->
+
+
+    <owl:Class rdf:about="http://www.w3.org/2006/vcard/ns#Individual"/>
+    
+
+
+    <!-- http://www.w3.org/2006/vcard/ns#Name -->
+
+
+    <owl:Class rdf:about="http://www.w3.org/2006/vcard/ns#Name"/>
+    
+
+
+    <!-- http://xmlns.com/foaf/0.1/Agent -->
+
+
+    <owl:Class rdf:about="http://xmlns.com/foaf/0.1/Agent"/>
+    
+
+
+    <!-- http://xmlns.com/foaf/0.1/Group -->
+
+
+    <owl:Class rdf:about="http://xmlns.com/foaf/0.1/Group"/>
+    
+
+
+    <!-- http://xmlns.com/foaf/0.1/Organization -->
+
+
+    <owl:Class rdf:about="http://xmlns.com/foaf/0.1/Organization"/>
+    
+
+
+    <!-- http://xmlns.com/foaf/0.1/Person -->
+
+
+    <owl:Class rdf:about="http://xmlns.com/foaf/0.1/Person"/>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/Community -->
+
+
+    <owl:Class rdf:about="https://brcris.ibict.br/ontology/Community">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000001"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000002"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000004"/>
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Agent"/>
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Group"/>
+        <obo:IAO_0000115>A community of people related by a common topic</obo:IAO_0000115>
+        <vitro:descriptionAnnot>A community of people and the entities related to them (Organizations, Publications, Projects, etc.) grouped according to a topic shared among them</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inClassGroup rdf:resource="http://vivoweb.org/ontology#vitroClassGrouporganizations"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Community</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/GraduateProgram -->
+
+
+    <owl:Class rdf:about="https://brcris.ibict.br/ontology/GraduateProgram">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000001"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000002"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000004"/>
+        <rdfs:subClassOf rdf:resource="http://vivoweb.org/ontology/core#Program"/>
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Agent"/>
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>A program offering graduate courses inside an educational institution</obo:IAO_0000115>
+        <vitro:descriptionAnnot>A program offering graduate courses inside an educational institution</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inClassGroup rdf:resource="http://vivoweb.org/ontology#vitroClassGrouporganizations"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Graduate Program</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://brcris.ibict.br/ontology/RefereeRole -->
+
+
+    <owl:Class rdf:about="https://brcris.ibict.br/ontology/RefereeRole">
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000001"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000002"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000017"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000020"/>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/BFO_0000023"/>
+        <obo:IAO_0000115>The role assumed by a person participating in a thesis evaluation committee</obo:IAO_0000115>
+        <vitro:descriptionAnnot>The role assumed by a person participating in a thesis evaluation committee</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Referee Role</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#AcademicTerm -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#AcademicTerm"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#Department -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#Department"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#FacultyMember -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#FacultyMember"/>
+    
+
+
+    <!-- http://vivoweb.org/ontology/core#Relationship -->
+
+
+    <owl:Class rdf:about="http://vivoweb.org/ontology/core#Relationship"/>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/AdvisingAvailability -->
+
+
+    <owl:Class rdf:about="https://bussola.utfpr.edu.br/ontology/AdvisingAvailability">
+        <rdfs:subClassOf rdf:resource="http://vivoweb.org/ontology/core#Relationship"/>
+        <obo:IAO_0000115>The availability of a faculty member to advise undergraduate thesis (TCC) students during an academic term</obo:IAO_0000115>
+        <vitro:descriptionAnnot>The availability of a faculty member to advise undergraduate thesis (TCC) students during an academic term</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Advising Availability</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/TccTheme -->
+
+
+    <owl:Class rdf:about="https://bussola.utfpr.edu.br/ontology/TccTheme">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <obo:IAO_0000115>A theme proposed by a faculty member for undergraduate thesis (TCC) advising</obo:IAO_0000115>
+        <vitro:descriptionAnnot>A theme proposed by a faculty member for undergraduate thesis (TCC) advising</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>TCC Theme</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotations
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/associatedDegreeDate">
+        <obo:IAO_0000115>For a thesis, the date when the associated degree was obtained</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>For a thesis, the date when the associated degree was obtained</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>associated degree date</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/dateMostRecentArticleAdded">
+        <obo:IAO_0000115>The date of the most recent article added to the journal</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The date of the most recent article added to the journal</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>most recent article date</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/defenseDate">
+        <obo:IAO_0000115>The date of defense for a thesis</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The date of defense for a thesis</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>defense date</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/diadorimAccessionedDate">
+        <obo:IAO_0000115>The date the journal was added to the Diadorim platform</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The date the journal was added to the Diadorim platform</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>Diadorim accessioned date</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/evaluates">
+        <obo:IAO_0000115>A thesis being evaluated by a referee</obo:IAO_0000115>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibliographic"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>A thesis being evaluated by a referee</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>evaluated publication</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/firstYearOpenAccessContent">
+        <obo:IAO_0000115>The first year the journal was available as an open access resource</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibobscure"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The first year the journal was available as an open access resource</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>first year as open access</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/hasBirthLocation">
+        <obo:IAO_0000115>A person&apos;s birth location (country, state, and city)</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaddress"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>A person&apos;s birth location</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>birth location</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/hasProject">
+        <obo:IAO_0000115>The projects executed by an organization</obo:IAO_0000115>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupresearch"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>The projects executed by an organization</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>projects</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/hasPublication">
+        <obo:IAO_0000115>Publications related to a Course or Graduate Program</obo:IAO_0000115>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibliographic"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>Publications related to a Course or Graduate Program</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>publications</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/resultOfAdvising">
+        <obo:IAO_0000115>A master or doctoral thesis resulting from an advising relationship</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>A master or doctoral thesis resulting from an advising relationship</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>advised by</rdfs:label>
+    </rdf:Description>
+    <rdf:Description rdf:about="https://brcris.ibict.br/ontology/targetPublication">
+        <obo:IAO_0000115>A master or doctoral thesis resulting from an advising relationship</obo:IAO_0000115>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupbibliographic"/>
+        <vitro:offerCreateNewOptionAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:offerCreateNewOptionAnnot>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:publicDescriptionAnnot>A master or doctoral thesis resulting from an advising relationship</vitro:publicDescriptionAnnot>
+        <vitro:selectFromExistingAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</vitro:selectFromExistingAnnot>
+        <rdfs:label>resulting thesis</rdfs:label>
+    </rdf:Description>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 5.1.14) https://github.com/owlcs/owlapi/ -->
+
+

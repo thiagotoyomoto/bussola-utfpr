@@ -1,3 +1,4 @@
 [submodule "vendor/vocbench3-docker"]
 	path = vendor/vocbench3-docker
 	url = https://bitbucket.org/art-uniroma2/vocbench3-docker
+	tag = 15.1.3
