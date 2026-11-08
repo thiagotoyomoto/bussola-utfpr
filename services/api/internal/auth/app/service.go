@@ -9,19 +9,21 @@ import (
 	"time"
 
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
+	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 )
 
 // Service orquestra o login. Não conhece HTTP, Postgres nem Google:
 // depende apenas das portas de domain.
 type Service struct {
-	users     domain.UserRepository
-	sessions  domain.SessionManager
-	hasher    domain.PasswordHasher
-	providers domain.ProviderRegistry
-	policy    domain.EmailPolicy
-	tokens    domain.TokenGenerator
-	ids       domain.IDGenerator
-	now       func() time.Time
+	users      domain.UserRepository
+	sessions   domain.SessionManager
+	hasher     domain.PasswordHasher
+	providers  domain.ProviderRegistry
+	policy     domain.EmailPolicy
+	tokens     domain.TokenGenerator
+	ids        domain.IDGenerator
+	now        func() time.Time
+	authorizer rbac.Authorizer
 }
 
 type BeginResult struct {
@@ -49,19 +51,21 @@ func NewService(
 	tokens domain.TokenGenerator,
 	ids domain.IDGenerator,
 	now func() time.Time,
+	authorizer rbac.Authorizer,
 ) *Service {
 	if now == nil {
 		now = time.Now
 	}
 	return &Service{
-		users:     users,
-		sessions:  sessions,
-		hasher:    hasher,
-		providers: providers,
-		policy:    policy,
-		tokens:    tokens,
-		ids:       ids,
-		now:       now,
+		users:      users,
+		sessions:   sessions,
+		hasher:     hasher,
+		providers:  providers,
+		policy:     policy,
+		tokens:     tokens,
+		ids:        ids,
+		now:        now,
+		authorizer: authorizer,
 	}
 }
 
@@ -146,6 +150,12 @@ func (s *Service) Complete(ctx context.Context, in CompleteInput) (CompleteResul
 		return CompleteResult{}, err
 	}
 
+	// A base student/professor é derivada do e-mail no momento do login e
+	// persistida antes da sessão: se o Casbin falhar, o login não é criado.
+	if err := s.ensureBaseRole(ctx, user); err != nil {
+		return CompleteResult{}, err
+	}
+
 	if err := s.sessions.Login(ctx, user.ID); err != nil {
 		return CompleteResult{}, fmt.Errorf("auth: create session: %w", err)
 	}
@@ -193,11 +203,47 @@ func (s *Service) LoginWithPassword(ctx context.Context, email, password string)
 		return domain.User{}, domain.ErrInvalidCredentials
 	}
 
+	if err := s.ensureBaseRole(ctx, *user); err != nil {
+		return domain.User{}, err
+	}
+
 	if err := s.sessions.Login(ctx, user.ID); err != nil {
 		return domain.User{}, fmt.Errorf("auth: create session: %w", err)
 	}
 
 	return *user, nil
+}
+
+// ensureBaseRole resolve student/professor pelo e-mail e garante a grouping
+// policy no Casbin. Quando o Authorizer não foi injetado, o login segue o
+// comportamento anterior (sem RBAC), preservando a configuração opcional.
+func (s *Service) ensureBaseRole(ctx context.Context, user domain.User) error {
+	if s.authorizer == nil {
+		return nil
+	}
+
+	baseRole, err := rbac.BaseRoleForEmail(user.Email)
+	if err != nil {
+		return fmt.Errorf("auth: resolve base role: %w", err)
+	}
+	if err := s.authorizer.EnsureBaseRole(ctx, user.ID.String(), baseRole); err != nil {
+		return fmt.Errorf("auth: ensure base role: %w", err)
+	}
+	return nil
+}
+
+// CurrentRoles devolve as roles do usuário corrente. Requisições sem usuário
+// autenticado são tratadas como guest (não persistido); usuários autenticados
+// recebem as roles ordenadas do Casbin.
+func (s *Service) CurrentRoles(ctx context.Context) ([]string, error) {
+	user, err := s.CurrentUser(ctx)
+	if err != nil {
+		if errors.Is(err, domain.ErrUnauthorized) {
+			return rbac.CurrentRoles(ctx, s.authorizer)
+		}
+		return nil, err
+	}
+	return rbac.CurrentRoles(domain.WithUser(ctx, user), s.authorizer)
 }
 
 // CurrentUser resolve a sessão e recarrega o usuário no banco, para refletir

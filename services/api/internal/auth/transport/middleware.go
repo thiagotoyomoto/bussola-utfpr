@@ -72,6 +72,49 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 	})
 }
 
+// RequireRole devolve um middleware que autentica a requisição (cookie de
+// sessão ou Bearer) e exige a role indicada como grouping policy direta.
+// Sem usuário autenticado devolve 401; com usuário sem a role devolve 403 sem
+// alterar policies. Erros do Authorizer viram 500 genérico.
+//
+// O middleware reutiliza authenticate, preservando a precedência Bearer antes
+// de sessão. Nesta etapa ele é usado somente pelos endpoints
+// /auth/admin/roles/*; nenhuma rota de negócio chama Enforce(obj, act).
+func (h *Handler) RequireRole(role string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return h.authenticate(h.requireRole(role, next))
+	}
+}
+
+// requireRole assume que authenticate já injetou o usuário no contexto.
+func (h *Handler) requireRole(role string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.noStore(w)
+
+		user, ok := domain.UserFromContext(r.Context())
+		if !ok || user == nil {
+			h.writeError(w, http.StatusUnauthorized)
+			return
+		}
+		if h.authorizer == nil {
+			h.writeError(w, http.StatusInternalServerError)
+			return
+		}
+
+		hasRole, err := h.authorizer.HasRole(r.Context(), user.ID.String(), role)
+		if err != nil {
+			h.writeError(w, http.StatusInternalServerError)
+			return
+		}
+		if !hasRole {
+			h.writeError(w, http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
 // bearerToken extrai o token de um Authorization: Bearer. O esquema é
 // comparado sem diferenciar caixa; token vazio é inválido.
 func bearerToken(header string) (string, bool) {

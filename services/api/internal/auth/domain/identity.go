@@ -28,6 +28,11 @@ var (
 	// e-mail inexistente, conta sem senha, senha incorreta ou e-mail fora da
 	// política, evitando enumerar contas.
 	ErrInvalidCredentials = errors.New("auth: invalid credentials")
+
+	// ErrRoleInvariant indica que a operação de gestão de roles violaria uma
+	// invariante do modelo (ex.: revogar professor com tcc-professor ativo ou
+	// remover a última role base). O transporte mapeia para 400.
+	ErrRoleInvariant = errors.New("auth: role invariant violated")
 )
 
 // User é a identidade local do Bússola. O vínculo com qualquer provedor

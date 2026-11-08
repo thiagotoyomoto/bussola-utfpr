@@ -17,11 +17,15 @@ Endpoints autenticados aceitam cookie de sessão (`scs`) ou
 | `GET` | `/auth/{provider}/login` | pública | Gera `state`/`nonce`/PKCE e redireciona ao provedor |
 | `GET` | `/auth/{provider}/callback` | pública | Troca o `code`, valida o `id_token`, faz upsert e cria a sessão |
 | `POST` | `/auth/password/login` | pública | Autentica conta local; `200` com o usuário ou `401` genérico |
-| `GET` | `/auth/me` | cookie ou Bearer | Retorna o usuário autenticado |
+| `GET` | `/auth/me` | cookie ou Bearer | Retorna o usuário autenticado e suas roles ordenadas |
+| `GET` | `/auth/roles/me` | pública | Retorna as roles do usuário corrente; sem autenticação responde `guest` |
 | `POST` | `/auth/logout` | cookie | Destrói a sessão |
 | `POST` | `/auth/admin/api-key` | cookie ou Bearer | Emite uma API Key; o segredo aparece **uma única vez** |
 | `GET` | `/auth/admin/api-key` | cookie ou Bearer | Lista as keys do usuário, sem hash nem segredo |
 | `DELETE` | `/auth/admin/api-key/{id}` | cookie ou Bearer | Revoga (soft-delete) uma key do próprio usuário |
+| `GET` | `/auth/admin/roles?user_id=UUID` | admin | Lista as roles do usuário alvo, ordenadas |
+| `POST` | `/auth/admin/roles/grant` | admin | Concede uma role manual ou base ao usuário alvo |
+| `POST` | `/auth/admin/roles/revoke` | admin | Revoga uma role respeitando as invariantes |
 
 Para Google: `/auth/google/login` e `/auth/google/callback`.
 
@@ -40,11 +44,11 @@ Cache-Control: no-store
 {"email":"admin@utfpr.edu.br","password":"<senha>"}
 ```
 
-Sucesso (`200`) devolve o mesmo corpo mínimo de `/auth/me` e cria a sessão via
-`scs` (com `RenewToken` anti-fixation):
+Sucesso (`200`) devolve o mesmo corpo mínimo de `/auth/me` (incluindo as roles
+ordenadas) e cria a sessão via `scs` (com `RenewToken` anti-fixation):
 
 ```json
-{"id":"...","email":"admin@utfpr.edu.br","name":"Admin"}
+{"id":"...","email":"admin@utfpr.edu.br","name":"Admin","roles":["admin","professor"]}
 ```
 
 Falhas:
@@ -99,6 +103,148 @@ desconhecida, expirada (`expires_at` no passado) ou revogada
 (`revoked_at` preenchido) responde `401` genérico, **sem fallback** para o
 cookie. `last_used_at` é atualizado no uso bem-sucedido.
 
+## Roles e RBAC (Casbin)
+
+As roles do Bússola vivem no Casbin, persistidas na tabela `casbin_rule` do
+Postgres (migration `0023_create_casbin_rule`), e **não** na tabela `users`. O
+subject de toda grouping policy é sempre `users.id.String()` (UUID estável),
+nunca o e-mail.
+
+| Role | Origem | Persistida? |
+|---|---|---|
+| `guest` | ausência de sessão/Bearer válido | **não** |
+| `student` | heurística de e-mail no login | sim (`g, <uuid>, student`) |
+| `professor` | heurística de e-mail no login | sim (`g, <uuid>, professor`) |
+| `tcc-professor` | gestão manual por `admin` | sim |
+| `coordinator` | gestão manual por `admin` | sim |
+| `admin` | gestão manual por `admin` ou `AUTH_ADMIN_EMAILS` | sim |
+
+### Heurística de role base
+
+No login (Google/OIDC ou senha local), o e-mail é normalizado com
+`lower(trim(email))` e a base é derivada do domínio:
+
+- `alunos.utfpr.edu.br` e subdomínios (`foo.alunos.utfpr.edu.br`) → `student`;
+- demais domínios permitidos (`utfpr.edu.br` e subdomínios fora de `alunos.*`)
+  → `professor`.
+
+A base oposta é removida no mesmo login (`student` ↔ `professor`), enquanto
+roles manuais são preservadas. `guest` nunca é gravada em `casbin_rule`.
+
+### Contrato de `/auth/me` e `/auth/roles/me`
+
+`GET /auth/me` (cookie ou Bearer) devolve os campos existentes mais `roles`, um
+array **ordenado lexicograficamente**:
+
+```json
+{
+  "id": "00000000-0000-0000-0000-000000000001",
+  "email": "aluno@alunos.utfpr.edu.br",
+  "name": "Aluno",
+  "picture_url": "https://...",
+  "roles": ["student"]
+}
+```
+
+`GET /auth/roles/me` é público: sem autenticação responde `200` com
+`{"roles":["guest"]}`; autenticado devolve as roles persistidas, também
+ordenadas. Sempre devolve lista não nula.
+
+### Gestão manual (`/auth/admin/roles/*`)
+
+Todas as rotas exigem um chamador com `admin` (cookie ou Bearer). Sem
+autenticação → `401`; autenticado sem `admin` → `403`; corpo inválido, role
+desconhecida/`guest` ou violação de invariante → `400`; usuário alvo
+inexistente → `404`.
+
+```http
+GET /auth/admin/roles?user_id=00000000-0000-0000-0000-000000000001
+```
+
+```http
+POST /auth/admin/roles/grant
+Content-Type: application/json
+
+{"user_id":"00000000-0000-0000-0000-000000000001","role":"tcc-professor"}
+```
+
+```http
+POST /auth/admin/roles/revoke
+Content-Type: application/json
+
+{"user_id":"00000000-0000-0000-0000-000000000001","role":"coordinator"}
+```
+
+As duas operações devolvem `200` com `{"user_id":"...","roles":[...]}` já
+ordenado. Invariantes aplicadas pelo caso de uso:
+
+- conceder `tcc-professor` garante também `professor`;
+- revogar `professor` enquanto `tcc-professor` existir retorna `400`;
+- nunca é possível revogar a última role base (`student`/`professor`);
+- `coordinator` e `admin` são independentes e acumulam com a base;
+- revogar role ausente é no-op idempotente.
+
+O primeiro `admin` em banco vazio vem de `AUTH_ADMIN_EMAILS` (seção
+[Bootstrap do primeiro `admin`](#bootstrap-do-primeiro-admin-auth_admin_emails)).
+`guest` não é atribuível.
+
+### `model.conf`, `casbin_rule` e auditoria
+
+O modelo RBAC é embutido no binário (`internal/auth/rbac/model.conf`) e usa
+estas definições:
+
+```ini
+[request_definition]
+r = sub, obj, act
+
+[policy_definition]
+p = sub, obj, act
+
+[role_definition]
+g = _, _
+
+[policy_effect]
+e = some(where (p.eft == allow))
+
+[matchers]
+m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act
+```
+
+A tabela `casbin_rule` tem `ptype` e as colunas fixas `v0..v5` (todas `TEXT NOT
+NULL`):
+
+| Coluna | Conteúdo nesta etapa |
+|---|---|
+| `ptype` | `'g'` para grouping policy (roles); `'p'` para policy de recurso/ação (ainda vazia) |
+| `v0` | `users.id.String()` |
+| `v1` | role (`student`, `professor`, `tcc-professor`, `coordinator`, `admin`) |
+| `v2`..`v5` | string vazia (reservadas para `obj`/`act` do modelo `p`) |
+
+Para auditar as roles concedidas:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT * FROM casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
+```
+
+Exemplo de saída:
+
+```text
+ id | ptype |                  v0                  |       v1       | v2 | v3 | v4 | v5
+----+-------+--------------------------------------+----------------+----+----+----+----
+  1 | g     | 00000000-0000-0000-0000-000000000001 | admin          |    |    |    |
+  2 | g     | 00000000-0000-0000-0000-000000000001 | professor      |    |    |    |
+  3 | g     | 00000000-0000-0000-0000-000000000002 | student        |    |    |    |
+```
+
+### Middleware `RequireRole`
+
+`transport.RequireRole(role)` compõe o `authenticate` existente (Bearer antes
+da sessão) com a checagem `HasRole` do `Authorizer`: `401` sem autenticação,
+`403` sem a role. Nesta etapa ele é aplicado **somente** a
+`/auth/admin/roles/*`; `registry`, `lattes`, `search` e
+`/auth/admin/api-key*` continuam sem `Enforce`, preservando os status atuais. O
+helper fica como ponto de evolução para uma matriz `p, role, obj, act` futura.
+
 ## Camadas
 
 ```text
@@ -106,6 +252,7 @@ domain/      User, Identity, ApiKey, erros e portas (interfaces)
 app/         Service (login OIDC/senha) e ApiKeyService (Bearer/gestão)
 provider/    Registry + OIDC genérico (Google é configuração)
 policy/      EmailDomains (@utfpr.edu.br e subdomínios)
+rbac/        Enforcer Casbin + Authorizer (roles em casbin_rule)
 hash/        Argon2id (PHC) atrás de domain.PasswordHasher
 provision/   Provisionamento administrativo de contas locais
 session/     SessionManager com scs + pgxstore (tabela `sessions`)
@@ -203,6 +350,7 @@ O `pgxstore` mantém um goroutine de limpeza de sessões expiradas (5 min);
 | `AUTH_PASSWORD_ARGON2_MEMORY` | `65536` (KiB; 64 MiB) |
 | `AUTH_PASSWORD_ARGON2_TIME` | `3` (iterações) |
 | `AUTH_PASSWORD_ARGON2_THREADS` | `4` (paralelismo) |
+| `AUTH_ADMIN_EMAILS` | vazio (lista separada por vírgula) |
 
 Observações:
 
@@ -264,13 +412,64 @@ Comportamento:
 - uso direto: `go run ./cmd/auth-passwd --email <email> [--name <nome>] [--dsn <dsn>]`.
   Sem `--dsn`, o comando usa `DATABASE_URL` ou `DATABASE_DEFAULT_*`.
 
+### Bootstrap do primeiro `admin` (`AUTH_ADMIN_EMAILS`)
+
+Em um banco novo ninguém possui `admin`, então os endpoints de gestão manual
+ficam inacessíveis. O boot resolve esse deadlock com a variável
+`AUTH_ADMIN_EMAILS`: uma lista separada por vírgula, normalizada com
+`lower(trim)`, com entradas vazias e duplicatas ignoradas.
+
+```bash
+AUTH_ADMIN_EMAILS='admin@utfpr.edu.br, coordenacao@utfpr.edu.br' just api run
+```
+
+Para cada e-mail configurado o boot:
+
+1. recusa e-mails fora de `utfpr.edu.br`/subdomínios (mesma política do login);
+2. busca a conta existente em `users` por e-mail canônico;
+3. se existir, garante `g, <users.id>, admin` de forma idempotente e registra
+   a concessão no log;
+4. se não existir, apenas registra no log — **nenhum usuário é criado**.
+
+O bootstrap não derruba a API por e-mail ausente ou falha de concessão; o
+problema fica visível no log com o e-mail afetado, sem hashes ou tokens. Rodar
+o boot novamente não duplica linhas em `casbin_rule`.
+
+### Alternativa de emergência (`cmd/auth-passwd` + `psql`)
+
+Se for necessário conceder `admin` sem reiniciar a API ou sem usar
+`AUTH_ADMIN_EMAILS`:
+
+```bash
+# 1. cria/atualiza a conta local (senha lida do STDIN, nunca logada)
+just api passwd admin@utfpr.edu.br
+
+# 2. lê o UUID canônico da conta
+psql "$DATABASE_URL" -c "SELECT id, email FROM users WHERE lower(email) = 'admin@utfpr.edu.br';"
+
+# 3. concede admin diretamente na grouping policy (idempotente)
+psql "$DATABASE_URL" -c "
+INSERT INTO casbin_rule (ptype, v0, v1, v2, v3, v4, v5)
+VALUES ('g', '<uuid-do-usuario>', 'admin', '', '', '', '')
+ON CONFLICT DO NOTHING;
+"
+```
+
+O `subject` do Casbin é sempre o UUID (`users.id`), nunca o e-mail. Depois de
+um grant manual, reinicie a API (ou aguarde um novo `LoadPolicy`) para que o
+`Enforcer` em memória reflita a linha. Para auditar:
+
+```bash
+psql "$DATABASE_URL" -c "SELECT * FROM casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
+```
+
 ## Verificação fim a fim (`curl`)
 
 Pré-requisitos: Postgres no ar, migrations aplicadas e API rodando.
 
 ```bash
 podman-compose up -d postgresql      # ou docker compose up -d postgresql
-just api migrate up                   # aplica até a 0022
+just api migrate up                   # aplica até a 0023
 just api passwd admin@utfpr.edu.br    # informe uma senha com 12+ caracteres
 just api run                          # em outro terminal
 ```
@@ -410,6 +609,10 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 - O fluxo Google/OIDC permanece obrigatório e inalterado.
 - API Keys não têm escopos/permissões granulares nem rotação automática; a key
   herda o acesso do usuário dono.
+- O RBAC desta etapa não aplica `Enforce(obj, act)` às rotas de negócio
+  (`registry`, `lattes`, `search` e `/auth/admin/api-key*`). A gestão de roles
+  em `/auth/admin/roles/*` é a única checagem nova; a matriz `p, role, obj, act`
+  permanece vazia para um plano futuro.
 - A emissão de keys é restrita a contas locais com senha; usuários apenas
   Google recebem `403` ao tentar criar.
 - Inalterado nesta etapa (hardening pré-existente): o cookie de pending login
@@ -422,7 +625,8 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 As migrations ficam em `internal/shared/db/migrations` e são aplicadas
 **separadamente** da aplicação; o `cmd/api` não executa migrations no boot.
 As relevantes para este módulo são `0003_create_sessions`,
-`0021_create_user_passwords` e `0022_create_admin_api_keys`.
+`0021_create_user_passwords`, `0022_create_admin_api_keys` e
+`0023_create_casbin_rule`.
 
 > `just api migrate` sem argumentos lista as ações; com argumentos, executa o
 > CLI `golang-migrate`.

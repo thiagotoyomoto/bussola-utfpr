@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
+	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 )
 
 // fakeApiKeyService simula a resolução Bearer e a gestão de keys. Em especial,
@@ -67,7 +68,7 @@ func (f *fakeApiKeyService) Revoke(_ context.Context, user *domain.User, keyID u
 }
 
 func newTestHandlerWithKeys(svc Service, keys ApiKeyService) *http.ServeMux {
-	handler := NewHandler(svc, keys, Config{
+	handler := NewHandler(svc, keys, nil, nil, Config{
 		PostLoginURL:    "/app",
 		PostErrorURL:    "/login",
 		PasswordEnabled: true,
@@ -207,6 +208,68 @@ func TestSessionAuthenticationHidesInternalErrors(t *testing.T) {
 	}
 	if body := rec.Body.String(); body == "" || contains(body, "database") {
 		t.Fatalf("resposta vazou erro interno: %q", body)
+	}
+}
+
+func TestRequireRole(t *testing.T) {
+	user := &domain.User{
+		ID:    uuid.MustParse("00000000-0000-0000-0000-0000000000b1"),
+		Email: "alguem@utfpr.edu.br",
+	}
+
+	cases := []struct {
+		name       string
+		svc        *fakeService
+		roles      []string
+		wantStatus int
+		wantNext   bool
+	}{
+		{
+			name:       "admin passa",
+			svc:        &fakeService{user: user},
+			roles:      []string{rbac.RoleAdmin},
+			wantStatus: http.StatusNoContent,
+			wantNext:   true,
+		},
+		{
+			name:       "usuário autenticado sem a role recebe 403",
+			svc:        &fakeService{user: user},
+			roles:      []string{rbac.RoleProfessor},
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "sem autenticação recebe 401",
+			svc:        &fakeService{currentErr: domain.ErrUnauthorized},
+			roles:      []string{rbac.RoleAdmin},
+			wantStatus: http.StatusUnauthorized,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			authz := newFakeRoleAuthorizer()
+			authz.set(user.ID.String(), tc.roles...)
+			handler := NewHandler(tc.svc, nil, nil, authz, Config{})
+			nextCalled := false
+			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				nextCalled = true
+				w.WriteHeader(http.StatusNoContent)
+			})
+
+			rec := httptest.NewRecorder()
+			handler.RequireRole(rbac.RoleAdmin)(next).
+				ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/protegido", nil))
+
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.wantStatus)
+			}
+			if nextCalled != tc.wantNext {
+				t.Fatalf("nextCalled = %v; esperava %v", nextCalled, tc.wantNext)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", got)
+			}
+		})
 	}
 }
 

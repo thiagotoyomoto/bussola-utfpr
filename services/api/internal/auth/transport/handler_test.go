@@ -32,6 +32,10 @@ type fakeService struct {
 	passwordPassword string
 	passwordUser     *domain.User
 	passwordErr      error
+
+	roles       []string
+	rolesErr    error
+	rolesCalled bool
 }
 
 func (f *fakeService) Begin(string) (app.BeginResult, error) {
@@ -50,6 +54,20 @@ func (f *fakeService) CurrentUser(ctx context.Context) (*domain.User, error) {
 	return f.user, f.currentErr
 }
 
+func (f *fakeService) CurrentRoles(ctx context.Context) ([]string, error) {
+	f.rolesCalled = true
+	if f.rolesErr != nil {
+		return nil, f.rolesErr
+	}
+	if f.roles != nil {
+		return f.roles, nil
+	}
+	if _, ok := domain.UserFromContext(ctx); !ok {
+		return []string{"guest"}, nil
+	}
+	return nil, nil
+}
+
 func (f *fakeService) LoginWithPassword(_ context.Context, email, password string) (domain.User, error) {
 	f.passwordCalled = true
 	f.passwordEmail = email
@@ -66,7 +84,7 @@ func (f *fakeService) Logout(_ context.Context) error {
 }
 
 func newTestHandler(svc Service) (*http.ServeMux, *Handler) {
-	handler := NewHandler(svc, nil, Config{
+	handler := NewHandler(svc, nil, nil, nil, Config{
 		PostLoginURL:    "/app",
 		PostErrorURL:    "/login",
 		PasswordEnabled: true,
@@ -231,6 +249,75 @@ func TestMeWithoutSessionReturnsUnauthorized(t *testing.T) {
 	}
 }
 
+func TestMeIncludesSortedRoles(t *testing.T) {
+	userID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	svc := &fakeService{
+		user:  &domain.User{ID: userID, Email: "professor@utfpr.edu.br", Name: "Professor"},
+		roles: []string{"tcc-professor", "professor"},
+	}
+	mux, _ := newTestHandler(svc)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/me", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var payload meResponse
+	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.ID != userID.String() || payload.Email != "professor@utfpr.edu.br" || payload.Name != "Professor" {
+		t.Fatalf("unexpected payload: %+v", payload)
+	}
+	want := []string{"professor", "tcc-professor"}
+	if len(payload.Roles) != len(want) || payload.Roles[0] != want[0] || payload.Roles[1] != want[1] {
+		t.Fatalf("roles = %v; esperava %v", payload.Roles, want)
+	}
+}
+
+func TestRolesMeReturnsGuestWithoutAuthentication(t *testing.T) {
+	svc := &fakeService{}
+	mux, _ := newTestHandler(svc)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/roles/me", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var payload rolesResponse
+	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(payload.Roles) != 1 || payload.Roles[0] != "guest" {
+		t.Fatalf("roles = %v; esperava [guest]", payload.Roles)
+	}
+}
+
+func TestRolesMeReturnsSortedRoles(t *testing.T) {
+	svc := &fakeService{roles: []string{"student", "admin"}}
+	mux, _ := newTestHandler(svc)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/roles/me", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	var payload rolesResponse
+	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	want := []string{"admin", "student"}
+	if len(payload.Roles) != len(want) || payload.Roles[0] != want[0] || payload.Roles[1] != want[1] {
+		t.Fatalf("roles = %v; esperava %v", payload.Roles, want)
+	}
+}
+
 func TestLogoutCallsService(t *testing.T) {
 	svc := &fakeService{}
 	mux, _ := newTestHandler(svc)
@@ -378,7 +465,7 @@ func TestPasswordLoginDoesNotLeakInternalErrors(t *testing.T) {
 }
 
 func TestPasswordLoginRouteHonorsPasswordEnabled(t *testing.T) {
-	handler := NewHandler(&fakeService{}, nil, Config{
+	handler := NewHandler(&fakeService{}, nil, nil, nil, Config{
 		PostLoginURL:    "/app",
 		PostErrorURL:    "/login",
 		PasswordEnabled: false,
@@ -438,7 +525,7 @@ func TestPendingCookieHonorsConfig(t *testing.T) {
 		RedirectURL: "https://accounts.google.com/o/oauth2/auth",
 		Pending:     domain.PendingLogin{Provider: "google", State: "state-1"},
 	}}
-	handler := NewHandler(svc, nil, Config{
+	handler := NewHandler(svc, nil, nil, nil, Config{
 		CookieSecure:   true,
 		CookieSameSite: http.SameSiteStrictMode,
 		PendingTTL:     time.Hour,

@@ -17,6 +17,7 @@ import (
 
 	"br.edu.utfpr.bussola/api/internal/auth"
 	"br.edu.utfpr.bussola/api/internal/auth/hash"
+	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
 	"br.edu.utfpr.bussola/api/internal/lattes"
@@ -82,6 +83,31 @@ func run() error {
 	defer sessions.Close()
 
 	authStore := store.NewPostgres(pool)
+
+	// A fundação RBAC reutiliza o pool existente. NewEnforcer carrega as
+	// policies do Postgres e falha o boot se a tabela/modelo não estiverem
+	// utilizáveis.
+	rbacEnforcer, err := rbac.NewEnforcer(ctx, pool)
+	if err != nil {
+		return fmt.Errorf("auth: inicializar RBAC: %w", err)
+	}
+
+	// Bootstrap do primeiro admin. A variável só concede `admin` para e-mails
+	// já presentes em `users`; usuários ausentes são registrados no log e não
+	// criados. Falhas aqui não derrubam o boot.
+	adminEmails := auth.ParseAdminEmails(env("AUTH_ADMIN_EMAILS", ""))
+	if len(adminEmails) > 0 {
+		if err := auth.BootstrapAdmins(ctx, auth.AdminBootstrapConfig{
+			Users:               authStore,
+			Authorizer:          rbacEnforcer,
+			AllowedEmailDomains: []string{allowedEmailDomain},
+			Emails:              adminEmails,
+			Logger:              log.Default(),
+		}); err != nil {
+			log.Printf("auth: bootstrap admin: %v", err)
+		}
+	}
+
 	authModule, err := auth.New(ctx, auth.Config{
 		BaseURL:              baseURL,
 		CookieSecure:         cookieSecure,
@@ -92,6 +118,7 @@ func run() error {
 		PasswordEnabled:      passwordEnabled,
 		PasswordHasher:       passwordHasher,
 		ApiKeys:              authStore,
+		Authorizer:           rbacEnforcer,
 		Providers: []auth.ProviderConfig{{
 			Name:         "google",
 			Issuer:       "https://accounts.google.com",

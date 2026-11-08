@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"br.edu.utfpr.bussola/api/internal/auth/app"
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
+	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 )
 
 const (
@@ -28,12 +30,16 @@ const (
 	// maxApiKeyBody limita o corpo da criação de API Key (nome, descrição e
 	// expiração), que é ainda menor que o do login.
 	maxApiKeyBody = 1 << 16
+
+	// maxRoleBody limita o corpo de grant/revoke de roles (user_id + role).
+	maxRoleBody = 1 << 16
 )
 
 type Service interface {
 	Begin(provider string) (app.BeginResult, error)
 	Complete(ctx context.Context, in app.CompleteInput) (app.CompleteResult, error)
 	CurrentUser(ctx context.Context) (*domain.User, error)
+	CurrentRoles(ctx context.Context) ([]string, error)
 	LoginWithPassword(ctx context.Context, email, password string) (domain.User, error)
 	Logout(ctx context.Context) error
 }
@@ -67,20 +73,39 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
-type Handler struct {
-	svc  Service
-	keys ApiKeyService
-	cfg  Config
+// RoleService é o contrato de gestão manual de roles usado pelo transporte. A
+// implementação padrão é *app.RoleService.
+type RoleService interface {
+	List(ctx context.Context, userID uuid.UUID) ([]string, error)
+	Grant(ctx context.Context, userID uuid.UUID, role string) ([]string, error)
+	Revoke(ctx context.Context, userID uuid.UUID, role string) ([]string, error)
 }
 
-func NewHandler(svc Service, keys ApiKeyService, cfg Config) *Handler {
-	return &Handler{svc: svc, keys: keys, cfg: cfg.withDefaults()}
+type Handler struct {
+	svc        Service
+	keys       ApiKeyService
+	roles      RoleService
+	authorizer rbac.Authorizer
+	cfg        Config
+}
+
+func NewHandler(svc Service, keys ApiKeyService, roles RoleService, authorizer rbac.Authorizer, cfg Config) *Handler {
+	return &Handler{
+		svc:        svc,
+		keys:       keys,
+		roles:      roles,
+		authorizer: authorizer,
+		cfg:        cfg.withDefaults(),
+	}
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/{provider}/login", h.login)
 	mux.HandleFunc("GET /auth/{provider}/callback", h.callback)
 	mux.Handle("GET /auth/me", h.authenticate(http.HandlerFunc(h.me)))
+	// /auth/roles/me não exige autenticação: sem sessão/Bearer responde guest,
+	// o que mantém o conceito de visitante sem persistir nada no Casbin.
+	mux.HandleFunc("GET /auth/roles/me", h.myRoles)
 	mux.HandleFunc("POST /auth/logout", h.logout)
 	if h.cfg.PasswordEnabled {
 		mux.HandleFunc("POST /auth/password/login", h.passwordLogin)
@@ -89,6 +114,14 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		mux.Handle("POST /auth/admin/api-key", h.authenticate(http.HandlerFunc(h.createApiKey)))
 		mux.Handle("GET /auth/admin/api-key", h.authenticate(http.HandlerFunc(h.listApiKeys)))
 		mux.Handle("DELETE /auth/admin/api-key/{id}", h.authenticate(http.HandlerFunc(h.revokeApiKey)))
+	}
+	// A gestão manual de roles só existe quando o Authorizer está configurado.
+	// RequireRole autentica (Bearer antes da sessão) e devolve 403 sem tocar no
+	// Casbin quando o chamador não é admin.
+	if h.roles != nil && h.authorizer != nil {
+		mux.Handle("GET /auth/admin/roles", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.listUserRoles)))
+		mux.Handle("POST /auth/admin/roles/grant", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.grantUserRole)))
+		mux.Handle("POST /auth/admin/roles/revoke", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.revokeUserRole)))
 	}
 }
 
@@ -152,7 +185,29 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeJSON(w, http.StatusOK, newMeResponse(user))
+	// O usuário já resolvido é injetado no contexto para CurrentRoles não
+	// consultar a sessão uma segunda vez.
+	roles, err := h.svc.CurrentRoles(domain.WithUser(r.Context(), user))
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError)
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, newMeResponse(user, roles))
+}
+
+// myRoles devolve as roles do usuário corrente e responde guest (200) quando
+// não há sessão nem Bearer válido. É a rota pública de consulta de roles.
+func (h *Handler) myRoles(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+
+	roles, err := h.svc.CurrentRoles(r.Context())
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError)
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, rolesResponse{Roles: normalizeRoles(roles)})
 }
 
 // passwordLogin autentica contas locais provisionadas por administrador. O
@@ -189,7 +244,13 @@ func (h *Handler) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeJSON(w, http.StatusOK, newMeResponse(&user))
+	roles, err := h.svc.CurrentRoles(domain.WithUser(r.Context(), &user))
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError)
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, newMeResponse(&user, roles))
 }
 
 // createApiKey emite uma key para o usuário autenticado (somente contas locais
@@ -305,6 +366,108 @@ func (h *Handler) revokeApiKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// listUserRoles devolve as roles do usuário indicado em ?user_id=UUID. A rota
+// é restrita a admin pelo middleware RequireRole.
+func (h *Handler) listUserRoles(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+
+	userID, err := uuid.Parse(strings.TrimSpace(r.URL.Query().Get("user_id")))
+	if err != nil {
+		h.writeError(w, http.StatusBadRequest)
+		return
+	}
+
+	roles, err := h.roles.List(r.Context(), userID)
+	if err != nil {
+		h.writeRoleError(w, err)
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
+}
+
+// grantUserRole concede uma role ao usuário indicado. O corpo é
+// {"user_id":"UUID","role":"..."}. As invariantes (ex.: tcc-professor também
+// concede professor) são aplicadas pelo caso de uso.
+func (h *Handler) grantUserRole(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+
+	userID, role, ok := h.decodeRoleChange(w, r)
+	if !ok {
+		return
+	}
+
+	roles, err := h.roles.Grant(r.Context(), userID, role)
+	if err != nil {
+		h.writeRoleError(w, err)
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
+}
+
+// revokeUserRole remove uma role do usuário indicado. Revogar professor com
+// tcc-professor ativo ou a última role base retorna 400.
+func (h *Handler) revokeUserRole(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+
+	userID, role, ok := h.decodeRoleChange(w, r)
+	if !ok {
+		return
+	}
+
+	roles, err := h.roles.Revoke(r.Context(), userID, role)
+	if err != nil {
+		h.writeRoleError(w, err)
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
+}
+
+// decodeRoleChange lê o corpo JSON de grant/revoke. Qualquer corpo malformado,
+// com dados extras, UUID inválido ou role vazia vira 400 sem chamar o serviço.
+func (h *Handler) decodeRoleChange(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, bool) {
+	var in roleChangeRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRoleBody))
+	if err := dec.Decode(&in); err != nil {
+		h.writeError(w, http.StatusBadRequest)
+		return uuid.Nil, "", false
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		h.writeError(w, http.StatusBadRequest)
+		return uuid.Nil, "", false
+	}
+
+	userID, err := uuid.Parse(strings.TrimSpace(in.UserID))
+	if err != nil {
+		h.writeError(w, http.StatusBadRequest)
+		return uuid.Nil, "", false
+	}
+	role := strings.TrimSpace(in.Role)
+	if role == "" {
+		h.writeError(w, http.StatusBadRequest)
+		return uuid.Nil, "", false
+	}
+	return userID, role, true
+}
+
+// writeRoleError mapeia os erros do caso de uso para o contrato HTTP.
+func (h *Handler) writeRoleError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		h.writeError(w, http.StatusNotFound)
+	case errors.Is(err, domain.ErrUnauthorized):
+		h.writeError(w, http.StatusUnauthorized)
+	case errors.Is(err, domain.ErrForbidden):
+		h.writeError(w, http.StatusForbidden)
+	case errors.Is(err, domain.ErrInvalidInput), errors.Is(err, domain.ErrRoleInvariant):
+		h.writeError(w, http.StatusBadRequest)
+	default:
+		h.writeError(w, http.StatusInternalServerError)
+	}
+}
+
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -404,19 +567,55 @@ type passwordLoginRequest struct {
 }
 
 type meResponse struct {
-	ID         string `json:"id"`
-	Email      string `json:"email"`
-	Name       string `json:"name"`
-	PictureURL string `json:"picture_url,omitempty"`
+	ID         string   `json:"id"`
+	Email      string   `json:"email"`
+	Name       string   `json:"name"`
+	PictureURL string   `json:"picture_url,omitempty"`
+	Roles      []string `json:"roles"`
 }
 
-func newMeResponse(user *domain.User) meResponse {
+func newMeResponse(user *domain.User, roles []string) meResponse {
 	return meResponse{
 		ID:         user.ID.String(),
 		Email:      user.Email,
 		Name:       user.Name,
 		PictureURL: user.PictureURL,
+		Roles:      normalizeRoles(roles),
 	}
+}
+
+type rolesResponse struct {
+	Roles []string `json:"roles"`
+}
+
+// adminRolesResponse é usada por GET/POST /auth/admin/roles*: sempre devolve
+// user_id e o conjunto ordenado de roles após a operação.
+type adminRolesResponse struct {
+	UserID string   `json:"user_id"`
+	Roles  []string `json:"roles"`
+}
+
+func newAdminRolesResponse(userID uuid.UUID, roles []string) adminRolesResponse {
+	return adminRolesResponse{
+		UserID: userID.String(),
+		Roles:  normalizeRoles(roles),
+	}
+}
+
+type roleChangeRequest struct {
+	UserID string `json:"user_id"`
+	Role   string `json:"role"`
+}
+
+// normalizeRoles garante uma lista não nula e ordenada no contrato HTTP,
+// independentemente da ordem devolvida pelo Authorizer.
+func normalizeRoles(roles []string) []string {
+	out := append([]string(nil), roles...)
+	sort.Strings(out)
+	if out == nil {
+		out = []string{}
+	}
+	return out
 }
 
 type apiKeyCreateRequest struct {

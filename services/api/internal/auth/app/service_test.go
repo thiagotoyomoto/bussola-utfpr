@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"sort"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
+	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 )
 
 type stubProvider struct {
@@ -188,6 +190,7 @@ func newTestService(
 	policy *stubPolicy,
 	tokens *stubTokens,
 	now time.Time,
+	authorizers ...rbac.Authorizer,
 ) *Service {
 	return NewService(
 		users,
@@ -198,6 +201,7 @@ func newTestService(
 		tokens,
 		stubIDs{id: testUserID},
 		func() time.Time { return now },
+		firstAuthorizer(authorizers),
 	)
 }
 
@@ -357,6 +361,7 @@ func newPasswordService(
 	sessions *stubSessions,
 	policy *stubPolicy,
 	hasher *stubHasher,
+	authorizers ...rbac.Authorizer,
 ) *Service {
 	return NewService(
 		users,
@@ -367,7 +372,15 @@ func newPasswordService(
 		&stubTokens{},
 		stubIDs{id: testUserID},
 		time.Now,
+		firstAuthorizer(authorizers),
 	)
+}
+
+func firstAuthorizer(authorizers []rbac.Authorizer) rbac.Authorizer {
+	if len(authorizers) == 0 {
+		return nil
+	}
+	return authorizers[0]
 }
 
 func passwordUser() *domain.User {
@@ -552,6 +565,205 @@ func TestLogoutDestroysSession(t *testing.T) {
 	}
 	if !sessions.logoutCalled {
 		t.Fatal("session was not destroyed")
+	}
+}
+
+// fakeAuthorizer implementa rbac.Authorizer em memória, reproduzindo a
+// semântica de EnsureBaseRole (garante a base e remove a oposta) para os testes
+// do caso de uso.
+type fakeAuthorizer struct {
+	roles       map[string]map[string]struct{}
+	ensureCalls []authorizerCall
+	ensureErr   error
+	rolesErr    error
+}
+
+type authorizerCall struct {
+	subject string
+	role    string
+}
+
+func newFakeAuthorizer() *fakeAuthorizer {
+	return &fakeAuthorizer{roles: make(map[string]map[string]struct{})}
+}
+
+func (f *fakeAuthorizer) subjectRoles(subject string) map[string]struct{} {
+	set, ok := f.roles[subject]
+	if !ok {
+		set = make(map[string]struct{})
+		f.roles[subject] = set
+	}
+	return set
+}
+
+func (f *fakeAuthorizer) HasRole(_ context.Context, subject, role string) (bool, error) {
+	_, ok := f.subjectRoles(subject)[role]
+	return ok, nil
+}
+
+func (f *fakeAuthorizer) Grant(_ context.Context, subject, role string) error {
+	f.subjectRoles(subject)[role] = struct{}{}
+	return nil
+}
+
+func (f *fakeAuthorizer) Revoke(_ context.Context, subject, role string) error {
+	delete(f.subjectRoles(subject), role)
+	return nil
+}
+
+func (f *fakeAuthorizer) RolesFor(_ context.Context, subject string) ([]string, error) {
+	if f.rolesErr != nil {
+		return nil, f.rolesErr
+	}
+	set := f.subjectRoles(subject)
+	roles := make([]string, 0, len(set))
+	for role := range set {
+		roles = append(roles, role)
+	}
+	sort.Strings(roles)
+	return roles, nil
+}
+
+func (f *fakeAuthorizer) EnsureBaseRole(_ context.Context, subject, baseRole string) error {
+	f.ensureCalls = append(f.ensureCalls, authorizerCall{subject: subject, role: baseRole})
+	if f.ensureErr != nil {
+		return f.ensureErr
+	}
+
+	set := f.subjectRoles(subject)
+	switch baseRole {
+	case rbac.RoleStudent:
+		delete(set, rbac.RoleProfessor)
+	case rbac.RoleProfessor:
+		delete(set, rbac.RoleStudent)
+	}
+	set[baseRole] = struct{}{}
+	return nil
+}
+
+func TestLoginWithPasswordEnsuresBaseRoleAndSwitchesClass(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "aluno@alunos.utfpr.edu.br", Name: "Aluno"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+
+	if _, err := svc.LoginWithPassword(context.Background(), "aluno@alunos.utfpr.edu.br", "senha-correta"); err != nil {
+		t.Fatalf("primeiro login: %v", err)
+	}
+	assertRoles(t, authorizer, rbac.RoleStudent)
+
+	// Logins repetidos são idempotentes: uma única grouping policy student.
+	if _, err := svc.LoginWithPassword(context.Background(), "aluno@alunos.utfpr.edu.br", "senha-correta"); err != nil {
+		t.Fatalf("login repetido: %v", err)
+	}
+	assertRoles(t, authorizer, rbac.RoleStudent)
+	if len(authorizer.ensureCalls) != 2 {
+		t.Fatalf("EnsureBaseRole chamado %d vezes; esperava 2", len(authorizer.ensureCalls))
+	}
+
+	// O mesmo subject muda de classe: student é removida ao virar professor.
+	users.emailUser.Email = "professor@utfpr.edu.br"
+	if _, err := svc.LoginWithPassword(context.Background(), "professor@utfpr.edu.br", "senha-correta"); err != nil {
+		t.Fatalf("login como professor: %v", err)
+	}
+	assertRoles(t, authorizer, rbac.RoleProfessor)
+	if last := authorizer.ensureCalls[len(authorizer.ensureCalls)-1]; last != (authorizerCall{subject: testUserID.String(), role: rbac.RoleProfessor}) {
+		t.Fatalf("última chamada = %+v", last)
+	}
+}
+
+func TestCompleteEnsuresBaseRoleAndPreservesManualRoles(t *testing.T) {
+	provider := &stubProvider{name: "google", identity: domain.Identity{
+		ProviderUserID: "sub-1",
+		Email:          "professor@utfpr.edu.br",
+		EmailVerified:  true,
+		Name:           "Professor",
+	}}
+	authorizer := newFakeAuthorizer()
+	if err := authorizer.Grant(context.Background(), testUserID.String(), rbac.RoleAdmin); err != nil {
+		t.Fatalf("preparar admin manual: %v", err)
+	}
+	svc := newTestService(provider, &stubUsers{}, &stubSessions{}, &stubPolicy{}, &stubTokens{}, time.Now(), authorizer)
+
+	if _, err := svc.Complete(context.Background(), validCompleteInput()); err != nil {
+		t.Fatalf("Complete() error = %v", err)
+	}
+	assertRoles(t, authorizer, rbac.RoleAdmin, rbac.RoleProfessor)
+	if last := authorizer.ensureCalls[len(authorizer.ensureCalls)-1]; last != (authorizerCall{subject: testUserID.String(), role: rbac.RoleProfessor}) {
+		t.Fatalf("última chamada = %+v", last)
+	}
+}
+
+func TestLoginFailsAndSkipsSessionWhenEnsureBaseRoleFails(t *testing.T) {
+	users := &stubUsers{emailUser: passwordUser(), passwordHash: "encoded-hash"}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	authorizer.ensureErr = errors.New("casbin indisponível")
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+
+	if _, err := svc.LoginWithPassword(context.Background(), "aluno@utfpr.edu.br", "senha-correta"); err == nil {
+		t.Fatal("login deveria falhar quando a role base não pode ser garantida")
+	}
+	if sessions.loginCalled {
+		t.Fatal("sessão não deve ser criada quando EnsureBaseRole falha")
+	}
+}
+
+func TestCurrentRolesReturnsGuestWithoutUser(t *testing.T) {
+	authorizer := newFakeAuthorizer()
+	sessions := &stubSessions{currentErr: domain.ErrUnauthorized}
+	svc := newTestService(&stubProvider{name: "google"}, &stubUsers{}, sessions, &stubPolicy{}, &stubTokens{}, time.Now(), authorizer)
+
+	roles, err := svc.CurrentRoles(context.Background())
+	if err != nil {
+		t.Fatalf("CurrentRoles() error = %v", err)
+	}
+	if len(roles) != 1 || roles[0] != rbac.RoleGuest {
+		t.Fatalf("roles = %v; esperava [%s]", roles, rbac.RoleGuest)
+	}
+	if len(authorizer.roles) != 0 {
+		t.Fatalf("guest não deve ser persistido: %+v", authorizer.roles)
+	}
+}
+
+func TestCurrentRolesReturnsSortedRolesForAuthenticatedUser(t *testing.T) {
+	authorizer := newFakeAuthorizer()
+	if err := authorizer.Grant(context.Background(), testUserID.String(), rbac.RoleTCCProfessor); err != nil {
+		t.Fatalf("Grant tcc-professor: %v", err)
+	}
+	if err := authorizer.Grant(context.Background(), testUserID.String(), rbac.RoleProfessor); err != nil {
+		t.Fatalf("Grant professor: %v", err)
+	}
+	users := &stubUsers{user: domain.User{ID: testUserID, Email: "professor@utfpr.edu.br"}}
+	sessions := &stubSessions{currentID: testUserID}
+	svc := newTestService(&stubProvider{name: "google"}, users, sessions, &stubPolicy{}, &stubTokens{}, time.Now(), authorizer)
+
+	roles, err := svc.CurrentRoles(context.Background())
+	if err != nil {
+		t.Fatalf("CurrentRoles() error = %v", err)
+	}
+	want := []string{rbac.RoleProfessor, rbac.RoleTCCProfessor}
+	if len(roles) != len(want) || roles[0] != want[0] || roles[1] != want[1] {
+		t.Fatalf("roles = %v; esperava %v", roles, want)
+	}
+}
+
+func assertRoles(t *testing.T, authorizer *fakeAuthorizer, want ...string) {
+	t.Helper()
+	roles, err := authorizer.RolesFor(context.Background(), testUserID.String())
+	if err != nil {
+		t.Fatalf("RolesFor() error = %v", err)
+	}
+	if len(roles) != len(want) {
+		t.Fatalf("roles = %v; esperava %v", roles, want)
+	}
+	for i := range want {
+		if roles[i] != want[i] {
+			t.Fatalf("roles = %v; esperava %v", roles, want)
+		}
 	}
 }
 

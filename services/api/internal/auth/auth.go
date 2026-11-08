@@ -28,6 +28,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 	"br.edu.utfpr.bussola/api/internal/auth/policy"
 	"br.edu.utfpr.bussola/api/internal/auth/provider"
+	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 	"br.edu.utfpr.bussola/api/internal/auth/transport"
 	"br.edu.utfpr.bussola/api/internal/shared/id"
 )
@@ -50,6 +51,11 @@ type Config struct {
 	// Quando nil, as rotas /auth/admin/api-key* não são registradas e um
 	// Authorization: Bearer é recusado com 401.
 	ApiKeys domain.ApiKeyRepository
+
+	// Authorizer expõe as roles RBAC do usuário (subject = users.id.String()).
+	// É opcional nesta etapa: quando nil, as rotas existentes continuam
+	// funcionando exatamente como antes, sem avaliação de roles.
+	Authorizer rbac.Authorizer
 }
 
 type ProviderConfig struct {
@@ -62,7 +68,8 @@ type ProviderConfig struct {
 }
 
 type Module struct {
-	handler *transport.Handler
+	handler    *transport.Handler
+	authorizer rbac.Authorizer
 }
 
 // New monta o módulo. As dependências de persistência e sessão entram por
@@ -128,6 +135,7 @@ func New(
 		CryptoTokenGenerator{},
 		id.Generator{},
 		time.Now,
+		cfg.Authorizer,
 	)
 
 	var apiKeys transport.ApiKeyService
@@ -139,18 +147,37 @@ func New(
 		apiKeys = keyService
 	}
 
+	// A gestão manual de roles depende do Authorizer. Sem ele as rotas
+	// /auth/admin/roles* não são registradas, preservando a configuração
+	// opcional da fundação RBAC.
+	var roles transport.RoleService
+	if cfg.Authorizer != nil {
+		roleService, err := app.NewRoleService(users, cfg.Authorizer)
+		if err != nil {
+			return nil, err
+		}
+		roles = roleService
+	}
+
 	return &Module{
-		handler: transport.NewHandler(svc, apiKeys, transport.Config{
+		handler: transport.NewHandler(svc, apiKeys, roles, cfg.Authorizer, transport.Config{
 			CookieSecure:    cfg.CookieSecure,
 			PostLoginURL:    cfg.PostLoginURL,
 			PostErrorURL:    cfg.PostErrorURL,
 			PasswordEnabled: cfg.PasswordEnabled,
 		}),
+		authorizer: cfg.Authorizer,
 	}, nil
 }
 
 func (m *Module) Register(mux *http.ServeMux) {
 	m.handler.Register(mux)
+}
+
+// Authorizer devolve o Authorizer RBAC recebido em Config. Pode ser nil quando
+// a fundação não foi injetada (as rotas atuais não dependem dele).
+func (m *Module) Authorizer() rbac.Authorizer {
+	return m.authorizer
 }
 
 func (m *Module) Routes() http.Handler {
