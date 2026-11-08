@@ -20,6 +20,10 @@ type Store interface {
 	CreateAcademicTerm(ctx context.Context, organizationID uuid.UUID, input AcademicTermCreate) (*AcademicTerm, error)
 	UpdateAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID, patch AcademicTermPatch) (*AcademicTerm, error)
 
+	ListOrganizationalUnitTypes(ctx context.Context, organizationID uuid.UUID) ([]OrganizationalUnitType, error)
+	CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitTypeCreate) (*OrganizationalUnitType, error)
+	DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error
+
 	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]OrganizationalUnit, error)
 	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*OrganizationalUnit, error)
 	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitCreate) (*OrganizationalUnit, error)

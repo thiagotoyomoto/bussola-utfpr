@@ -244,6 +244,184 @@ func (s *Postgres) UpdateAcademicTerm(ctx context.Context, organizationID, acade
 	return &result, nil
 }
 
+// --- Tipos de unidade organizacional ---
+
+func (s *Postgres) ListOrganizationalUnitTypes(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnitType, error) {
+	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
+		return nil, err
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		WITH RECURSIVE type_tree AS (
+			SELECT id, organization_id, parent_type_id, name, created_at, updated_at,
+			       1 AS level
+			  FROM "organizational_unit_type"
+			 WHERE organization_id = $1
+			   AND deleted_at IS NULL
+			   AND parent_type_id IS NULL
+			UNION ALL
+			SELECT child.id, child.organization_id, child.parent_type_id, child.name,
+			       child.created_at, child.updated_at, tree.level + 1
+			  FROM "organizational_unit_type" child
+			  JOIN type_tree tree ON child.parent_type_id = tree.id
+			 WHERE child.organization_id = $1
+			   AND child.deleted_at IS NULL
+		)
+		SELECT id, organization_id, parent_type_id::text, name, level, created_at, updated_at
+		  FROM type_tree
+		 ORDER BY level, name, id`, organizationID)
+	if err != nil {
+		return nil, fmt.Errorf("registry: list organizational unit types: %w", err)
+	}
+	defer rows.Close()
+
+	types := make([]domain.OrganizationalUnitType, 0)
+	for rows.Next() {
+		unitType, err := scanOrganizationalUnitType(rows)
+		if err != nil {
+			return nil, fmt.Errorf("registry: scan organizational unit type: %w", err)
+		}
+		types = append(types, unitType)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("registry: iterate organizational unit types: %w", err)
+	}
+	return types, nil
+}
+
+func (s *Postgres) CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitTypeCreate) (*domain.OrganizationalUnitType, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("registry: begin create organizational unit type: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := ensureOrganization(ctx, tx, organizationID); err != nil {
+		return nil, err
+	}
+
+	var parentTypeID any
+	if input.ParentTypeID != nil {
+		// Bloqueia o tipo-pai ativo da mesma organização durante a validação e
+		// a inserção, impedindo que ele seja removido concorrentemente.
+		var found uuid.UUID
+		err := tx.QueryRow(ctx, `
+			SELECT id
+			  FROM "organizational_unit_type"
+			 WHERE id = $1
+			   AND organization_id = $2
+			   AND deleted_at IS NULL
+			 FOR SHARE`, *input.ParentTypeID, organizationID).Scan(&found)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
+		if err != nil {
+			return nil, fmt.Errorf("registry: check organizational unit type parent: %w", err)
+		}
+		parentTypeID = *input.ParentTypeID
+	}
+
+	unitType, err := scanOrganizationalUnitType(tx.QueryRow(ctx, `
+		WITH RECURSIVE ancestors AS (
+			SELECT id, parent_type_id, 1 AS level
+			  FROM "organizational_unit_type"
+			 WHERE id = $3::uuid
+			UNION ALL
+			SELECT parent.id, parent.parent_type_id, ancestors.level + 1
+			  FROM "organizational_unit_type" parent
+			  JOIN ancestors ON parent.id = ancestors.parent_type_id
+		),
+		created AS (
+			INSERT INTO "organizational_unit_type"
+				(id, organization_id, parent_type_id, name, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, now(), now())
+			RETURNING id, organization_id, parent_type_id, name, created_at, updated_at
+		)
+		SELECT created.id, created.organization_id, created.parent_type_id::text,
+		       created.name, COALESCE((SELECT max(level) FROM ancestors), 0) + 1,
+		       created.created_at, created.updated_at
+		  FROM created`,
+		s.newID(), organizationID, parentTypeID, input.Name,
+	))
+	if err != nil {
+		return nil, fmt.Errorf("registry: create organizational unit type: %w", mapPGError(err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("registry: commit create organizational unit type: %w", err)
+	}
+	return &unitType, nil
+}
+
+func (s *Postgres) DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("registry: begin delete organizational unit type: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Bloqueia o tipo até o fim da transação, serializando exclusões
+	// concorrentes e criação de tipos-filho/unidades que o referenciem.
+	var found uuid.UUID
+	err = tx.QueryRow(ctx, `
+		SELECT id
+		  FROM "organizational_unit_type"
+		 WHERE id = $1
+		   AND organization_id = $2
+		   AND deleted_at IS NULL
+		 FOR UPDATE`, organizationalUnitTypeID, organizationID).Scan(&found)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("registry: lock organizational unit type: %w", err)
+	}
+
+	var hasActiveChildren bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			  FROM "organizational_unit_type"
+			 WHERE parent_type_id = $1
+			   AND organization_id = $2
+			   AND deleted_at IS NULL
+		)`, organizationalUnitTypeID, organizationID).Scan(&hasActiveChildren); err != nil {
+		return fmt.Errorf("registry: check organizational unit type children: %w", err)
+	}
+	if hasActiveChildren {
+		return fmt.Errorf("%w: tipo possui tipos-filho ativos", domain.ErrConflict)
+	}
+
+	var inUse bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			  FROM "organizational_unit"
+			 WHERE type_id = $1
+			   AND organization_id = $2
+			   AND deleted_at IS NULL
+		)`, organizationalUnitTypeID, organizationID).Scan(&inUse); err != nil {
+		return fmt.Errorf("registry: check organizational unit type usage: %w", err)
+	}
+	if inUse {
+		return fmt.Errorf("%w: tipo em uso por unidade ativa", domain.ErrConflict)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE "organizational_unit_type"
+		   SET deleted_at = now(),
+		       updated_at = now()
+		 WHERE id = $1
+		   AND organization_id = $2`, organizationalUnitTypeID, organizationID); err != nil {
+		return fmt.Errorf("registry: delete organizational unit type: %w", mapPGError(err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("registry: commit delete organizational unit type: %w", err)
+	}
+	return nil
+}
+
 // --- Unidades organizacionais ---
 
 const organizationalUnitSelect = `
@@ -716,6 +894,28 @@ func scanOrganization(row pgx.Row) (domain.Organization, error) {
 	)
 	organization.Kind = domain.OrganizationKind(kind)
 	return organization, err
+}
+
+func scanOrganizationalUnitType(row pgx.Row) (domain.OrganizationalUnitType, error) {
+	var (
+		unitType     domain.OrganizationalUnitType
+		parentTypeID sql.NullString
+	)
+	err := row.Scan(
+		&unitType.ID, &unitType.OrganizationID, &parentTypeID, &unitType.Name,
+		&unitType.Level, &unitType.CreatedAt, &unitType.UpdatedAt,
+	)
+	if err != nil {
+		return unitType, err
+	}
+	if parentTypeID.Valid {
+		parsed, err := uuid.Parse(parentTypeID.String)
+		if err != nil {
+			return unitType, err
+		}
+		unitType.ParentTypeID = &parsed
+	}
+	return unitType, nil
 }
 
 func scanOrganizationalUnit(row pgx.Row) (domain.OrganizationalUnit, error) {

@@ -4,12 +4,8 @@ Cadastro de organizações, unidades organizacionais, tipos de unidade
 organizacional, professores, disponibilidade para orientação de TCC e temas de
 TCC.
 
-> **Implementação parcial.** As rotas `/organization` e
-> `/organizational-unit` e os fluxos de períodos letivos, professores e temas
-> já usam o novo modelo. Os endpoints do catálogo de tipos
-> (`/organizational-unit-type`) ainda **não estão implementados** (task 04). A
-> renomeação é uma mudança _breaking_: as rotas antigas baseadas em
-> `/institution`, incluindo a rota aninhada
+> A renomeação para o modelo organizacional é uma mudança _breaking_: as rotas
+> antigas baseadas em `/institution`, incluindo a rota aninhada
 > `/institution/{institution_id}/department`, não são mais registradas.
 
 ## Modelo

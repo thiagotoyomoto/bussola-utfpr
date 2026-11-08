@@ -21,6 +21,11 @@ type fakeStore struct {
 	academicTermPatch   domain.AcademicTermPatch
 	createdUnit         domain.OrganizationalUnitCreate
 	unitPatch           domain.OrganizationalUnitPatch
+	createUnitTypeInput domain.OrganizationalUnitTypeCreate
+	listUnitTypesOrgID  uuid.UUID
+	createUnitTypeOrgID uuid.UUID
+	deleteUnitTypeOrgID uuid.UUID
+	deleteUnitTypeID    uuid.UUID
 	createdProfessor    domain.ProfessorCreate
 	professorPatch      domain.ProfessorPatch
 	createdTheme        domain.ThemeCreate
@@ -45,6 +50,28 @@ func (f *fakeStore) CreateAcademicTerm(_ context.Context, _ uuid.UUID, input dom
 func (f *fakeStore) UpdateAcademicTerm(_ context.Context, _, _ uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error) {
 	f.academicTermPatch = patch
 	return &domain.AcademicTerm{}, nil
+}
+
+func (f *fakeStore) ListOrganizationalUnitTypes(_ context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnitType, error) {
+	f.listUnitTypesOrgID = organizationID
+	return []domain.OrganizationalUnitType{}, nil
+}
+
+func (f *fakeStore) CreateOrganizationalUnitType(_ context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitTypeCreate) (*domain.OrganizationalUnitType, error) {
+	f.createUnitTypeOrgID = organizationID
+	f.createUnitTypeInput = input
+	return &domain.OrganizationalUnitType{
+		OrganizationID: organizationID,
+		Name:           input.Name,
+		ParentTypeID:   input.ParentTypeID,
+		Level:          1,
+	}, nil
+}
+
+func (f *fakeStore) DeleteOrganizationalUnitType(_ context.Context, organizationID, unitTypeID uuid.UUID) error {
+	f.deleteUnitTypeOrgID = organizationID
+	f.deleteUnitTypeID = unitTypeID
+	return nil
 }
 
 func (f *fakeStore) CreateOrganizationalUnit(_ context.Context, _ uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error) {
@@ -161,6 +188,83 @@ func TestUpdateOrganizationValidation(t *testing.T) {
 	}
 	if _, err := service.UpdateOrganization(context.Background(), uuid.Nil, domain.OrganizationPatch{Name: &name}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("nil id error = %v", err)
+	}
+}
+
+func TestOrganizationalUnitTypeValidation(t *testing.T) {
+	store := &fakeStore{}
+	service := NewService(store)
+	ctx := context.Background()
+	organizationID := uuid.New()
+	parentTypeID := uuid.New()
+
+	if _, err := service.CreateOrganizationalUnitType(ctx, organizationID, domain.OrganizationalUnitTypeCreate{
+		Name:         " Campus ",
+		ParentTypeID: &parentTypeID,
+	}); err != nil {
+		t.Fatalf("CreateOrganizationalUnitType() error = %v", err)
+	}
+	if store.createUnitTypeOrgID != organizationID {
+		t.Fatalf("organization_id = %s", store.createUnitTypeOrgID)
+	}
+	if store.createUnitTypeInput.Name != "Campus" {
+		t.Fatalf("name = %q", store.createUnitTypeInput.Name)
+	}
+	if store.createUnitTypeInput.ParentTypeID == nil || *store.createUnitTypeInput.ParentTypeID != parentTypeID {
+		t.Fatalf("parent_type_id = %+v", store.createUnitTypeInput.ParentTypeID)
+	}
+
+	if _, err := service.CreateOrganizationalUnitType(ctx, organizationID, domain.OrganizationalUnitTypeCreate{
+		Name: " Departamento ",
+	}); err != nil {
+		t.Fatalf("CreateOrganizationalUnitType() root error = %v", err)
+	}
+	if store.createUnitTypeInput.Name != "Departamento" || store.createUnitTypeInput.ParentTypeID != nil {
+		t.Fatalf("root input = %+v", store.createUnitTypeInput)
+	}
+
+	if _, err := service.CreateOrganizationalUnitType(ctx, uuid.Nil, domain.OrganizationalUnitTypeCreate{
+		Name: "Campus",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil organization error = %v", err)
+	}
+	if _, err := service.CreateOrganizationalUnitType(ctx, organizationID, domain.OrganizationalUnitTypeCreate{
+		Name: "   ",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("blank name error = %v", err)
+	}
+	if _, err := service.CreateOrganizationalUnitType(ctx, organizationID, domain.OrganizationalUnitTypeCreate{
+		Name: strings.Repeat("a", 121),
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("long name error = %v", err)
+	}
+	nilParent := uuid.Nil
+	if _, err := service.CreateOrganizationalUnitType(ctx, organizationID, domain.OrganizationalUnitTypeCreate{
+		Name:         "Campus",
+		ParentTypeID: &nilParent,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil parent error = %v", err)
+	}
+
+	if _, err := service.ListOrganizationalUnitTypes(ctx, organizationID); err != nil {
+		t.Fatalf("ListOrganizationalUnitTypes() error = %v", err)
+	}
+	if store.listUnitTypesOrgID != organizationID {
+		t.Fatalf("list organization_id = %s", store.listUnitTypesOrgID)
+	}
+
+	unitTypeID := uuid.New()
+	if err := service.DeleteOrganizationalUnitType(ctx, organizationID, unitTypeID); err != nil {
+		t.Fatalf("DeleteOrganizationalUnitType() error = %v", err)
+	}
+	if store.deleteUnitTypeOrgID != organizationID || store.deleteUnitTypeID != unitTypeID {
+		t.Fatalf("delete ids = %s/%s", store.deleteUnitTypeOrgID, store.deleteUnitTypeID)
+	}
+	if err := service.DeleteOrganizationalUnitType(ctx, uuid.Nil, unitTypeID); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("delete nil organization error = %v", err)
+	}
+	if err := service.DeleteOrganizationalUnitType(ctx, organizationID, uuid.Nil); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("delete nil type error = %v", err)
 	}
 }
 
@@ -313,6 +417,17 @@ func TestInvalidUUIDs(t *testing.T) {
 		{"UpdateAcademicTerm", func() error {
 			_, err := service.UpdateAcademicTerm(ctx, id, uuid.Nil, domain.AcademicTermPatch{})
 			return err
+		}},
+		{"ListOrganizationalUnitTypes", func() error {
+			_, err := service.ListOrganizationalUnitTypes(ctx, uuid.Nil)
+			return err
+		}},
+		{"CreateOrganizationalUnitType", func() error {
+			_, err := service.CreateOrganizationalUnitType(ctx, uuid.Nil, domain.OrganizationalUnitTypeCreate{Name: "Campus"})
+			return err
+		}},
+		{"DeleteOrganizationalUnitType", func() error {
+			return service.DeleteOrganizationalUnitType(ctx, id, uuid.Nil)
 		}},
 		{"ListOrganizationalUnits", func() error {
 			_, err := service.ListOrganizationalUnits(ctx, uuid.Nil)

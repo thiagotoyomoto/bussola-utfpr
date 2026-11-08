@@ -26,6 +26,10 @@ type Service interface {
 	CreateAcademicTerm(ctx context.Context, organizationID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error)
 	UpdateAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error)
 
+	ListOrganizationalUnitTypes(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnitType, error)
+	CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitTypeCreate) (*domain.OrganizationalUnitType, error)
+	DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error
+
 	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnit, error)
 	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error)
 	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error)
@@ -56,6 +60,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /organization", h.createOrganization)
 	mux.HandleFunc("GET /organization/{organization_id}", h.getOrganization)
 	mux.HandleFunc("PATCH /organization/{organization_id}", h.updateOrganization)
+
+	mux.HandleFunc("GET /organization/{organization_id}/organizational-unit-type", h.listOrganizationalUnitTypes)
+	mux.HandleFunc("POST /organization/{organization_id}/organizational-unit-type", h.createOrganizationalUnitType)
+	mux.HandleFunc("DELETE /organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}", h.deleteOrganizationalUnitType)
 
 	mux.HandleFunc("GET /organization/{organization_id}/academic-term", h.listAcademicTerms)
 	mux.HandleFunc("POST /organization/{organization_id}/academic-term", h.createAcademicTerm)
@@ -164,6 +172,83 @@ func (h *Handler) updateOrganization(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeJSON(w, http.StatusOK, newOrganizationResponse(*organization))
+}
+
+// --- Tipos de unidade organizacional ---
+
+func (h *Handler) listOrganizationalUnitTypes(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	organization, err := h.svc.GetOrganization(r.Context(), organizationID)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	types, err := h.svc.ListOrganizationalUnitTypes(r.Context(), organizationID)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	items := make([]organizationalUnitTypeResponse, 0, len(types))
+	for _, unitType := range types {
+		items = append(items, newOrganizationalUnitTypeResponse(unitType))
+	}
+	h.writeJSON(w, http.StatusOK, organizationalUnitTypeListResponse{
+		OrganizationID:   organizationID.String(),
+		OrganizationKind: organization.Kind,
+		Items:            items,
+	})
+}
+
+func (h *Handler) createOrganizationalUnitType(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	var request organizationalUnitTypeRequest
+	if err := decodeJSON(r, &request); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if request.Name == nil {
+		h.writeError(w, fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput))
+		return
+	}
+	unitType, err := h.svc.CreateOrganizationalUnitType(r.Context(), organizationID, domain.OrganizationalUnitTypeCreate{
+		Name:         *request.Name,
+		ParentTypeID: request.ParentTypeID,
+	})
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.Header().Set(
+		"Location",
+		"/organization/"+organizationID.String()+"/organizational-unit-type/"+unitType.ID.String(),
+	)
+	h.writeJSON(w, http.StatusCreated, newOrganizationalUnitTypeResponse(*unitType))
+}
+
+func (h *Handler) deleteOrganizationalUnitType(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	unitTypeID, err := pathUUID(r, "organizational_unit_type_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if err := h.svc.DeleteOrganizationalUnitType(r.Context(), organizationID, unitTypeID); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // --- Períodos letivos ---
@@ -664,6 +749,39 @@ func newOrganizationResponse(organization domain.Organization) organizationRespo
 		CreatedAt:   organization.CreatedAt,
 		UpdatedAt:   organization.UpdatedAt,
 	}
+}
+
+type organizationalUnitTypeRequest struct {
+	Name         *string    `json:"name"`
+	ParentTypeID *uuid.UUID `json:"parent_type_id"`
+}
+
+type organizationalUnitTypeResponse struct {
+	ID             string     `json:"id"`
+	OrganizationID string     `json:"organization_id"`
+	Name           string     `json:"name"`
+	ParentTypeID   *uuid.UUID `json:"parent_type_id"`
+	Level          int        `json:"level"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      *time.Time `json:"updated_at"`
+}
+
+func newOrganizationalUnitTypeResponse(unitType domain.OrganizationalUnitType) organizationalUnitTypeResponse {
+	return organizationalUnitTypeResponse{
+		ID:             unitType.ID.String(),
+		OrganizationID: unitType.OrganizationID.String(),
+		Name:           unitType.Name,
+		ParentTypeID:   unitType.ParentTypeID,
+		Level:          unitType.Level,
+		CreatedAt:      unitType.CreatedAt,
+		UpdatedAt:      unitType.UpdatedAt,
+	}
+}
+
+type organizationalUnitTypeListResponse struct {
+	OrganizationID   string                           `json:"organization_id"`
+	OrganizationKind domain.OrganizationKind          `json:"organization_kind"`
+	Items            []organizationalUnitTypeResponse `json:"items"`
 }
 
 type organizationalUnitRequest struct {

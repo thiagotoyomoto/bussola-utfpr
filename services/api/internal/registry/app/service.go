@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	maxNameLength    = 255
-	maxAcronymLength = 60
+	maxNameLength                       = 255
+	maxAcronymLength                    = 60
+	maxOrganizationalUnitTypeNameLength = 120
 )
 
 // Service orquestra o cadastro e a consulta dos dados de registro.
@@ -98,6 +99,51 @@ func (s *Service) UpdateOrganization(ctx context.Context, id uuid.UUID, patch do
 	}
 	return s.store.UpdateOrganization(ctx, id, patch)
 }
+
+// --- Tipos de unidade organizacional ---
+
+func (s *Service) ListOrganizationalUnitTypes(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnitType, error) {
+	if organizationID == uuid.Nil {
+		return nil, fmt.Errorf("%w: organization_id inválido", domain.ErrInvalidInput)
+	}
+	return s.store.ListOrganizationalUnitTypes(ctx, organizationID)
+}
+
+func (s *Service) CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitTypeCreate) (*domain.OrganizationalUnitType, error) {
+	if organizationID == uuid.Nil {
+		return nil, fmt.Errorf("%w: organization_id inválido", domain.ErrInvalidInput)
+	}
+	if input.ParentTypeID != nil && *input.ParentTypeID == uuid.Nil {
+		return nil, fmt.Errorf("%w: parent_type_id inválido", domain.ErrInvalidInput)
+	}
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput)
+	}
+	if utf8.RuneCountInString(name) > maxOrganizationalUnitTypeNameLength {
+		return nil, fmt.Errorf(
+			"%w: name deve ter no máximo %d caracteres",
+			domain.ErrInvalidInput, maxOrganizationalUnitTypeNameLength,
+		)
+	}
+
+	return s.store.CreateOrganizationalUnitType(ctx, organizationID, domain.OrganizationalUnitTypeCreate{
+		Name:         name,
+		ParentTypeID: input.ParentTypeID,
+	})
+}
+
+func (s *Service) DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error {
+	if organizationID == uuid.Nil || organizationalUnitTypeID == uuid.Nil {
+		return fmt.Errorf(
+			"%w: organization_id e organizational_unit_type_id são obrigatórios",
+			domain.ErrInvalidInput,
+		)
+	}
+	return s.store.DeleteOrganizationalUnitType(ctx, organizationID, organizationalUnitTypeID)
+}
+
+// --- Períodos letivos ---
 
 func (s *Service) ListAcademicTerms(ctx context.Context, organizationID uuid.UUID) ([]domain.AcademicTerm, error) {
 	if organizationID == uuid.Nil {
