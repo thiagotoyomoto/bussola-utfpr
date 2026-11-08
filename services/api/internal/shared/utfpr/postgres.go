@@ -127,6 +127,7 @@ func ensureOrganizationalUnitType(
 		  FROM "organizational_unit_type"
 		 WHERE organization_id = $1
 		   AND lower(name) = lower($2)
+		   AND parent_type_id IS NULL
 		   AND deleted_at IS NULL
 		 ORDER BY created_at
 		 LIMIT 1
@@ -140,8 +141,9 @@ func ensureOrganizationalUnitType(
 
 	id = generator.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "organizational_unit_type" (id, organization_id, name, created_at)
-		VALUES ($1, $2, $3, now())
+		INSERT INTO "organizational_unit_type"
+			(id, organization_id, parent_type_id, name, created_at, updated_at)
+		VALUES ($1, $2, NULL, $3, now(), now())
 	`, id, organizationID, defaultUnitTypeName); err != nil {
 		return uuid.Nil, fmt.Errorf("inserir tipo %q: %w", defaultUnitTypeName, err)
 	}

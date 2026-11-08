@@ -29,6 +29,7 @@ test-race:
 playwright-install:
     bash ./scripts/playwright-install.sh
 
-# Importa a UTFPR, o Departamento de Informática e os professores (idempotente).
+# Importa a organização UTFPR, o tipo raiz Departamento, a unidade
+# organizacional Departamento de Informática e os professores (idempotente).
 import-utfpr-staff *args:
     go run ./cmd/import-utfpr-staff {{args}}

@@ -1,7 +1,8 @@
 # Cadastro inicial da UTFPR
 
 `professors.csv` contém os professores usados pelo comando
-`import-utfpr-staff`, junto com a instituição e o departamento padrão.
+`import-utfpr-staff`, junto com a organização e a unidade organizacional
+padrão.
 
 ## Formato
 
@@ -22,16 +23,18 @@ depois do hífen é mantido. Linhas sem nome (`DAINF -`, `DAINF 1 -`,
 
 ## Modelo
 
-A carga usa as tabelas já existentes:
+A carga usa o modelo organizacional:
 
 | Tabela | Registro |
 | --- | --- |
-| `institutions` | Universidade Tecnológica Federal do Paraná |
-| `departments` | Departamento de Informática |
-| `professors` | um registro por nome do CSV |
+| `organization` | Universidade Tecnológica Federal do Paraná, com `kind = 'university'` |
+| `organizational_unit_type` | tipo raiz `Departamento` (`parent_type_id IS NULL`) na organização |
+| `organizational_unit` | Departamento de Informática, com `type_id` do tipo raiz e `parent_id IS NULL` |
+| `professors` | um registro por nome do CSV, vinculado por `organizational_unit_id` |
 
-A instituição e o departamento padrão podem ser trocados pelos flags
-`-institution` e `-department`.
+A organização e a unidade organizacional padrão podem ser trocadas pelos flags
+`-organization` e `-organizational-unit`. O tipo raiz `Departamento` é criado
+ou reutilizado automaticamente na organização informada.
 
 ## Carga
 
@@ -52,6 +55,17 @@ Para usar outro arquivo:
 just api import-utfpr-staff -csv /caminho/professors.csv
 ```
 
-A importação é idempotente: instituição, departamento e professores são
-localizados pelo nome antes da inserção, então repetir o comando não cria
-duplicatas.
+Para trocar a organização ou a unidade organizacional:
+
+```bash
+just api import-utfpr-staff \
+  '-organization="Outra Universidade"' \
+  '-organizational-unit="Departamento de Computação"'
+```
+
+As aspas internas são necessárias para o `just` preservar nomes com espaços.
+
+A importação é idempotente: organização, tipo raiz, unidade organizacional e
+professores são localizados pelo nome entre os registros ativos
+(`deleted_at IS NULL`) antes da inserção, então repetir o comando não cria
+duplicatas. Tudo é gravado em uma única transação.
