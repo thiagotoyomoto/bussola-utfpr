@@ -1,0 +1,144 @@
+# Fixture do módulo de busca multicritério de docentes.
+#
+# Uso apenas para desenvolvimento e testes: esta fixture deve ser carregada
+# em um grafo temporário, nunca no grafo de produção urn:bussola:search.
+#
+# Carrega no grafo temporário urn:bussola:test-search via Graph Store Protocol:
+#
+#   curl --fail --silent --show-error \
+#     -u "service:${FUSEKI_SERVICE_PASSWORD}" \
+#     -X PUT \
+#     -H "Content-Type: text/turtle" \
+#     --data-binary @data/examples/search.ttl \
+#     "http://localhost:3030/bussola/data?graph=urn:bussola:test-search"
+#
+# Remove o grafo temporário depois dos testes:
+#
+#   curl --fail --silent --show-error \
+#     -u "service:${FUSEKI_SERVICE_PASSWORD}" \
+#     -X DELETE \
+#     "http://localhost:3030/bussola/data?graph=urn:bussola:test-search"
+#
+# O grafo não é declarado no arquivo: o Graph Store Protocol o define pelo
+# parâmetro `graph` da requisição. A visão de produção urn:bussola:search é
+# materializada por outro pipeline, fora do escopo desta fixture.
+
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix foaf:    <http://xmlns.com/foaf/0.1/> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix vivo:    <http://vivoweb.org/ontology/core#> .
+@prefix brcris:  <https://brcris.ibict.br/ontology/> .
+@prefix bussola: <https://bussola.utfpr.edu.br/ontology/> .
+
+# ---------------------------------------------------------------------------
+# Organização raiz (instituição) e hierarquia organizacional
+# ---------------------------------------------------------------------------
+
+<urn:bussola:organization:018f4f2a-3c1b-7d2e-9a4f-000000000001> a foaf:Organization ;
+    rdfs:label "Universidade Tecnológica Federal do Paraná"@pt-BR .
+
+<urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa> a foaf:Organization, bussola:OrganizationalUnit ;
+    rdfs:label "Campus Curitiba"@pt-BR ;
+    bussola:organizationalUnitOf <urn:bussola:organization:018f4f2a-3c1b-7d2e-9a4f-000000000001> .
+
+<urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb> a foaf:Organization, bussola:OrganizationalUnit ;
+    rdfs:label "Departamento de Informática"@pt-BR ;
+    bussola:organizationalUnitOf <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa> .
+
+# ---------------------------------------------------------------------------
+# Áreas de conhecimento (hierarquia via skos:broader e path em skos:notation)
+# ---------------------------------------------------------------------------
+
+<urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-222222222222> a skos:Concept, bussola:KnowledgeArea ;
+    skos:prefLabel "Ciência da Computação"@pt-BR ;
+    skos:notation "ciencias-exatas-e-da-terra/ciencia-da-computacao" .
+
+<urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-111111111111> a skos:Concept, bussola:KnowledgeArea ;
+    skos:prefLabel "Engenharia de Software"@pt-BR ;
+    skos:broader <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-222222222222> ;
+    skos:notation "ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software" .
+
+# ---------------------------------------------------------------------------
+# Períodos letivos
+# ---------------------------------------------------------------------------
+
+<urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-444444444444> a vivo:AcademicTerm ;
+    rdfs:label "2026/1" ;
+    bussola:academicYear 2026 ;
+    bussola:termNumber 1 ;
+    bussola:academicTermIn <urn:bussola:organization:018f4f2a-3c1b-7d2e-9a4f-000000000001> ;
+    vivo:start [ a vivo:DateTimeValue ; vivo:dateTime "2026-03-02T00:00:00"^^xsd:dateTime ] ;
+    vivo:end [ a vivo:DateTimeValue ; vivo:dateTime "2026-07-10T00:00:00"^^xsd:dateTime ] .
+
+<urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-333333333333> a vivo:AcademicTerm ;
+    rdfs:label "2026/2" ;
+    bussola:academicYear 2026 ;
+    bussola:termNumber 2 ;
+    bussola:academicTermIn <urn:bussola:organization:018f4f2a-3c1b-7d2e-9a4f-000000000001> ;
+    vivo:start [ a vivo:DateTimeValue ; vivo:dateTime "2026-08-03T00:00:00"^^xsd:dateTime ] ;
+    vivo:end [ a vivo:DateTimeValue ; vivo:dateTime "2026-12-12T00:00:00"^^xsd:dateTime ] .
+
+# ---------------------------------------------------------------------------
+# Professores
+# ---------------------------------------------------------------------------
+
+<urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60> a vivo:FacultyMember ;
+    foaf:name "Maria Silva" ;
+    rdfs:label "Maria Silva"@pt-BR ;
+    bussola:normalizedName "maria silva" ;
+    dcterms:identifier "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60" ;
+    bussola:facultyMemberIn <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb> ;
+    bussola:hasKnowledgeArea <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-111111111111> ;
+    brcris:lattesIdentifier "1234567890123456" ;
+    bussola:lattesURL "http://lattes.cnpq.br/1234567890123456" .
+
+<urn:bussola:professor:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b> a vivo:FacultyMember ;
+    foaf:name "João da Silva" ;
+    rdfs:label "João da Silva"@pt-BR ;
+    bussola:normalizedName "joao da silva" ;
+    dcterms:identifier "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" ;
+    bussola:facultyMemberIn <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb> ;
+    bussola:hasKnowledgeArea <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-222222222222> ;
+    brcris:lattesIdentifier "9876543210987654" ;
+    bussola:lattesURL "http://lattes.cnpq.br/9876543210987654" .
+
+<urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-555555555555> a vivo:FacultyMember ;
+    foaf:name "Ana Beatriz Conceição" ;
+    rdfs:label "Ana Beatriz Conceição"@pt-BR ;
+    bussola:normalizedName "ana beatriz conceicao" ;
+    dcterms:identifier "018f4f2a-3c1b-7d2e-9a4f-555555555555" ;
+    bussola:facultyMemberIn <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa> ;
+    bussola:hasKnowledgeArea <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-111111111111> .
+
+# ---------------------------------------------------------------------------
+# Disponibilidade para orientação de TCC
+#
+# Maria Silva possui disponibilidade nos dois períodos letivos; João da Silva
+# possui disponibilidade falsa explícita em 2026/2; Ana Beatriz Conceição não
+# possui nenhum registro de disponibilidade.
+# ---------------------------------------------------------------------------
+
+<urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60> vivo:relatedBy <urn:bussola:availability:018f4f2a-3c1b-7d2e-9a4f-dddddddddd01> .
+<urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60> vivo:relatedBy <urn:bussola:availability:018f4f2a-3c1b-7d2e-9a4f-dddddddddddd> .
+<urn:bussola:professor:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b> vivo:relatedBy <urn:bussola:availability:018f4f2a-3c1b-7d2e-9a4f-eeeeeeeeeeee> .
+
+<urn:bussola:availability:018f4f2a-3c1b-7d2e-9a4f-dddddddddd01> a bussola:AdvisingAvailability ;
+    vivo:relates <urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60> ;
+    bussola:forAcademicTerm <urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-444444444444> ;
+    bussola:isAvailable true ;
+    bussola:maxStudents 2 .
+
+<urn:bussola:availability:018f4f2a-3c1b-7d2e-9a4f-dddddddddddd> a bussola:AdvisingAvailability ;
+    vivo:relates <urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60> ;
+    bussola:forAcademicTerm <urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-333333333333> ;
+    bussola:isAvailable true ;
+    bussola:maxStudents 3 .
+
+<urn:bussola:availability:018f4f2a-3c1b-7d2e-9a4f-eeeeeeeeeeee> a bussola:AdvisingAvailability ;
+    vivo:relates <urn:bussola:professor:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b> ;
+    bussola:forAcademicTerm <urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-333333333333> ;
+    bussola:isAvailable false ;
+    bussola:maxStudents 0 .

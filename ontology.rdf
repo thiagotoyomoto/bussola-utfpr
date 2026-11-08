@@ -637,8 +637,8 @@
     <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/facultyMemberIn">
         <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/hasFacultyMember"/>
         <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
-        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#Department"/>
-        <obo:IAO_0000115>The department to which a faculty member is assigned</obo:IAO_0000115>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The organization or organizational unit to which a faculty member is assigned</obo:IAO_0000115>
         <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
@@ -713,6 +713,74 @@
         <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
         <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <rdfs:label>faculty members</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/hasKnowledgeArea -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/hasKnowledgeArea">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/knowledgeAreaOf"/>
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
+        <rdfs:range rdf:resource="https://bussola.utfpr.edu.br/ontology/KnowledgeArea"/>
+        <obo:IAO_0000115>The knowledge areas associated with a faculty member</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupresearch"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>knowledge areas</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/hasOrganizationalUnit -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/hasOrganizationalUnit">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/organizationalUnitOf"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The organizational units that belong to an organization or organizational unit</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>organizational units</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/knowledgeAreaOf -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/knowledgeAreaOf">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/hasKnowledgeArea"/>
+        <rdfs:domain rdf:resource="https://bussola.utfpr.edu.br/ontology/KnowledgeArea"/>
+        <rdfs:range rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
+        <obo:IAO_0000115>The faculty members associated with a knowledge area</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupresearch"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>knowledge area of</rdfs:label>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/organizationalUnitOf -->
+
+
+    <owl:ObjectProperty rdf:about="https://bussola.utfpr.edu.br/ontology/organizationalUnitOf">
+        <owl:inverseOf rdf:resource="https://bussola.utfpr.edu.br/ontology/hasOrganizationalUnit"/>
+        <rdfs:domain rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:range rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>The organization or organizational unit to which an organizational unit belongs</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupaffiliation"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>organizational unit of</rdfs:label>
     </owl:ObjectProperty>
     
 
@@ -2772,6 +2840,22 @@ A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
     
 
 
+    <!-- https://bussola.utfpr.edu.br/ontology/lattesURL -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/lattesURL">
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <obo:IAO_0000115>The URL of a faculty member&apos;s Lattes curriculum</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupidentifiers"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Lattes URL</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
     <!-- https://bussola.utfpr.edu.br/ontology/maxStudents -->
 
 
@@ -2784,6 +2868,22 @@ A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
         <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
         <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <rdfs:label>maximum students</rdfs:label>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/normalizedName -->
+
+
+    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/normalizedName">
+        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#FacultyMember"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <obo:IAO_0000115>The faculty member&apos;s name in lowercase, without accents and with whitespace collapsed, used for accent-insensitive search</obo:IAO_0000115>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>normalized name</rdfs:label>
     </owl:DatatypeProperty>
     
 
@@ -3070,6 +3170,41 @@ A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
         <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <rdfs:label>Advising Availability</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/KnowledgeArea -->
+
+
+    <owl:Class rdf:about="https://bussola.utfpr.edu.br/ontology/KnowledgeArea">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <obo:IAO_0000115>A knowledge area used to classify faculty members and their research interests</obo:IAO_0000115>
+        <vitro:descriptionAnnot>A knowledge area used to classify faculty members and their research interests</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Knowledge Area</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://bussola.utfpr.edu.br/ontology/OrganizationalUnit -->
+
+
+    <owl:Class rdf:about="https://bussola.utfpr.edu.br/ontology/OrganizationalUnit">
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <obo:IAO_0000115>An organizational unit, such as a campus or department, that belongs to an organization or to another organizational unit</obo:IAO_0000115>
+        <vitro:descriptionAnnot>An organizational unit, such as a campus or department, that belongs to an organization or to another organizational unit</vitro:descriptionAnnot>
+        <vitro:displayLimitAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayLimitAnnot>
+        <vitro:displayRankAnnot rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">-1</vitro:displayRankAnnot>
+        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <vitro:inClassGroup rdf:resource="http://vivoweb.org/ontology#vitroClassGrouporganizations"/>
+        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
+        <rdfs:label>Organizational Unit</rdfs:label>
     </owl:Class>
     
 
