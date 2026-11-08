@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"br.edu.utfpr.bussola/api/internal/registry/app"
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
 
@@ -263,6 +264,58 @@ func TestCreateAndGetOrganization(t *testing.T) {
 	}
 }
 
+type organizationValidationStore struct {
+	domain.Store
+	calls   int
+	created domain.OrganizationCreate
+}
+
+func (s *organizationValidationStore) CreateOrganization(_ context.Context, input domain.OrganizationCreate) (*domain.Organization, error) {
+	s.calls++
+	s.created = input
+	return &domain.Organization{
+		ID: organizationID, Kind: input.Kind, Name: input.Name, CreatedAt: now,
+	}, nil
+}
+
+func TestCreateOrganizationValidationThroughService(t *testing.T) {
+	store := &organizationValidationStore{}
+	mux := newTestMux(app.NewService(store))
+
+	for _, body := range []string{
+		`{"kind":"empresa","name":"UTFPR"}`,
+		`{"kind":"university","name":"   "}`,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(body)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("POST %s status = %d, want %d (body=%s)", body, rec.Code, http.StatusBadRequest, rec.Body)
+		}
+	}
+	if store.calls != 0 {
+		t.Fatalf("store chamado %d vezes em entradas inválidas", store.calls)
+	}
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, "/organization",
+		strings.NewReader(`{"kind":"university","name":"  UTFPR  "}`),
+	))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	if store.created.Kind != domain.OrganizationKindUniversity || store.created.Name != "UTFPR" {
+		t.Fatalf("input = %+v", store.created)
+	}
+	var organization organizationResponse
+	if err := json.NewDecoder(rec.Body).Decode(&organization); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if organization.Name != "UTFPR" {
+		t.Fatalf("organization = %+v", organization)
+	}
+}
+
 func TestListOrganizationsReturnsEmptyArray(t *testing.T) {
 	mux := newTestMux(&fakeService{})
 
@@ -274,6 +327,39 @@ func TestListOrganizationsReturnsEmptyArray(t *testing.T) {
 	}
 	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
 		t.Fatalf("body = %q, want []", got)
+	}
+}
+
+func TestListOrganizationsReturnsFields(t *testing.T) {
+	svc := &fakeService{
+		organizations: []domain.Organization{{
+			ID: organizationID, Kind: domain.OrganizationKindUniversity,
+			Name: "UTFPR", Acronym: "UTFPR", Description: "Instituição federal",
+			CreatedAt: now,
+		}},
+	}
+	mux := newTestMux(svc)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	var organizations []organizationResponse
+	if err := json.NewDecoder(rec.Body).Decode(&organizations); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(organizations) != 1 {
+		t.Fatalf("organizations = %+v", organizations)
+	}
+	organization := organizations[0]
+	if organization.ID != organizationID.String() ||
+		organization.Kind != domain.OrganizationKindUniversity ||
+		organization.Name != "UTFPR" ||
+		organization.Acronym != "UTFPR" ||
+		organization.Description != "Instituição federal" ||
+		!organization.CreatedAt.Equal(now) {
+		t.Fatalf("organization = %+v", organization)
 	}
 }
 
@@ -671,6 +757,29 @@ func TestProfessorRoutes(t *testing.T) {
 	}
 	if svc.gotProfessorID != professorID || svc.updateProfessorPatch.FullName == nil || *svc.updateProfessorPatch.FullName != "Ada L." {
 		t.Fatalf("patch = %s/%+v", svc.gotProfessorID, svc.updateProfessorPatch)
+	}
+
+	// PATCH com disponibilidade continua usando o novo vínculo organizacional.
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPatch, "/professor/"+professorID.String(),
+		strings.NewReader(`{"availability":{
+			"academic_term_id":"`+academicTermID.String()+`",
+			"available":false,
+			"max_students":1,
+			"notes":"Semestre reduzido"
+		}}`),
+	))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH availability status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	availability := svc.updateProfessorPatch.Availability
+	if availability == nil || availability.AcademicTermID == nil ||
+		*availability.AcademicTermID != academicTermID ||
+		availability.Available == nil || *availability.Available ||
+		availability.MaxStudents == nil || *availability.MaxStudents != 1 ||
+		availability.Notes == nil || *availability.Notes != "Semestre reduzido" {
+		t.Fatalf("availability patch = %+v", availability)
 	}
 }
 

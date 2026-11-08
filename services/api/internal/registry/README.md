@@ -329,6 +329,114 @@ valores são normalizados com `trim`. O `PATCH` exige ao menos um campo entre
   `university`, `research_center`, `institute`, `college`, `other`.
 - UUIDs inválidos em corpo ou caminho retornam `400 Bad Request`.
 
+## Validação manual em banco descartável
+
+O módulo `registry` não possui testes de integração automatizados do store: a
+cobertura em `go test` usa fakes em `app` e `transport`. O projeto tem o
+convencional `TEST_DB_DSN` apenas no módulo `lattes`; para o `registry`, use um
+banco descartável com os passos abaixo.
+
+### Migração e cópia de dados
+
+```bash
+export DATABASE_DEFAULT_DATABASE=bussola_registry_validation
+
+just api migrate up 19    # modelo antigo (institutions/departments)
+# insira instituições, departamentos, professores e períodos letivos de teste
+just api migrate up       # aplica a 0020
+just api migrate down 1   # volta à 0019
+just api migrate up       # reaplica a 0020
+```
+
+Após o `up`, as tabelas antigas não devem existir e os dados precisam estar
+religados ao novo modelo:
+
+```sql
+SELECT to_regclass('public.institutions'), to_regclass('public.departments');
+-- esperado: NULL | NULL
+
+SELECT id, kind, name FROM "organization" ORDER BY name;
+-- esperado: kind = 'university' para as instituições copiadas
+
+SELECT u.id, u.organization_id, u.name, u.type_id
+  FROM "organizational_unit" u
+ ORDER BY u.name;
+-- esperado: departamentos copiados e unidades da 0019 com type_id preenchido
+--           pelo tipo raiz "Departamento" da própria organização
+
+SELECT id, organizational_unit_id FROM "professors" ORDER BY id;
+SELECT id, organization_id FROM "academic_terms" ORDER BY id;
+-- esperado: referências preenchidas com os IDs copiados
+```
+
+### API e regras de negócio
+
+Com a API apontando para o mesmo banco
+(`DATABASE_DEFAULT_DATABASE=bussola_registry_validation just api run`):
+
+```bash
+BASE=http://localhost:8080
+
+# Os IDs abaixo são os `id` retornados nos corpos/Location das criações.
+ORG_ID=${ORG_ID:?defina o id retornado por POST /organization}
+CAMPUS_TYPE_ID=${CAMPUS_TYPE_ID:?defina o id retornado pelo POST do tipo Campus}
+CAMPUS_UNIT_ID=${CAMPUS_UNIT_ID:?defina o id retornado pelo POST da unidade}
+
+# Organização e catálogo (organizações novas começam com items: []).
+curl -s "$BASE/organization"
+
+# POST de tipo raiz: espera 201 + Location.
+curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit-type" \
+  -H 'Content-Type: application/json' -d '{"name":"Campus"}'
+
+# POST de tipo filho: espera 201.
+curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit-type" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Departamento","parent_type_id":"'"$CAMPUS_TYPE_ID"'"}'
+
+# Nome duplicado na mesma organização: espera 409.
+curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit-type" \
+  -H 'Content-Type: application/json' -d '{"name":"campus"}'
+
+# GET do catálogo: itens ativos, ordenados por level e name, com level correto.
+curl -s "$BASE/organization/$ORG_ID/organizational-unit-type"
+
+# Unidade do tipo raiz (sem parent_id).
+curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit" \
+  -H 'Content-Type: application/json' \
+  -d '{"type_id":"'"$CAMPUS_TYPE_ID"'","name":"Campus Curitiba"}'
+
+# Combinação inconsistente: unidade raiz com parent_id de outra unidade
+# existente. O tipo raiz não tem parent_type_id: espera 400.
+curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit" \
+  -H 'Content-Type: application/json' \
+  -d '{"type_id":"'"$CAMPUS_TYPE_ID"'","parent_id":"'"$CAMPUS_UNIT_ID"'","name":"Inválida"}'
+
+# Listagem de unidades.
+curl -s "$BASE/organization/$ORG_ID/organizational-unit"
+
+# Tipo em uso por unidade ativa: espera 409 e o tipo continua na listagem.
+curl -i -X DELETE \
+  "$BASE/organization/$ORG_ID/organizational-unit-type/$CAMPUS_TYPE_ID"
+
+# Tipo com filho ativo: crie um raiz "Centro" e um filho "Laboratório" e use o
+# id de "Centro" em ANOTHER_PARENT_TYPE_ID; espera 409.
+curl -i -X DELETE \
+  "$BASE/organization/$ORG_ID/organizational-unit-type/$ANOTHER_PARENT_TYPE_ID"
+
+# Tipo sem unidades nem filhos: use em UNUSED_TYPE_ID um tipo criado só para
+# este teste; espera 204 e o tipo some do GET do catálogo.
+curl -i -X DELETE \
+  "$BASE/organization/$ORG_ID/organizational-unit-type/$UNUSED_TYPE_ID"
+```
+
+Por fim, confirme a idempotência do importador (não deve criar duplicatas):
+
+```bash
+DATABASE_DEFAULT_DATABASE=bussola_registry_validation just api import-utfpr-staff
+DATABASE_DEFAULT_DATABASE=bussola_registry_validation just api import-utfpr-staff
+```
+
 ## Erros
 
 - `400 Bad Request`: JSON inválido, UUID inválido, nome vazio, `kind`
