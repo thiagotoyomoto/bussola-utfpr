@@ -1,11 +1,11 @@
 package search
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 
-	"br.edu.utfpr.bussola/api/internal/search/domain"
+	"br.edu.utfpr.bussola/api/internal/search/app"
+	"br.edu.utfpr.bussola/api/internal/search/graph"
 	"br.edu.utfpr.bussola/api/internal/search/transport"
 )
 
@@ -21,20 +21,31 @@ func New(cfg Config) (*Module, error) {
 		return nil, fmt.Errorf("search: configuração inválida: %w", err)
 	}
 
+	fuseki, err := graph.NewFuseki(graph.Config{
+		QueryURL:        cfg.FusekiQueryURL,
+		Username:        cfg.FusekiUsername,
+		Password:        cfg.FusekiPassword,
+		Graph:           cfg.Graph,
+		Timeout:         cfg.Timeout,
+		PageSizeDefault: cfg.PageSizeDefault,
+		PageSizeMax:     cfg.PageSizeMax,
+		AcademicTerm:    cfg.AcademicTerm,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("search: grafo inválido: %w", err)
+	}
+
+	service := app.NewService(fuseki, app.Config{
+		PageSizeDefault: cfg.PageSizeDefault,
+		PageSizeMax:     cfg.PageSizeMax,
+	})
+
 	return &Module{
-		handler: transport.NewHandler(emptyService{}, cfg.PageSizeDefault),
+		handler: transport.NewHandler(service, cfg.PageSizeDefault),
 	}, nil
 }
 
 // Register registra as rotas do módulo no mux informado.
 func (m *Module) Register(mux *http.ServeMux) {
 	m.handler.Register(mux)
-}
-
-// emptyService mantém a rota funcional enquanto o cliente Fuseki (task 04) e o
-// caso de uso (task 05) não são implementados.
-type emptyService struct{}
-
-func (emptyService) Search(context.Context, domain.Filters, domain.Page) (domain.Result, error) {
-	return domain.Result{Items: []domain.Professor{}}, nil
 }

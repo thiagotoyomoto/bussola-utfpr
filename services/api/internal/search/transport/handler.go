@@ -5,14 +5,29 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 
+	"br.edu.utfpr.bussola/api/internal/search/app"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
+// nonRepeatableParams são os parâmetros que aceitam apenas um valor por
+// requisição. A repetição é rejeitada com 400 antes de chegar ao caso de uso.
+var nonRepeatableParams = []string{
+	"name",
+	"available",
+	"institution",
+	"organization",
+	"page",
+	"page_size",
+}
+
 // Service é o contrato consumido pelos handlers. *app.Service o implementa.
 type Service interface {
-	Search(ctx context.Context, filters domain.Filters, page domain.Page) (domain.Result, error)
+	Search(ctx context.Context, input app.SearchInput) (domain.Result, error)
 }
 
 // Handler adapta o serviço de busca para HTTP.
@@ -34,18 +49,30 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /search", h.Search)
 }
 
-// Search atende GET /search.
-//
-// O parse dos filtros e a validação de entrada ficam para a task 06; nesta
-// etapa a rota existe para fechar a composição e já devolve o envelope final
-// do contrato, com data como array vazio.
+// Search atende GET /search. O parse dos parâmetros é estrito: parâmetros
+// repetidos (exceto knowledge_area) devolvem 400 e parâmetros desconhecidos são
+// ignorados. A validação de UUIDs, booleano e paginação é delegada ao caso de
+// uso, que devolve domain.ErrInvalidInput.
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
-	page := domain.Page{Page: 1, PageSize: h.defaultPageSize}
-	result, err := h.svc.Search(r.Context(), domain.Filters{}, page)
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		h.writeJSON(w, http.StatusMethodNotAllowed, errorResponse{Error: http.StatusText(http.StatusMethodNotAllowed)})
+		return
+	}
+
+	input, err := h.parseInput(r.URL.Query())
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
+
+	result, err := h.svc.Search(r.Context(), input)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+
+	page, pageSize := effectivePage(input)
 
 	data := make([]professorResponse, 0, len(result.Items))
 	for _, professor := range result.Items {
@@ -55,11 +82,58 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, searchResponse{
 		Metadata: metadataResponse{
 			Total:    result.Total,
-			Page:     page.Page,
-			PageSize: page.PageSize,
+			Page:     page,
+			PageSize: pageSize,
 		},
 		Data: data,
 	})
+}
+
+// parseInput converte a query string no contrato do caso de uso. Os defaults de
+// page/page_size já são aplicados aqui para que a resposta reflita exatamente a
+// paginação usada na consulta.
+func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
+	for _, key := range nonRepeatableParams {
+		if len(query[key]) > 1 {
+			return app.SearchInput{}, fmt.Errorf(
+				"%w: %s não pode ser repetido", domain.ErrInvalidInput, key,
+			)
+		}
+	}
+
+	return app.SearchInput{
+		Name:           query.Get("name"),
+		KnowledgeAreas: append([]string(nil), query["knowledge_area"]...),
+		Available:      query.Get("available"),
+		Institution:    query.Get("institution"),
+		Organization:   query.Get("organization"),
+		Page:           valueOrDefault(query, "page", "1"),
+		PageSize:       valueOrDefault(query, "page_size", strconv.Itoa(h.defaultPageSize)),
+	}, nil
+}
+
+func valueOrDefault(query url.Values, key, fallback string) string {
+	if !query.Has(key) {
+		return fallback
+	}
+	return query.Get(key)
+}
+
+// effectivePage devolve a paginação usada na resposta. Os valores já foram
+// validados pelo caso de uso; o fallback protege apenas contra um Service que
+// não aplique o contrato.
+func effectivePage(input app.SearchInput) (int, int) {
+	page := 1
+	if value, err := strconv.Atoi(input.Page); err == nil && value >= 1 {
+		page = value
+	}
+
+	pageSize := 20
+	if value, err := strconv.Atoi(input.PageSize); err == nil && value >= 1 {
+		pageSize = value
+	}
+
+	return page, pageSize
 }
 
 // --- Helpers ---
@@ -70,6 +144,9 @@ func (h *Handler) writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+// writeError mapeia os erros do módulo para o contrato HTTP. Apenas
+// ErrInvalidInput expõe a mensagem detalhada; indisponibilidade, timeout e
+// erros inesperados não vazam detalhes internos.
 func (h *Handler) writeError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	message := http.StatusText(status)
@@ -86,10 +163,14 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 		message = http.StatusText(status)
 	}
 
-	h.writeJSON(w, status, map[string]string{"error": message})
+	h.writeJSON(w, status, errorResponse{Error: message})
 }
 
 // --- Contratos JSON ---
+
+type errorResponse struct {
+	Error string `json:"error"`
+}
 
 type searchResponse struct {
 	Metadata metadataResponse    `json:"metadata"`
