@@ -16,20 +16,20 @@ import (
 
 // Service é o contrato consumido pelos handlers. *app.Service o implementa.
 type Service interface {
-	ListInstitutions(ctx context.Context) ([]domain.Institution, error)
-	GetInstitution(ctx context.Context, id uuid.UUID) (*domain.Institution, error)
-	CreateInstitution(ctx context.Context, input domain.InstitutionCreate) (*domain.Institution, error)
-	UpdateInstitution(ctx context.Context, id uuid.UUID, patch domain.InstitutionPatch) (*domain.Institution, error)
+	ListOrganizations(ctx context.Context) ([]domain.Organization, error)
+	GetOrganization(ctx context.Context, id uuid.UUID) (*domain.Organization, error)
+	CreateOrganization(ctx context.Context, input domain.OrganizationCreate) (*domain.Organization, error)
+	UpdateOrganization(ctx context.Context, id uuid.UUID, patch domain.OrganizationPatch) (*domain.Organization, error)
 
-	ListAcademicTerms(ctx context.Context, institutionID uuid.UUID) ([]domain.AcademicTerm, error)
-	GetAcademicTerm(ctx context.Context, institutionID, academicTermID uuid.UUID) (*domain.AcademicTerm, error)
-	CreateAcademicTerm(ctx context.Context, institutionID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error)
-	UpdateAcademicTerm(ctx context.Context, institutionID, academicTermID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error)
+	ListAcademicTerms(ctx context.Context, organizationID uuid.UUID) ([]domain.AcademicTerm, error)
+	GetAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID) (*domain.AcademicTerm, error)
+	CreateAcademicTerm(ctx context.Context, organizationID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error)
+	UpdateAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error)
 
-	ListDepartments(ctx context.Context, institutionID uuid.UUID) ([]domain.Department, error)
-	GetDepartment(ctx context.Context, institutionID, departmentID uuid.UUID) (*domain.Department, error)
-	CreateDepartment(ctx context.Context, institutionID uuid.UUID, input domain.DepartmentCreate) (*domain.Department, error)
-	UpdateDepartment(ctx context.Context, institutionID, departmentID uuid.UUID, patch domain.DepartmentPatch) (*domain.Department, error)
+	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnit, error)
+	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error)
+	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error)
+	UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch domain.OrganizationalUnitPatch) (*domain.OrganizationalUnit, error)
 
 	ListProfessors(ctx context.Context) ([]domain.Professor, error)
 	GetProfessor(ctx context.Context, id uuid.UUID) (*domain.Professor, error)
@@ -52,20 +52,20 @@ func NewHandler(svc Service) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /institution", h.listInstitutions)
-	mux.HandleFunc("POST /institution", h.createInstitution)
-	mux.HandleFunc("GET /institution/{institution_id}", h.getInstitution)
-	mux.HandleFunc("PATCH /institution/{institution_id}", h.updateInstitution)
+	mux.HandleFunc("GET /organization", h.listOrganizations)
+	mux.HandleFunc("POST /organization", h.createOrganization)
+	mux.HandleFunc("GET /organization/{organization_id}", h.getOrganization)
+	mux.HandleFunc("PATCH /organization/{organization_id}", h.updateOrganization)
 
-	mux.HandleFunc("GET /institution/{institution_id}/academic-term", h.listAcademicTerms)
-	mux.HandleFunc("POST /institution/{institution_id}/academic-term", h.createAcademicTerm)
-	mux.HandleFunc("GET /institution/{institution_id}/academic-term/{academic_term_id}", h.getAcademicTerm)
-	mux.HandleFunc("PATCH /institution/{institution_id}/academic-term/{academic_term_id}", h.updateAcademicTerm)
+	mux.HandleFunc("GET /organization/{organization_id}/academic-term", h.listAcademicTerms)
+	mux.HandleFunc("POST /organization/{organization_id}/academic-term", h.createAcademicTerm)
+	mux.HandleFunc("GET /organization/{organization_id}/academic-term/{academic_term_id}", h.getAcademicTerm)
+	mux.HandleFunc("PATCH /organization/{organization_id}/academic-term/{academic_term_id}", h.updateAcademicTerm)
 
-	mux.HandleFunc("GET /institution/{institution_id}/department", h.listDepartments)
-	mux.HandleFunc("POST /institution/{institution_id}/department", h.createDepartment)
-	mux.HandleFunc("GET /institution/{institution_id}/department/{department_id}", h.getDepartment)
-	mux.HandleFunc("PATCH /institution/{institution_id}/department/{department_id}", h.updateDepartment)
+	mux.HandleFunc("GET /organization/{organization_id}/organizational-unit", h.listOrganizationalUnits)
+	mux.HandleFunc("POST /organization/{organization_id}/organizational-unit", h.createOrganizationalUnit)
+	mux.HandleFunc("GET /organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.getOrganizationalUnit)
+	mux.HandleFunc("PATCH /organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.updateOrganizationalUnit)
 
 	mux.HandleFunc("GET /professor", h.listProfessors)
 	mux.HandleFunc("POST /professor", h.createProfessor)
@@ -78,84 +78,103 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /professor/{professor_id}/theme/{theme_id}", h.updateTheme)
 }
 
-// --- Instituições ---
+// --- Organizações ---
 
-func (h *Handler) listInstitutions(w http.ResponseWriter, r *http.Request) {
-	institutions, err := h.svc.ListInstitutions(r.Context())
+func (h *Handler) listOrganizations(w http.ResponseWriter, r *http.Request) {
+	organizations, err := h.svc.ListOrganizations(r.Context())
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	response := make([]institutionResponse, 0, len(institutions))
-	for _, institution := range institutions {
-		response = append(response, newInstitutionResponse(institution))
+	response := make([]organizationResponse, 0, len(organizations))
+	for _, organization := range organizations {
+		response = append(response, newOrganizationResponse(organization))
 	}
 	h.writeJSON(w, http.StatusOK, response)
 }
 
-func (h *Handler) getInstitution(w http.ResponseWriter, r *http.Request) {
-	id, err := pathUUID(r, "institution_id")
+func (h *Handler) getOrganization(w http.ResponseWriter, r *http.Request) {
+	id, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	institution, err := h.svc.GetInstitution(r.Context(), id)
+	organization, err := h.svc.GetOrganization(r.Context(), id)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, newInstitutionResponse(*institution))
+	h.writeJSON(w, http.StatusOK, newOrganizationResponse(*organization))
 }
 
-func (h *Handler) createInstitution(w http.ResponseWriter, r *http.Request) {
-	var request institutionRequest
+func (h *Handler) createOrganization(w http.ResponseWriter, r *http.Request) {
+	var request organizationRequest
 	if err := decodeJSON(r, &request); err != nil {
 		h.writeError(w, err)
+		return
+	}
+	if request.Kind == nil {
+		h.writeError(w, fmt.Errorf("%w: kind é obrigatório", domain.ErrInvalidInput))
 		return
 	}
 	if request.Name == nil {
 		h.writeError(w, fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput))
 		return
 	}
-	institution, err := h.svc.CreateInstitution(r.Context(), domain.InstitutionCreate{Name: *request.Name})
+	input := domain.OrganizationCreate{
+		Kind: *request.Kind,
+		Name: *request.Name,
+	}
+	if request.Acronym != nil {
+		input.Acronym = *request.Acronym
+	}
+	if request.Description != nil {
+		input.Description = *request.Description
+	}
+	organization, err := h.svc.CreateOrganization(r.Context(), input)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	w.Header().Set("Location", "/institution/"+institution.ID.String())
-	h.writeJSON(w, http.StatusCreated, newInstitutionResponse(*institution))
+	w.Header().Set("Location", "/organization/"+organization.ID.String())
+	h.writeJSON(w, http.StatusCreated, newOrganizationResponse(*organization))
 }
 
-func (h *Handler) updateInstitution(w http.ResponseWriter, r *http.Request) {
-	id, err := pathUUID(r, "institution_id")
+func (h *Handler) updateOrganization(w http.ResponseWriter, r *http.Request) {
+	id, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	var request institutionRequest
+	var request organizationRequest
 	if err := decodeJSON(r, &request); err != nil {
 		h.writeError(w, err)
 		return
 	}
-	institution, err := h.svc.UpdateInstitution(
-		r.Context(), id, domain.InstitutionPatch{Name: request.Name},
+	organization, err := h.svc.UpdateOrganization(
+		r.Context(), id, domain.OrganizationPatch{
+			Kind:        request.Kind,
+			Name:        request.Name,
+			Acronym:     request.Acronym,
+			Description: request.Description,
+		},
 	)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, newInstitutionResponse(*institution))
+	h.writeJSON(w, http.StatusOK, newOrganizationResponse(*organization))
 }
 
 // --- Períodos letivos ---
 
 func (h *Handler) listAcademicTerms(w http.ResponseWriter, r *http.Request) {
-	institutionID, err := pathUUID(r, "institution_id")
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	terms, err := h.svc.ListAcademicTerms(r.Context(), institutionID)
+	terms, err := h.svc.ListAcademicTerms(r.Context(), organizationID)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -168,12 +187,12 @@ func (h *Handler) listAcademicTerms(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getAcademicTerm(w http.ResponseWriter, r *http.Request) {
-	institutionID, termID, err := academicTermIDs(r)
+	organizationID, termID, err := academicTermIDs(r)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	term, err := h.svc.GetAcademicTerm(r.Context(), institutionID, termID)
+	term, err := h.svc.GetAcademicTerm(r.Context(), organizationID, termID)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -182,7 +201,7 @@ func (h *Handler) getAcademicTerm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createAcademicTerm(w http.ResponseWriter, r *http.Request) {
-	institutionID, err := pathUUID(r, "institution_id")
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -210,7 +229,7 @@ func (h *Handler) createAcademicTerm(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	term, err := h.svc.CreateAcademicTerm(r.Context(), institutionID, domain.AcademicTermCreate{
+	term, err := h.svc.CreateAcademicTerm(r.Context(), organizationID, domain.AcademicTermCreate{
 		Year:     *request.Year,
 		Term:     *request.Term,
 		Name:     *request.Name,
@@ -223,13 +242,13 @@ func (h *Handler) createAcademicTerm(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set(
 		"Location",
-		"/institution/"+institutionID.String()+"/academic-term/"+term.ID.String(),
+		"/organization/"+organizationID.String()+"/academic-term/"+term.ID.String(),
 	)
 	h.writeJSON(w, http.StatusCreated, newAcademicTermResponse(*term))
 }
 
 func (h *Handler) updateAcademicTerm(w http.ResponseWriter, r *http.Request) {
-	institutionID, termID, err := academicTermIDs(r)
+	organizationID, termID, err := academicTermIDs(r)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -260,7 +279,7 @@ func (h *Handler) updateAcademicTerm(w http.ResponseWriter, r *http.Request) {
 		}
 		patch.EndsOn = &endsOn
 	}
-	term, err := h.svc.UpdateAcademicTerm(r.Context(), institutionID, termID, patch)
+	term, err := h.svc.UpdateAcademicTerm(r.Context(), organizationID, termID, patch)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -268,98 +287,111 @@ func (h *Handler) updateAcademicTerm(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newAcademicTermResponse(*term))
 }
 
-// --- Departamentos ---
+// --- Unidades organizacionais ---
 
-func (h *Handler) listDepartments(w http.ResponseWriter, r *http.Request) {
-	institutionID, err := pathUUID(r, "institution_id")
+func (h *Handler) listOrganizationalUnits(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	departments, err := h.svc.ListDepartments(r.Context(), institutionID)
+	units, err := h.svc.ListOrganizationalUnits(r.Context(), organizationID)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	response := make([]departmentResponse, 0, len(departments))
-	for _, department := range departments {
-		response = append(response, newDepartmentResponse(department))
+	response := make([]organizationalUnitResponse, 0, len(units))
+	for _, unit := range units {
+		response = append(response, newOrganizationalUnitResponse(unit))
 	}
 	h.writeJSON(w, http.StatusOK, response)
 }
 
-func (h *Handler) getDepartment(w http.ResponseWriter, r *http.Request) {
-	institutionID, err := pathUUID(r, "institution_id")
+func (h *Handler) getOrganizationalUnit(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	departmentID, err := pathUUID(r, "department_id")
+	unitID, err := pathUUID(r, "organizational_unit_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	department, err := h.svc.GetDepartment(r.Context(), institutionID, departmentID)
+	unit, err := h.svc.GetOrganizationalUnit(r.Context(), organizationID, unitID)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, newDepartmentResponse(*department))
+	h.writeJSON(w, http.StatusOK, newOrganizationalUnitResponse(*unit))
 }
 
-func (h *Handler) createDepartment(w http.ResponseWriter, r *http.Request) {
-	institutionID, err := pathUUID(r, "institution_id")
+func (h *Handler) createOrganizationalUnit(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	var request departmentRequest
+	var request organizationalUnitRequest
 	if err := decodeJSON(r, &request); err != nil {
 		h.writeError(w, err)
+		return
+	}
+	if request.TypeID == nil {
+		h.writeError(w, fmt.Errorf("%w: type_id é obrigatório", domain.ErrInvalidInput))
 		return
 	}
 	if request.Name == nil {
 		h.writeError(w, fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput))
 		return
 	}
-	department, err := h.svc.CreateDepartment(
-		r.Context(), institutionID, domain.DepartmentCreate{Name: *request.Name},
-	)
+	input := domain.OrganizationalUnitCreate{
+		TypeID:   *request.TypeID,
+		ParentID: request.ParentID,
+		Name:     *request.Name,
+	}
+	if request.Acronym != nil {
+		input.Acronym = *request.Acronym
+	}
+	if request.Description != nil {
+		input.Description = *request.Description
+	}
+	unit, err := h.svc.CreateOrganizationalUnit(r.Context(), organizationID, input)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 	w.Header().Set(
 		"Location",
-		"/institution/"+institutionID.String()+"/department/"+department.ID.String(),
+		"/organization/"+organizationID.String()+"/organizational-unit/"+unit.ID.String(),
 	)
-	h.writeJSON(w, http.StatusCreated, newDepartmentResponse(*department))
+	h.writeJSON(w, http.StatusCreated, newOrganizationalUnitResponse(*unit))
 }
 
-func (h *Handler) updateDepartment(w http.ResponseWriter, r *http.Request) {
-	institutionID, err := pathUUID(r, "institution_id")
+func (h *Handler) updateOrganizationalUnit(w http.ResponseWriter, r *http.Request) {
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	departmentID, err := pathUUID(r, "department_id")
+	unitID, err := pathUUID(r, "organizational_unit_id")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	var request departmentRequest
+	var request organizationalUnitRequest
 	if err := decodeJSON(r, &request); err != nil {
 		h.writeError(w, err)
 		return
 	}
-	department, err := h.svc.UpdateDepartment(
-		r.Context(), institutionID, departmentID, domain.DepartmentPatch{Name: request.Name},
+	unit, err := h.svc.UpdateOrganizationalUnit(
+		r.Context(), organizationID, unitID, domain.OrganizationalUnitPatch{Name: request.Name},
 	)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, newDepartmentResponse(*department))
+	h.writeJSON(w, http.StatusOK, newOrganizationalUnitResponse(*unit))
 }
 
 // --- Professores ---
@@ -397,8 +429,8 @@ func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	if request.DepartmentID == nil {
-		h.writeError(w, fmt.Errorf("%w: department_id é obrigatório", domain.ErrInvalidInput))
+	if request.OrganizationalUnitID == nil {
+		h.writeError(w, fmt.Errorf("%w: organizational_unit_id é obrigatório", domain.ErrInvalidInput))
 		return
 	}
 	if request.FullName == nil {
@@ -406,9 +438,9 @@ func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	professor, err := h.svc.CreateProfessor(r.Context(), domain.ProfessorCreate{
-		DepartmentID: *request.DepartmentID,
-		FullName:     *request.FullName,
-		Availability: request.Availability.toPatch(),
+		OrganizationalUnitID: *request.OrganizationalUnitID,
+		FullName:             *request.FullName,
+		Availability:         request.Availability.toPatch(),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -430,9 +462,9 @@ func (h *Handler) updateProfessor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	professor, err := h.svc.UpdateProfessor(r.Context(), professorID, domain.ProfessorPatch{
-		DepartmentID: request.DepartmentID,
-		FullName:     request.FullName,
-		Availability: request.Availability.toPatch(),
+		OrganizationalUnitID: request.OrganizationalUnitID,
+		FullName:             request.FullName,
+		Availability:         request.Availability.toPatch(),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -546,12 +578,12 @@ func (h *Handler) updateTheme(w http.ResponseWriter, r *http.Request) {
 // --- Helpers ---
 
 func academicTermIDs(r *http.Request) (uuid.UUID, uuid.UUID, error) {
-	institutionID, err := pathUUID(r, "institution_id")
+	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
 	termID, err := pathUUID(r, "academic_term_id")
-	return institutionID, termID, err
+	return organizationID, termID, err
 }
 
 func parseDate(value string) (time.Time, error) {
@@ -605,45 +637,66 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 
 // --- Contratos JSON ---
 
-type institutionRequest struct {
-	Name *string `json:"name"`
+type organizationRequest struct {
+	Kind        *domain.OrganizationKind `json:"kind"`
+	Name        *string                  `json:"name"`
+	Acronym     *string                  `json:"acronym"`
+	Description *string                  `json:"description"`
 }
 
-type institutionResponse struct {
-	ID        string     `json:"id"`
-	Name      string     `json:"name"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+type organizationResponse struct {
+	ID          string                  `json:"id"`
+	Kind        domain.OrganizationKind `json:"kind"`
+	Name        string                  `json:"name"`
+	Acronym     string                  `json:"acronym"`
+	Description string                  `json:"description"`
+	CreatedAt   time.Time               `json:"created_at"`
+	UpdatedAt   *time.Time              `json:"updated_at"`
 }
 
-func newInstitutionResponse(institution domain.Institution) institutionResponse {
-	return institutionResponse{
-		ID:        institution.ID.String(),
-		Name:      institution.Name,
-		CreatedAt: institution.CreatedAt,
-		UpdatedAt: institution.UpdatedAt,
+func newOrganizationResponse(organization domain.Organization) organizationResponse {
+	return organizationResponse{
+		ID:          organization.ID.String(),
+		Kind:        organization.Kind,
+		Name:        organization.Name,
+		Acronym:     organization.Acronym,
+		Description: organization.Description,
+		CreatedAt:   organization.CreatedAt,
+		UpdatedAt:   organization.UpdatedAt,
 	}
 }
 
-type departmentRequest struct {
-	Name *string `json:"name"`
+type organizationalUnitRequest struct {
+	TypeID      *uuid.UUID `json:"type_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        *string    `json:"name"`
+	Acronym     *string    `json:"acronym"`
+	Description *string    `json:"description"`
 }
 
-type departmentResponse struct {
-	ID            string     `json:"id"`
-	InstitutionID string     `json:"institution_id"`
-	Name          string     `json:"name"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
+type organizationalUnitResponse struct {
+	ID             string     `json:"id"`
+	OrganizationID string     `json:"organization_id"`
+	ParentID       *uuid.UUID `json:"parent_id"`
+	TypeID         string     `json:"type_id"`
+	Name           string     `json:"name"`
+	Acronym        string     `json:"acronym"`
+	Description    string     `json:"description"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      *time.Time `json:"updated_at"`
 }
 
-func newDepartmentResponse(department domain.Department) departmentResponse {
-	return departmentResponse{
-		ID:            department.ID.String(),
-		InstitutionID: department.InstitutionID.String(),
-		Name:          department.Name,
-		CreatedAt:     department.CreatedAt,
-		UpdatedAt:     department.UpdatedAt,
+func newOrganizationalUnitResponse(unit domain.OrganizationalUnit) organizationalUnitResponse {
+	return organizationalUnitResponse{
+		ID:             unit.ID.String(),
+		OrganizationID: unit.OrganizationID.String(),
+		ParentID:       unit.ParentID,
+		TypeID:         unit.TypeID.String(),
+		Name:           unit.Name,
+		Acronym:        unit.Acronym,
+		Description:    unit.Description,
+		CreatedAt:      unit.CreatedAt,
+		UpdatedAt:      unit.UpdatedAt,
 	}
 }
 
@@ -656,28 +709,28 @@ type academicTermRequest struct {
 }
 
 type academicTermResponse struct {
-	ID            string     `json:"id"`
-	InstitutionID string     `json:"institution_id"`
-	Year          int        `json:"year"`
-	Term          int        `json:"term"`
-	Name          string     `json:"name"`
-	StartsOn      string     `json:"starts_on"`
-	EndsOn        string     `json:"ends_on"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
+	ID             string     `json:"id"`
+	OrganizationID string     `json:"organization_id"`
+	Year           int        `json:"year"`
+	Term           int        `json:"term"`
+	Name           string     `json:"name"`
+	StartsOn       string     `json:"starts_on"`
+	EndsOn         string     `json:"ends_on"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      *time.Time `json:"updated_at,omitempty"`
 }
 
 func newAcademicTermResponse(term domain.AcademicTerm) academicTermResponse {
 	return academicTermResponse{
-		ID:            term.ID.String(),
-		InstitutionID: term.InstitutionID.String(),
-		Year:          term.Year,
-		Term:          term.Term,
-		Name:          term.Name,
-		StartsOn:      term.StartsOn.Format("2006-01-02"),
-		EndsOn:        term.EndsOn.Format("2006-01-02"),
-		CreatedAt:     term.CreatedAt,
-		UpdatedAt:     term.UpdatedAt,
+		ID:             term.ID.String(),
+		OrganizationID: term.OrganizationID.String(),
+		Year:           term.Year,
+		Term:           term.Term,
+		Name:           term.Name,
+		StartsOn:       term.StartsOn.Format("2006-01-02"),
+		EndsOn:         term.EndsOn.Format("2006-01-02"),
+		CreatedAt:      term.CreatedAt,
+		UpdatedAt:      term.UpdatedAt,
 	}
 }
 
@@ -708,28 +761,28 @@ type availabilityResponse struct {
 }
 
 type professorRequest struct {
-	DepartmentID *uuid.UUID           `json:"department_id"`
-	FullName     *string              `json:"full_name"`
-	Availability *availabilityRequest `json:"availability"`
+	OrganizationalUnitID *uuid.UUID           `json:"organizational_unit_id"`
+	FullName             *string              `json:"full_name"`
+	Availability         *availabilityRequest `json:"availability"`
 }
 
 type professorResponse struct {
-	ID             string                 `json:"id"`
-	DepartmentID   string                 `json:"department_id"`
-	FullName       string                 `json:"full_name"`
-	Availabilities []availabilityResponse `json:"availabilities"`
-	CreatedAt      time.Time              `json:"created_at"`
-	UpdatedAt      *time.Time             `json:"updated_at,omitempty"`
+	ID                   string                 `json:"id"`
+	OrganizationalUnitID string                 `json:"organizational_unit_id"`
+	FullName             string                 `json:"full_name"`
+	Availabilities       []availabilityResponse `json:"availabilities"`
+	CreatedAt            time.Time              `json:"created_at"`
+	UpdatedAt            *time.Time             `json:"updated_at,omitempty"`
 }
 
 func newProfessorResponse(professor domain.Professor) professorResponse {
 	response := professorResponse{
-		ID:             professor.ID.String(),
-		DepartmentID:   professor.DepartmentID.String(),
-		FullName:       professor.FullName,
-		Availabilities: make([]availabilityResponse, 0, len(professor.Availabilities)),
-		CreatedAt:      professor.CreatedAt,
-		UpdatedAt:      professor.UpdatedAt,
+		ID:                   professor.ID.String(),
+		OrganizationalUnitID: professor.OrganizationalUnitID.String(),
+		FullName:             professor.FullName,
+		Availabilities:       make([]availabilityResponse, 0, len(professor.Availabilities)),
+		CreatedAt:            professor.CreatedAt,
+		UpdatedAt:            professor.UpdatedAt,
 	}
 	for _, availability := range professor.Availabilities {
 		response.Availabilities = append(response.Availabilities, availabilityResponse{

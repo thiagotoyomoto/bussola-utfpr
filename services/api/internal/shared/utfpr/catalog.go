@@ -1,6 +1,6 @@
-// Package utfpr carrega o cadastro inicial da UTFPR — instituição,
-// departamento e professores — e o persiste nas tabelas institutions,
-// departments e professors.
+// Package utfpr carrega o cadastro inicial da UTFPR — organização, unidade
+// organizacional e professores — e o persiste nas tabelas organization,
+// organizational_unit, organizational_unit_type e professors.
 package utfpr
 
 import (
@@ -18,42 +18,44 @@ import (
 var professorsCSV []byte
 
 const (
-	// DefaultInstitutionName é o nome oficial da instituição.
-	DefaultInstitutionName = "Universidade Tecnológica Federal do Paraná"
-	// DefaultDepartmentName é o nome do departamento usado por padrão.
-	DefaultDepartmentName = "Departamento de Informática"
+	// DefaultOrganizationName é o nome oficial da organização.
+	DefaultOrganizationName = "Universidade Tecnológica Federal do Paraná"
+	// DefaultOrganizationalUnitName é o nome da unidade organizacional usada
+	// por padrão.
+	DefaultOrganizationalUnitName = "Departamento de Informática"
 )
 
-// Professor é um docente do departamento.
+// Professor é um docente da unidade organizacional.
 type Professor struct {
 	FullName string
 }
 
-// Staff é o cadastro completo: instituição, departamento e professores.
+// Staff é o cadastro completo: organização, unidade organizacional e
+// professores.
 type Staff struct {
-	Institution string
-	Department  string
-	Professors  []Professor
+	Organization       string
+	OrganizationalUnit string
+	Professors         []Professor
 }
 
-// Load lê o cadastro embutido no binário com os valores padrão de instituição
-// e departamento.
+// Load lê o cadastro embutido no binário com os valores padrão de organização
+// e unidade organizacional.
 func Load() (Staff, error) {
-	return LoadFile("", DefaultInstitutionName, DefaultDepartmentName)
+	return LoadFile("", DefaultOrganizationName, DefaultOrganizationalUnitName)
 }
 
 // LoadFile lê os professores de um CSV no formato "name". Um caminho vazio usa
 // o CSV embutido no binário.
-func LoadFile(path, institution, department string) (Staff, error) {
+func LoadFile(path, organization, organizationalUnit string) (Staff, error) {
 	professors, err := loadProfessors(path)
 	if err != nil {
 		return Staff{}, err
 	}
 
 	staff := Staff{
-		Institution: strings.TrimSpace(institution),
-		Department:  strings.TrimSpace(department),
-		Professors:  professors,
+		Organization:       strings.TrimSpace(organization),
+		OrganizationalUnit: strings.TrimSpace(organizationalUnit),
+		Professors:         professors,
 	}
 	if err := validateStaff(staff); err != nil {
 		return Staff{}, err
@@ -122,11 +124,11 @@ func Parse(r io.Reader) ([]Professor, error) {
 }
 
 func validateStaff(staff Staff) error {
-	if staff.Institution == "" {
-		return errors.New("nome da instituição vazio")
+	if staff.Organization == "" {
+		return errors.New("nome da organização vazio")
 	}
-	if staff.Department == "" {
-		return errors.New("nome do departamento vazio")
+	if staff.OrganizationalUnit == "" {
+		return errors.New("nome da unidade organizacional vazio")
 	}
 	if len(staff.Professors) == 0 {
 		return errors.New("cadastro de professores vazio")

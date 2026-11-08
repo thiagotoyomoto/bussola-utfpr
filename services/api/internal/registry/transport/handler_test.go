@@ -15,112 +15,114 @@ import (
 )
 
 var (
-	institutionID  = uuid.MustParse("018f0a2b-0000-7000-8000-000000000001")
-	departmentID   = uuid.MustParse("018f0a2b-0000-7000-8000-000000000002")
-	professorID    = uuid.MustParse("018f0a2b-0000-7000-8000-000000000003")
-	themeID        = uuid.MustParse("018f0a2b-0000-7000-8000-000000000004")
-	academicTermID = uuid.MustParse("018f0a2b-0000-7000-8000-000000000005")
-	now            = time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
+	organizationID           = uuid.MustParse("018f0a2b-0000-7000-8000-000000000001")
+	organizationalUnitID     = uuid.MustParse("018f0a2b-0000-7000-8000-000000000002")
+	organizationalUnitType   = uuid.MustParse("018f0a2b-0000-7000-8000-000000000003")
+	professorID              = uuid.MustParse("018f0a2b-0000-7000-8000-000000000004")
+	themeID                  = uuid.MustParse("018f0a2b-0000-7000-8000-000000000005")
+	academicTermID           = uuid.MustParse("018f0a2b-0000-7000-8000-000000000006")
+	parentOrganizationalUnit = uuid.MustParse("018f0a2b-0000-7000-8000-000000000007")
+	now                      = time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 )
 
 type fakeService struct {
 	err error
 
-	institutions  []domain.Institution
-	institution   *domain.Institution
-	academicTerms []domain.AcademicTerm
-	academicTerm  *domain.AcademicTerm
-	departments   []domain.Department
-	department    *domain.Department
-	professors    []domain.Professor
-	professor     *domain.Professor
-	themes        []domain.Theme
-	theme         *domain.Theme
+	organizations       []domain.Organization
+	organization        *domain.Organization
+	academicTerms       []domain.AcademicTerm
+	academicTerm        *domain.AcademicTerm
+	organizationalUnits []domain.OrganizationalUnit
+	organizationalUnit  *domain.OrganizationalUnit
+	professors          []domain.Professor
+	professor           *domain.Professor
+	themes              []domain.Theme
+	theme               *domain.Theme
 
-	createInstitutionInput  domain.InstitutionCreate
-	updateInstitutionPatch  domain.InstitutionPatch
+	createOrganizationInput domain.OrganizationCreate
+	updateOrganizationPatch domain.OrganizationPatch
 	createAcademicTermInput domain.AcademicTermCreate
 	updateAcademicTermPatch domain.AcademicTermPatch
-	createDepartmentInput   domain.DepartmentCreate
-	updateDepartmentPatch   domain.DepartmentPatch
+	createUnitInput         domain.OrganizationalUnitCreate
+	updateUnitPatch         domain.OrganizationalUnitPatch
 	createProfessorInput    domain.ProfessorCreate
 	updateProfessorPatch    domain.ProfessorPatch
 	createThemeInput        domain.ThemeCreate
 	updateThemePatch        domain.ThemePatch
 
-	gotInstitutionID  uuid.UUID
-	gotAcademicTermID uuid.UUID
-	gotDepartmentID   uuid.UUID
-	gotProfessorID    uuid.UUID
-	gotThemeID        uuid.UUID
+	gotOrganizationID       uuid.UUID
+	gotAcademicTermID       uuid.UUID
+	gotOrganizationalUnitID uuid.UUID
+	gotProfessorID          uuid.UUID
+	gotThemeID              uuid.UUID
 }
 
-func (f *fakeService) ListInstitutions(context.Context) ([]domain.Institution, error) {
-	return f.institutions, f.err
+func (f *fakeService) ListOrganizations(context.Context) ([]domain.Organization, error) {
+	return f.organizations, f.err
 }
 
-func (f *fakeService) GetInstitution(_ context.Context, id uuid.UUID) (*domain.Institution, error) {
-	f.gotInstitutionID = id
-	return f.institution, f.err
+func (f *fakeService) GetOrganization(_ context.Context, id uuid.UUID) (*domain.Organization, error) {
+	f.gotOrganizationID = id
+	return f.organization, f.err
 }
 
-func (f *fakeService) CreateInstitution(_ context.Context, input domain.InstitutionCreate) (*domain.Institution, error) {
-	f.createInstitutionInput = input
-	return f.institution, f.err
+func (f *fakeService) CreateOrganization(_ context.Context, input domain.OrganizationCreate) (*domain.Organization, error) {
+	f.createOrganizationInput = input
+	return f.organization, f.err
 }
 
-func (f *fakeService) UpdateInstitution(_ context.Context, id uuid.UUID, patch domain.InstitutionPatch) (*domain.Institution, error) {
-	f.gotInstitutionID = id
-	f.updateInstitutionPatch = patch
-	return f.institution, f.err
+func (f *fakeService) UpdateOrganization(_ context.Context, id uuid.UUID, patch domain.OrganizationPatch) (*domain.Organization, error) {
+	f.gotOrganizationID = id
+	f.updateOrganizationPatch = patch
+	return f.organization, f.err
 }
 
-func (f *fakeService) ListAcademicTerms(_ context.Context, institutionID uuid.UUID) ([]domain.AcademicTerm, error) {
-	f.gotInstitutionID = institutionID
+func (f *fakeService) ListAcademicTerms(_ context.Context, organizationID uuid.UUID) ([]domain.AcademicTerm, error) {
+	f.gotOrganizationID = organizationID
 	return f.academicTerms, f.err
 }
 
-func (f *fakeService) GetAcademicTerm(_ context.Context, institutionID, termID uuid.UUID) (*domain.AcademicTerm, error) {
-	f.gotInstitutionID = institutionID
+func (f *fakeService) GetAcademicTerm(_ context.Context, organizationID, termID uuid.UUID) (*domain.AcademicTerm, error) {
+	f.gotOrganizationID = organizationID
 	f.gotAcademicTermID = termID
 	return f.academicTerm, f.err
 }
 
-func (f *fakeService) CreateAcademicTerm(_ context.Context, institutionID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error) {
-	f.gotInstitutionID = institutionID
+func (f *fakeService) CreateAcademicTerm(_ context.Context, organizationID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error) {
+	f.gotOrganizationID = organizationID
 	f.createAcademicTermInput = input
 	return f.academicTerm, f.err
 }
 
-func (f *fakeService) UpdateAcademicTerm(_ context.Context, institutionID, termID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error) {
-	f.gotInstitutionID = institutionID
+func (f *fakeService) UpdateAcademicTerm(_ context.Context, organizationID, termID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error) {
+	f.gotOrganizationID = organizationID
 	f.gotAcademicTermID = termID
 	f.updateAcademicTermPatch = patch
 	return f.academicTerm, f.err
 }
 
-func (f *fakeService) ListDepartments(_ context.Context, id uuid.UUID) ([]domain.Department, error) {
-	f.gotInstitutionID = id
-	return f.departments, f.err
+func (f *fakeService) ListOrganizationalUnits(_ context.Context, id uuid.UUID) ([]domain.OrganizationalUnit, error) {
+	f.gotOrganizationID = id
+	return f.organizationalUnits, f.err
 }
 
-func (f *fakeService) GetDepartment(_ context.Context, institution, department uuid.UUID) (*domain.Department, error) {
-	f.gotInstitutionID = institution
-	f.gotDepartmentID = department
-	return f.department, f.err
+func (f *fakeService) GetOrganizationalUnit(_ context.Context, organizationID, unitID uuid.UUID) (*domain.OrganizationalUnit, error) {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	return f.organizationalUnit, f.err
 }
 
-func (f *fakeService) CreateDepartment(_ context.Context, institution uuid.UUID, input domain.DepartmentCreate) (*domain.Department, error) {
-	f.gotInstitutionID = institution
-	f.createDepartmentInput = input
-	return f.department, f.err
+func (f *fakeService) CreateOrganizationalUnit(_ context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error) {
+	f.gotOrganizationID = organizationID
+	f.createUnitInput = input
+	return f.organizationalUnit, f.err
 }
 
-func (f *fakeService) UpdateDepartment(_ context.Context, institution, department uuid.UUID, patch domain.DepartmentPatch) (*domain.Department, error) {
-	f.gotInstitutionID = institution
-	f.gotDepartmentID = department
-	f.updateDepartmentPatch = patch
-	return f.department, f.err
+func (f *fakeService) UpdateOrganizationalUnit(_ context.Context, organizationID, unitID uuid.UUID, patch domain.OrganizationalUnitPatch) (*domain.OrganizationalUnit, error) {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	f.updateUnitPatch = patch
+	return f.organizationalUnit, f.err
 }
 
 func (f *fakeService) ListProfessors(context.Context) ([]domain.Professor, error) {
@@ -173,62 +175,77 @@ func newTestMux(svc Service) *http.ServeMux {
 	return mux
 }
 
-func TestCreateAndGetInstitution(t *testing.T) {
+func TestCreateAndGetOrganization(t *testing.T) {
 	svc := &fakeService{
-		institution: &domain.Institution{ID: institutionID, Name: "UTFPR", CreatedAt: now},
+		organization: &domain.Organization{
+			ID: organizationID, Kind: domain.OrganizationKindUniversity,
+			Name: "UTFPR", Acronym: "UTFPR", Description: "Instituição federal",
+			CreatedAt: now,
+		},
 	}
 	mux := newTestMux(svc)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/institution", strings.NewReader(`{"name":" UTFPR "}`))
+	req := httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(
+		`{"kind":"university","name":" UTFPR ","acronym":"UTFPR","description":"Instituição federal"}`,
+	))
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body=%s)", rec.Code, http.StatusCreated, rec.Body)
 	}
-	if got := rec.Header().Get("Location"); got != "/institution/"+institutionID.String() {
+	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String() {
 		t.Fatalf("Location = %q", got)
 	}
-	if svc.createInstitutionInput.Name != " UTFPR " {
+	if svc.createOrganizationInput.Kind != domain.OrganizationKindUniversity {
+		t.Fatalf("kind = %q", svc.createOrganizationInput.Kind)
+	}
+	if svc.createOrganizationInput.Name != " UTFPR " {
 		// A normalização/validação é responsabilidade do serviço.
-		t.Fatalf("input = %q", svc.createInstitutionInput.Name)
+		t.Fatalf("input = %q", svc.createOrganizationInput.Name)
+	}
+	if svc.createOrganizationInput.Acronym != "UTFPR" || svc.createOrganizationInput.Description != "Instituição federal" {
+		t.Fatalf("input = %+v", svc.createOrganizationInput)
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/institution/"+institutionID.String(), nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/"+organizationID.String(), nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	var institution institutionResponse
-	if err := json.NewDecoder(rec.Body).Decode(&institution); err != nil {
+	var organization organizationResponse
+	if err := json.NewDecoder(rec.Body).Decode(&organization); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if institution.ID != institutionID.String() || institution.Name != "UTFPR" {
-		t.Fatalf("institution = %+v", institution)
+	if organization.ID != organizationID.String() || organization.Name != "UTFPR" ||
+		organization.Kind != domain.OrganizationKindUniversity {
+		t.Fatalf("organization = %+v", organization)
 	}
-	if svc.gotInstitutionID != institutionID {
-		t.Fatalf("gotInstitutionID = %s", svc.gotInstitutionID)
+	if svc.gotOrganizationID != organizationID {
+		t.Fatalf("gotOrganizationID = %s", svc.gotOrganizationID)
 	}
 
-	// PATCH /institution/{institution_id}
+	// PATCH /organization/{organization_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPatch, "/institution/"+institutionID.String(),
-		strings.NewReader(`{"name":"UTFPR Curitiba"}`),
+		http.MethodPatch, "/organization/"+organizationID.String(),
+		strings.NewReader(`{"name":"UTFPR Curitiba","kind":"college"}`),
 	))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PATCH status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if svc.gotInstitutionID != institutionID || svc.updateInstitutionPatch.Name == nil || *svc.updateInstitutionPatch.Name != "UTFPR Curitiba" {
-		t.Fatalf("patch = %s/%+v", svc.gotInstitutionID, svc.updateInstitutionPatch)
+	if svc.gotOrganizationID != organizationID ||
+		svc.updateOrganizationPatch.Name == nil || *svc.updateOrganizationPatch.Name != "UTFPR Curitiba" ||
+		svc.updateOrganizationPatch.Kind == nil || *svc.updateOrganizationPatch.Kind != domain.OrganizationKindCollege {
+		t.Fatalf("patch = %s/%+v", svc.gotOrganizationID, svc.updateOrganizationPatch)
 	}
 }
 
-func TestListInstitutionsReturnsEmptyArray(t *testing.T) {
+func TestListOrganizationsReturnsEmptyArray(t *testing.T) {
 	mux := newTestMux(&fakeService{})
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/institution", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -241,7 +258,7 @@ func TestListInstitutionsReturnsEmptyArray(t *testing.T) {
 func TestAcademicTermRoutes(t *testing.T) {
 	svc := &fakeService{
 		academicTerm: &domain.AcademicTerm{
-			ID: academicTermID, InstitutionID: institutionID, Year: 2026, Term: 1,
+			ID: academicTermID, OrganizationID: organizationID, Year: 2026, Term: 1,
 			Name:      "2026/1",
 			StartsOn:  time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
 			EndsOn:    time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC),
@@ -252,7 +269,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(
-		http.MethodPost, "/institution/"+institutionID.String()+"/academic-term",
+		http.MethodPost, "/organization/"+organizationID.String()+"/academic-term",
 		strings.NewReader(`{
 			"year":2026,
 			"term":1,
@@ -265,11 +282,11 @@ func TestAcademicTermRoutes(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if got := rec.Header().Get("Location"); got != "/institution/"+institutionID.String()+"/academic-term/"+academicTermID.String() {
+	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String() {
 		t.Fatalf("Location = %q", got)
 	}
-	if svc.gotInstitutionID != institutionID || svc.createAcademicTermInput.Year != 2026 {
-		t.Fatalf("input = %s/%+v", svc.gotInstitutionID, svc.createAcademicTermInput)
+	if svc.gotOrganizationID != organizationID || svc.createAcademicTermInput.Year != 2026 {
+		t.Fatalf("input = %s/%+v", svc.gotOrganizationID, svc.createAcademicTermInput)
 	}
 	if svc.createAcademicTermInput.StartsOn.Format("2006-01-02") != "2026-03-01" {
 		t.Fatalf("starts_on = %s", svc.createAcademicTermInput.StartsOn)
@@ -278,7 +295,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/institution/"+institutionID.String()+"/academic-term/"+academicTermID.String(),
+		"/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
 		nil,
 	))
 	if rec.Code != http.StatusOK || svc.gotAcademicTermID != academicTermID {
@@ -288,7 +305,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
-		"/institution/"+institutionID.String()+"/academic-term/"+academicTermID.String(),
+		"/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
 		strings.NewReader(`{"name":"2026/1 retificado"}`),
 	))
 	if rec.Code != http.StatusOK {
@@ -299,58 +316,88 @@ func TestAcademicTermRoutes(t *testing.T) {
 	}
 }
 
-func TestDepartmentRoutes(t *testing.T) {
+func TestOrganizationalUnitRoutes(t *testing.T) {
+	parentID := parentOrganizationalUnit
 	svc := &fakeService{
-		department: &domain.Department{
-			ID: departmentID, InstitutionID: institutionID, Name: "DAINF", CreatedAt: now,
+		organizationalUnit: &domain.OrganizationalUnit{
+			ID: organizationalUnitID, OrganizationID: organizationID,
+			ParentID: &parentID, TypeID: organizationalUnitType,
+			Name: "DAINF", Acronym: "DAINF", Description: "Departamento",
+			CreatedAt: now,
 		},
 	}
 	mux := newTestMux(svc)
 
-	// POST /institution/{id}/department
+	// POST /organization/{id}/organizational-unit
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(
-		http.MethodPost, "/institution/"+institutionID.String()+"/department",
-		strings.NewReader(`{"name":"DAINF"}`),
+		http.MethodPost, "/organization/"+organizationID.String()+"/organizational-unit",
+		strings.NewReader(`{
+			"type_id":"`+organizationalUnitType.String()+`",
+			"parent_id":"`+parentOrganizationalUnit.String()+`",
+			"name":"DAINF",
+			"acronym":"DAINF",
+			"description":"Departamento"
+		}`),
 	)
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if svc.gotInstitutionID != institutionID || svc.createDepartmentInput.Name != "DAINF" {
-		t.Fatalf("input = %s/%q", svc.gotInstitutionID, svc.createDepartmentInput.Name)
+	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String() {
+		t.Fatalf("Location = %q", got)
+	}
+	if svc.gotOrganizationID != organizationID || svc.createUnitInput.Name != "DAINF" {
+		t.Fatalf("input = %s/%q", svc.gotOrganizationID, svc.createUnitInput.Name)
+	}
+	if svc.createUnitInput.TypeID != organizationalUnitType {
+		t.Fatalf("type_id = %s", svc.createUnitInput.TypeID)
+	}
+	if svc.createUnitInput.ParentID == nil || *svc.createUnitInput.ParentID != parentOrganizationalUnit {
+		t.Fatalf("parent_id = %+v", svc.createUnitInput.ParentID)
+	}
+	if svc.createUnitInput.Acronym != "DAINF" || svc.createUnitInput.Description != "Departamento" {
+		t.Fatalf("input = %+v", svc.createUnitInput)
 	}
 
-	// GET /institution/{id}/department/{department_id}
+	// GET /organization/{id}/organizational-unit/{organizational_unit_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/institution/"+institutionID.String()+"/department/"+departmentID.String(),
+		"/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String(),
 		nil,
 	))
-	if rec.Code != http.StatusOK || svc.gotDepartmentID != departmentID {
-		t.Fatalf("GET status = %d, departmentID = %s", rec.Code, svc.gotDepartmentID)
+	if rec.Code != http.StatusOK || svc.gotOrganizationalUnitID != organizationalUnitID {
+		t.Fatalf("GET status = %d, unitID = %s", rec.Code, svc.gotOrganizationalUnitID)
+	}
+	var unit organizationalUnitResponse
+	if err := json.NewDecoder(rec.Body).Decode(&unit); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if unit.TypeID != organizationalUnitType.String() || unit.ParentID == nil ||
+		*unit.ParentID != parentOrganizationalUnit {
+		t.Fatalf("unit = %+v", unit)
 	}
 
-	// PATCH /institution/{institution_id}/department/{department_id}
+	// PATCH /organization/{organization_id}/organizational-unit/{organizational_unit_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
-		"/institution/"+institutionID.String()+"/department/"+departmentID.String(),
+		"/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String(),
 		strings.NewReader(`{"name":"DAELN"}`),
 	))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PATCH status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if svc.gotDepartmentID != departmentID || svc.updateDepartmentPatch.Name == nil || *svc.updateDepartmentPatch.Name != "DAELN" {
-		t.Fatalf("patch = %s/%+v", svc.gotDepartmentID, svc.updateDepartmentPatch)
+	if svc.gotOrganizationalUnitID != organizationalUnitID || svc.updateUnitPatch.Name == nil || *svc.updateUnitPatch.Name != "DAELN" {
+		t.Fatalf("patch = %s/%+v", svc.gotOrganizationalUnitID, svc.updateUnitPatch)
 	}
 }
 
 func TestProfessorRoutes(t *testing.T) {
 	svc := &fakeService{
 		professor: &domain.Professor{
-			ID: professorID, DepartmentID: departmentID, FullName: "Ada Lovelace",
+			ID: professorID, OrganizationalUnitID: organizationalUnitID, FullName: "Ada Lovelace",
 			Availabilities: []domain.Availability{{
 				AcademicTermID: &academicTermID,
 				Available:      true,
@@ -364,7 +411,7 @@ func TestProfessorRoutes(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/professor", strings.NewReader(`{
-		"department_id":"`+departmentID.String()+`",
+		"organizational_unit_id":"`+organizationalUnitID.String()+`",
 		"full_name":"Ada Lovelace",
 		"availability":{
 			"academic_term_id":"`+academicTermID.String()+`",
@@ -377,7 +424,7 @@ func TestProfessorRoutes(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if svc.createProfessorInput.DepartmentID != departmentID || svc.createProfessorInput.FullName != "Ada Lovelace" {
+	if svc.createProfessorInput.OrganizationalUnitID != organizationalUnitID || svc.createProfessorInput.FullName != "Ada Lovelace" {
 		t.Fatalf("input = %+v", svc.createProfessorInput)
 	}
 	if svc.createProfessorInput.Availability == nil ||
@@ -390,6 +437,13 @@ func TestProfessorRoutes(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/professor/"+professorID.String(), nil))
 	if rec.Code != http.StatusOK || svc.gotProfessorID != professorID {
 		t.Fatalf("GET status = %d, id = %s", rec.Code, svc.gotProfessorID)
+	}
+	var professor professorResponse
+	if err := json.NewDecoder(rec.Body).Decode(&professor); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if professor.OrganizationalUnitID != organizationalUnitID.String() {
+		t.Fatalf("organizational_unit_id = %q", professor.OrganizationalUnitID)
 	}
 
 	rec = httptest.NewRecorder()
@@ -466,7 +520,7 @@ func TestErrorMapping(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			mux := newTestMux(&fakeService{err: tt.err})
 			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/institution/"+institutionID.String(), nil))
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/"+organizationID.String(), nil))
 			if rec.Code != tt.want {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
 			}
@@ -478,20 +532,64 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	mux := newTestMux(&fakeService{})
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/institution/not-a-uuid", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/not-a-uuid", nil))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid uuid status = %d", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/institution", strings.NewReader(`{`)))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(`{`)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid json status = %d", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/institution", strings.NewReader(`{}`)))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing kind status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, "/organization", strings.NewReader(`{"kind":"university"}`),
+	))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing name status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, "/organization/"+organizationID.String()+"/organizational-unit",
+		strings.NewReader(`{"name":"DAINF"}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing type_id status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, "/professor", strings.NewReader(`{"full_name":"Ada"}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing organizational_unit_id status = %d", rec.Code)
+	}
+}
+
+func TestOldRoutesAreNotRegistered(t *testing.T) {
+	mux := newTestMux(&fakeService{})
+
+	paths := []string{
+		"/institution",
+		"/institution/" + organizationID.String(),
+		"/institution/" + organizationID.String() + "/department",
+		"/institution/" + organizationID.String() + "/academic-term",
+		"/organization/" + organizationID.String() + "/department",
+	}
+	for _, path := range paths {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("GET %s status = %d, want %d", path, rec.Code, http.StatusNotFound)
+		}
 	}
 }

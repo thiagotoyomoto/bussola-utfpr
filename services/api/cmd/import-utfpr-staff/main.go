@@ -1,5 +1,6 @@
-// Comando import-utfpr-staff cadastra a instituição UTFPR, o Departamento de
-// Informática e os professores do departamento.
+// Comando import-utfpr-staff cadastra a organização UTFPR, o tipo raiz
+// Departamento, a unidade Departamento de Informática e os professores da
+// unidade.
 //
 // Uso:
 //
@@ -32,15 +33,15 @@ func main() {
 
 func run() error {
 	var (
-		csvPath     = flag.String("csv", "", "CSV com coluna name (padrão: catálogo embutido)")
-		dsnFlag     = flag.String("dsn", "", "DSN do PostgreSQL (padrão: variáveis DATABASE_DEFAULT_*)")
-		institution = flag.String("institution", utfpr.DefaultInstitutionName, "nome da instituição")
-		department  = flag.String("department", utfpr.DefaultDepartmentName, "nome do departamento")
-		dryRun      = flag.Bool("dry-run", false, "apenas valida o cadastro, sem gravar no banco")
+		csvPath            = flag.String("csv", "", "CSV com coluna name (padrão: catálogo embutido)")
+		dsnFlag            = flag.String("dsn", "", "DSN do PostgreSQL (padrão: variáveis DATABASE_DEFAULT_*)")
+		organization       = flag.String("organization", utfpr.DefaultOrganizationName, "nome da organização")
+		organizationalUnit = flag.String("organizational-unit", utfpr.DefaultOrganizationalUnitName, "nome da unidade organizacional")
+		dryRun             = flag.Bool("dry-run", false, "apenas valida o cadastro, sem gravar no banco")
 	)
 	flag.Parse()
 
-	staff, err := utfpr.LoadFile(*csvPath, *institution, *department)
+	staff, err := utfpr.LoadFile(*csvPath, *organization, *organizationalUnit)
 	if err != nil {
 		return err
 	}
@@ -75,11 +76,11 @@ func run() error {
 	}
 
 	fmt.Printf(
-		"importação concluída: instituição %s (%s), departamento %s (%s), %d professores novos, %d já existentes\n",
-		staff.Institution,
-		createdLabel(result.InstitutionCreated),
-		staff.Department,
-		createdLabel(result.DepartmentCreated),
+		"importação concluída: organização %s (%s), unidade organizacional %s (%s), %d professores novos, %d já existentes\n",
+		staff.Organization,
+		createdLabel(result.OrganizationCreated),
+		staff.OrganizationalUnit,
+		createdLabel(result.OrganizationalUnitCreated),
 		result.ProfessorsCreated,
 		result.ProfessorsUnchanged,
 	)
@@ -88,9 +89,9 @@ func run() error {
 
 func printSummary(staff utfpr.Staff) {
 	fmt.Printf(
-		"cadastro: instituição %q, departamento %q, %d professores\n",
-		staff.Institution,
-		staff.Department,
+		"cadastro: organização %q, unidade organizacional %q, %d professores\n",
+		staff.Organization,
+		staff.OrganizationalUnit,
 		len(staff.Professors),
 	)
 }

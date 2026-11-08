@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,26 +15,26 @@ import (
 type fakeStore struct {
 	domain.Store
 
-	createdInstitution  domain.InstitutionCreate
-	updateInstitution   domain.InstitutionPatch
+	createdOrganization domain.OrganizationCreate
+	organizationPatch   domain.OrganizationPatch
 	createdAcademicTerm domain.AcademicTermCreate
 	academicTermPatch   domain.AcademicTermPatch
-	createdDepartment   domain.DepartmentCreate
-	departmentPatch     domain.DepartmentPatch
+	createdUnit         domain.OrganizationalUnitCreate
+	unitPatch           domain.OrganizationalUnitPatch
 	createdProfessor    domain.ProfessorCreate
 	professorPatch      domain.ProfessorPatch
 	createdTheme        domain.ThemeCreate
 	themePatch          domain.ThemePatch
 }
 
-func (f *fakeStore) CreateInstitution(_ context.Context, input domain.InstitutionCreate) (*domain.Institution, error) {
-	f.createdInstitution = input
-	return &domain.Institution{Name: input.Name}, nil
+func (f *fakeStore) CreateOrganization(_ context.Context, input domain.OrganizationCreate) (*domain.Organization, error) {
+	f.createdOrganization = input
+	return &domain.Organization{Kind: input.Kind, Name: input.Name}, nil
 }
 
-func (f *fakeStore) UpdateInstitution(_ context.Context, _ uuid.UUID, patch domain.InstitutionPatch) (*domain.Institution, error) {
-	f.updateInstitution = patch
-	return &domain.Institution{}, nil
+func (f *fakeStore) UpdateOrganization(_ context.Context, _ uuid.UUID, patch domain.OrganizationPatch) (*domain.Organization, error) {
+	f.organizationPatch = patch
+	return &domain.Organization{}, nil
 }
 
 func (f *fakeStore) CreateAcademicTerm(_ context.Context, _ uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error) {
@@ -46,14 +47,14 @@ func (f *fakeStore) UpdateAcademicTerm(_ context.Context, _, _ uuid.UUID, patch 
 	return &domain.AcademicTerm{}, nil
 }
 
-func (f *fakeStore) CreateDepartment(_ context.Context, _ uuid.UUID, input domain.DepartmentCreate) (*domain.Department, error) {
-	f.createdDepartment = input
-	return &domain.Department{Name: input.Name}, nil
+func (f *fakeStore) CreateOrganizationalUnit(_ context.Context, _ uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error) {
+	f.createdUnit = input
+	return &domain.OrganizationalUnit{Name: input.Name, TypeID: input.TypeID}, nil
 }
 
-func (f *fakeStore) UpdateDepartment(_ context.Context, _, _ uuid.UUID, patch domain.DepartmentPatch) (*domain.Department, error) {
-	f.departmentPatch = patch
-	return &domain.Department{}, nil
+func (f *fakeStore) UpdateOrganizationalUnit(_ context.Context, _, _ uuid.UUID, patch domain.OrganizationalUnitPatch) (*domain.OrganizationalUnit, error) {
+	f.unitPatch = patch
+	return &domain.OrganizationalUnit{}, nil
 }
 
 func (f *fakeStore) CreateProfessor(_ context.Context, input domain.ProfessorCreate) (*domain.Professor, error) {
@@ -76,40 +77,87 @@ func (f *fakeStore) UpdateTheme(_ context.Context, _, _ uuid.UUID, patch domain.
 	return &domain.Theme{}, nil
 }
 
-func TestCreateInstitutionTrimsName(t *testing.T) {
+func TestCreateOrganizationTrimsFields(t *testing.T) {
 	store := &fakeStore{}
 	service := NewService(store)
 
-	if _, err := service.CreateInstitution(context.Background(), domain.InstitutionCreate{Name: "  UTFPR  "}); err != nil {
-		t.Fatalf("CreateInstitution() error = %v", err)
+	if _, err := service.CreateOrganization(context.Background(), domain.OrganizationCreate{
+		Kind:        domain.OrganizationKindUniversity,
+		Name:        "  UTFPR  ",
+		Acronym:     "  UTFPR ",
+		Description: "  Instituição federal  ",
+	}); err != nil {
+		t.Fatalf("CreateOrganization() error = %v", err)
 	}
-	if store.createdInstitution.Name != "UTFPR" {
-		t.Fatalf("name = %q", store.createdInstitution.Name)
+	if store.createdOrganization.Name != "UTFPR" {
+		t.Fatalf("name = %q", store.createdOrganization.Name)
+	}
+	if store.createdOrganization.Acronym != "UTFPR" {
+		t.Fatalf("acronym = %q", store.createdOrganization.Acronym)
+	}
+	if store.createdOrganization.Description != "Instituição federal" {
+		t.Fatalf("description = %q", store.createdOrganization.Description)
+	}
+	if store.createdOrganization.Kind != domain.OrganizationKindUniversity {
+		t.Fatalf("kind = %q", store.createdOrganization.Kind)
 	}
 
-	if _, err := service.CreateInstitution(context.Background(), domain.InstitutionCreate{Name: "  "}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.CreateOrganization(context.Background(), domain.OrganizationCreate{
+		Kind: "empresa", Name: "UTFPR",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("invalid kind error = %v", err)
+	}
+	if _, err := service.CreateOrganization(context.Background(), domain.OrganizationCreate{
+		Name: "UTFPR",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("missing kind error = %v", err)
+	}
+	if _, err := service.CreateOrganization(context.Background(), domain.OrganizationCreate{
+		Kind: domain.OrganizationKindUniversity, Name: "  ",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("blank name error = %v", err)
+	}
+	if _, err := service.CreateOrganization(context.Background(), domain.OrganizationCreate{
+		Kind: domain.OrganizationKindUniversity, Name: strings.Repeat("a", 256),
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("long name error = %v", err)
+	}
+	if _, err := service.CreateOrganization(context.Background(), domain.OrganizationCreate{
+		Kind: domain.OrganizationKindUniversity, Name: "UTFPR", Acronym: strings.Repeat("a", 61),
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("long acronym error = %v", err)
 	}
 }
 
-func TestUpdateInstitutionValidation(t *testing.T) {
+func TestUpdateOrganizationValidation(t *testing.T) {
 	store := &fakeStore{}
 	service := NewService(store)
 
 	name := " UTFPR Curitiba "
-	if _, err := service.UpdateInstitution(context.Background(), uuid.New(), domain.InstitutionPatch{Name: &name}); err != nil {
-		t.Fatalf("UpdateInstitution() error = %v", err)
+	if _, err := service.UpdateOrganization(context.Background(), uuid.New(), domain.OrganizationPatch{Name: &name}); err != nil {
+		t.Fatalf("UpdateOrganization() error = %v", err)
 	}
-	if store.updateInstitution.Name == nil || *store.updateInstitution.Name != "UTFPR Curitiba" {
-		t.Fatalf("patch = %+v", store.updateInstitution)
+	if store.organizationPatch.Name == nil || *store.organizationPatch.Name != "UTFPR Curitiba" {
+		t.Fatalf("patch = %+v", store.organizationPatch)
 	}
 
-	if _, err := service.UpdateInstitution(context.Background(), uuid.New(), domain.InstitutionPatch{}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.UpdateOrganization(context.Background(), uuid.New(), domain.OrganizationPatch{}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("empty patch error = %v", err)
 	}
 	blank := " "
-	if _, err := service.UpdateInstitution(context.Background(), uuid.New(), domain.InstitutionPatch{Name: &blank}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.UpdateOrganization(context.Background(), uuid.New(), domain.OrganizationPatch{Name: &blank}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("blank name error = %v", err)
+	}
+	invalidKind := domain.OrganizationKind("empresa")
+	if _, err := service.UpdateOrganization(context.Background(), uuid.New(), domain.OrganizationPatch{Kind: &invalidKind}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("invalid kind error = %v", err)
+	}
+	longAcronym := strings.Repeat("a", 61)
+	if _, err := service.UpdateOrganization(context.Background(), uuid.New(), domain.OrganizationPatch{Acronym: &longAcronym}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("long acronym error = %v", err)
+	}
+	if _, err := service.UpdateOrganization(context.Background(), uuid.Nil, domain.OrganizationPatch{Name: &name}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil id error = %v", err)
 	}
 }
 
@@ -147,35 +195,89 @@ func TestAcademicTermValidation(t *testing.T) {
 	}
 }
 
-func TestCreateDepartmentValidatesName(t *testing.T) {
+func TestCreateOrganizationalUnitValidatesFields(t *testing.T) {
 	store := &fakeStore{}
 	service := NewService(store)
 
-	if _, err := service.CreateDepartment(context.Background(), uuid.New(), domain.DepartmentCreate{Name: " DAINF "}); err != nil {
-		t.Fatalf("CreateDepartment() error = %v", err)
+	typeID := uuid.New()
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.New(), domain.OrganizationalUnitCreate{
+		TypeID:      typeID,
+		Name:        " DAINF ",
+		Acronym:     " DAINF ",
+		Description: " departamento ",
+	}); err != nil {
+		t.Fatalf("CreateOrganizationalUnit() error = %v", err)
 	}
-	if store.createdDepartment.Name != "DAINF" {
-		t.Fatalf("name = %q", store.createdDepartment.Name)
+	if store.createdUnit.Name != "DAINF" {
+		t.Fatalf("name = %q", store.createdUnit.Name)
+	}
+	if store.createdUnit.Acronym != "DAINF" || store.createdUnit.Description != "departamento" {
+		t.Fatalf("unit = %+v", store.createdUnit)
+	}
+	if store.createdUnit.TypeID != typeID {
+		t.Fatalf("type_id = %s", store.createdUnit.TypeID)
 	}
 
-	if _, err := service.CreateDepartment(context.Background(), uuid.Nil, domain.DepartmentCreate{Name: "DAINF"}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("nil institution error = %v", err)
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.Nil, domain.OrganizationalUnitCreate{
+		TypeID: typeID, Name: "DAINF",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil organization error = %v", err)
 	}
-	if _, err := service.CreateDepartment(context.Background(), uuid.New(), domain.DepartmentCreate{}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.New(), domain.OrganizationalUnitCreate{
+		Name: "DAINF",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("missing type error = %v", err)
+	}
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.New(), domain.OrganizationalUnitCreate{
+		TypeID: typeID,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("blank name error = %v", err)
+	}
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.New(), domain.OrganizationalUnitCreate{
+		TypeID: typeID, Name: strings.Repeat("a", 256),
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("long name error = %v", err)
+	}
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.New(), domain.OrganizationalUnitCreate{
+		TypeID: typeID, Name: "DAINF", Acronym: strings.Repeat("a", 61),
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("long acronym error = %v", err)
+	}
+	nilParent := uuid.Nil
+	if _, err := service.CreateOrganizationalUnit(context.Background(), uuid.New(), domain.OrganizationalUnitCreate{
+		TypeID: typeID, Name: "DAINF", ParentID: &nilParent,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil parent error = %v", err)
 	}
 }
 
-func TestUpdateDepartmentRequiresName(t *testing.T) {
+func TestUpdateOrganizationalUnitRequiresName(t *testing.T) {
 	service := NewService(&fakeStore{})
 
-	if _, err := service.UpdateDepartment(context.Background(), uuid.New(), uuid.New(), domain.DepartmentPatch{}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.UpdateOrganizationalUnit(context.Background(), uuid.New(), uuid.New(), domain.OrganizationalUnitPatch{}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("empty patch error = %v", err)
 	}
 
 	blank := "  "
-	if _, err := service.UpdateDepartment(context.Background(), uuid.New(), uuid.New(), domain.DepartmentPatch{Name: &blank}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.UpdateOrganizationalUnit(context.Background(), uuid.New(), uuid.New(), domain.OrganizationalUnitPatch{Name: &blank}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("blank name error = %v", err)
+	}
+}
+
+func TestValidOrganizationKinds(t *testing.T) {
+	for _, kind := range []domain.OrganizationKind{
+		domain.OrganizationKindUniversity,
+		domain.OrganizationKindResearchCenter,
+		domain.OrganizationKindInstitute,
+		domain.OrganizationKindCollege,
+		domain.OrganizationKindOther,
+	} {
+		if !domain.IsValidOrganizationKind(kind) {
+			t.Fatalf("kind %q deveria ser válido", kind)
+		}
+	}
+	if domain.IsValidOrganizationKind("") || domain.IsValidOrganizationKind("company") {
+		t.Fatal("kind inválido aceito")
 	}
 }
 
@@ -185,8 +287,8 @@ func TestCreateProfessorValidation(t *testing.T) {
 
 	termID := uuid.New()
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
-		DepartmentID: uuid.New(),
-		FullName:     " Ada ",
+		OrganizationalUnitID: uuid.New(),
+		FullName:             " Ada ",
 		Availability: &domain.AvailabilityPatch{
 			AcademicTermID: &termID,
 			Available:      boolPtr(true),
@@ -200,22 +302,22 @@ func TestCreateProfessorValidation(t *testing.T) {
 	}
 
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{FullName: "Ada"}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("missing department error = %v", err)
+		t.Fatalf("missing unit error = %v", err)
 	}
-	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{DepartmentID: uuid.New()}); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{OrganizationalUnitID: uuid.New()}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("missing name error = %v", err)
 	}
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
-		DepartmentID: uuid.New(),
-		FullName:     "Ada",
-		Availability: &domain.AvailabilityPatch{MaxStudents: intPtr(-1)},
+		OrganizationalUnitID: uuid.New(),
+		FullName:             "Ada",
+		Availability:         &domain.AvailabilityPatch{MaxStudents: intPtr(-1)},
 	}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("missing academic term error = %v", err)
 	}
 	termID = uuid.New()
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
-		DepartmentID: uuid.New(),
-		FullName:     "Ada",
+		OrganizationalUnitID: uuid.New(),
+		FullName:             "Ada",
 		Availability: &domain.AvailabilityPatch{
 			AcademicTermID: &termID,
 			MaxStudents:    intPtr(-1),
@@ -234,6 +336,10 @@ func TestUpdateProfessorValidation(t *testing.T) {
 	blank := " "
 	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{FullName: &blank}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("blank name error = %v", err)
+	}
+	nilUnit := uuid.Nil
+	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{OrganizationalUnitID: &nilUnit}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil unit error = %v", err)
 	}
 }
 

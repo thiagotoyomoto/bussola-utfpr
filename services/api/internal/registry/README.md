@@ -4,14 +4,13 @@ Cadastro de organizações, unidades organizacionais, tipos de unidade
 organizacional, professores, disponibilidade para orientação de TCC e temas de
 TCC.
 
-> **Contrato planejado.** Este documento descreve o contrato-alvo do módulo após
-> a substituição de `institutions`/`departments` por
-> `organization`/`organizational_unit`. As rotas `/organization` e
-> `/organizational-unit` e os endpoints de tipos ainda **não estão
-> implementados**; até a conclusão das próximas tasks, o código em execução
-> continua expondo as rotas antigas baseadas em `/institution`, incluindo a rota
-> aninhada `/institution/{institution_id}/department`. A renomeação é uma
-> mudança _breaking_ e passa a valer quando a implementação for concluída.
+> **Implementação parcial.** As rotas `/organization` e
+> `/organizational-unit` e os fluxos de períodos letivos, professores e temas
+> já usam o novo modelo. Os endpoints do catálogo de tipos
+> (`/organizational-unit-type`) ainda **não estão implementados** (task 04). A
+> renomeação é uma mudança _breaking_: as rotas antigas baseadas em
+> `/institution`, incluindo a rota aninhada
+> `/institution/{institution_id}/department`, não são mais registradas.
 
 ## Modelo
 
@@ -350,5 +349,4 @@ valores são normalizados com `trim`. O `PATCH` exige ao menos um campo entre
 
 - A renomeação da API é uma mudança _breaking_: as rotas antigas baseadas em
   `/institution`, incluindo a rota aninhada de departamentos
-  (`/institution/{institution_id}/department`), deixarão de ser registradas
-  quando a implementação for concluída.
+  (`/institution/{institution_id}/department`), não são mais registradas.

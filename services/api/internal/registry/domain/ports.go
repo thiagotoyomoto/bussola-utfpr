@@ -7,22 +7,23 @@ import (
 )
 
 // Store é a porta de persistência do módulo registry. A implementação
-// Postgres concentra as transações de professor + disponibilidade.
+// Postgres concentra as transações de professor + disponibilidade e a
+// validação hierárquica na criação de unidades organizacionais.
 type Store interface {
-	ListInstitutions(ctx context.Context) ([]Institution, error)
-	GetInstitution(ctx context.Context, id uuid.UUID) (*Institution, error)
-	CreateInstitution(ctx context.Context, input InstitutionCreate) (*Institution, error)
-	UpdateInstitution(ctx context.Context, id uuid.UUID, patch InstitutionPatch) (*Institution, error)
+	ListOrganizations(ctx context.Context) ([]Organization, error)
+	GetOrganization(ctx context.Context, id uuid.UUID) (*Organization, error)
+	CreateOrganization(ctx context.Context, input OrganizationCreate) (*Organization, error)
+	UpdateOrganization(ctx context.Context, id uuid.UUID, patch OrganizationPatch) (*Organization, error)
 
-	ListAcademicTerms(ctx context.Context, institutionID uuid.UUID) ([]AcademicTerm, error)
-	GetAcademicTerm(ctx context.Context, institutionID, academicTermID uuid.UUID) (*AcademicTerm, error)
-	CreateAcademicTerm(ctx context.Context, institutionID uuid.UUID, input AcademicTermCreate) (*AcademicTerm, error)
-	UpdateAcademicTerm(ctx context.Context, institutionID, academicTermID uuid.UUID, patch AcademicTermPatch) (*AcademicTerm, error)
+	ListAcademicTerms(ctx context.Context, organizationID uuid.UUID) ([]AcademicTerm, error)
+	GetAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID) (*AcademicTerm, error)
+	CreateAcademicTerm(ctx context.Context, organizationID uuid.UUID, input AcademicTermCreate) (*AcademicTerm, error)
+	UpdateAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID, patch AcademicTermPatch) (*AcademicTerm, error)
 
-	ListDepartments(ctx context.Context, institutionID uuid.UUID) ([]Department, error)
-	GetDepartment(ctx context.Context, institutionID, departmentID uuid.UUID) (*Department, error)
-	CreateDepartment(ctx context.Context, institutionID uuid.UUID, input DepartmentCreate) (*Department, error)
-	UpdateDepartment(ctx context.Context, institutionID, departmentID uuid.UUID, patch DepartmentPatch) (*Department, error)
+	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]OrganizationalUnit, error)
+	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*OrganizationalUnit, error)
+	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitCreate) (*OrganizationalUnit, error)
+	UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch OrganizationalUnitPatch) (*OrganizationalUnit, error)
 
 	ListProfessors(ctx context.Context) ([]Professor, error)
 	GetProfessor(ctx context.Context, id uuid.UUID) (*Professor, error)

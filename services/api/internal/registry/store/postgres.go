@@ -16,8 +16,9 @@ import (
 	idgen "br.edu.utfpr.bussola/api/internal/shared/id"
 )
 
-// Postgres implementa domain.Store sobre as tabelas institutions, departments,
-// professors, professor_tcc_availability e professor_tcc_themes.
+// Postgres implementa domain.Store sobre as tabelas organization,
+// organizational_unit, organizational_unit_type, professors,
+// professor_tcc_availability e professor_tcc_themes.
 type Postgres struct {
 	pool  *pgxpool.Pool
 	newID func() uuid.UUID
@@ -36,116 +37,117 @@ type queryRower interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// --- Instituições ---
+// --- Organizações ---
 
-func (s *Postgres) ListInstitutions(ctx context.Context) ([]domain.Institution, error) {
+func (s *Postgres) ListOrganizations(ctx context.Context) ([]domain.Organization, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, name, created_at, updated_at
-		  FROM "institutions"
+		SELECT id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		       created_at, updated_at
+		  FROM "organization"
 		 WHERE deleted_at IS NULL
 		 ORDER BY name, created_at`)
 	if err != nil {
-		return nil, fmt.Errorf("registry: list institutions: %w", err)
+		return nil, fmt.Errorf("registry: list organizations: %w", err)
 	}
 	defer rows.Close()
 
-	institutions := make([]domain.Institution, 0)
+	organizations := make([]domain.Organization, 0)
 	for rows.Next() {
-		var institution domain.Institution
-		if err := rows.Scan(
-			&institution.ID, &institution.Name,
-			&institution.CreatedAt, &institution.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("registry: scan institution: %w", err)
+		organization, err := scanOrganization(rows)
+		if err != nil {
+			return nil, fmt.Errorf("registry: scan organization: %w", err)
 		}
-		institutions = append(institutions, institution)
+		organizations = append(organizations, organization)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("registry: iterate institutions: %w", err)
+		return nil, fmt.Errorf("registry: iterate organizations: %w", err)
 	}
-	return institutions, nil
+	return organizations, nil
 }
 
-func (s *Postgres) GetInstitution(ctx context.Context, id uuid.UUID) (*domain.Institution, error) {
-	var institution domain.Institution
-	err := s.pool.QueryRow(ctx, `
-		SELECT id, name, created_at, updated_at
-		  FROM "institutions"
+func (s *Postgres) GetOrganization(ctx context.Context, id uuid.UUID) (*domain.Organization, error) {
+	organization, err := scanOrganization(s.pool.QueryRow(ctx, `
+		SELECT id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		       created_at, updated_at
+		  FROM "organization"
 		 WHERE id = $1
-		   AND deleted_at IS NULL`, id,
-	).Scan(
-		&institution.ID, &institution.Name,
-		&institution.CreatedAt, &institution.UpdatedAt,
-	)
+		   AND deleted_at IS NULL`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("registry: get institution: %w", err)
+		return nil, fmt.Errorf("registry: get organization: %w", err)
 	}
-	return &institution, nil
+	return &organization, nil
 }
 
-func (s *Postgres) CreateInstitution(ctx context.Context, input domain.InstitutionCreate) (*domain.Institution, error) {
-	var institution domain.Institution
-	err := s.pool.QueryRow(ctx, `
-		INSERT INTO "institutions" (id, name, created_at, updated_at)
-		VALUES ($1, $2, now(), now())
-		RETURNING id, name, created_at, updated_at`,
-		s.newID(), input.Name,
-	).Scan(
-		&institution.ID, &institution.Name,
-		&institution.CreatedAt, &institution.UpdatedAt,
-	)
+func (s *Postgres) CreateOrganization(ctx context.Context, input domain.OrganizationCreate) (*domain.Organization, error) {
+	organization, err := scanOrganization(s.pool.QueryRow(ctx, `
+		INSERT INTO "organization"
+			(id, kind, name, acronym, description, created_at, updated_at)
+		VALUES ($1, $2, $3, NULLIF($4::text, ''), NULLIF($5::text, ''), now(), now())
+		RETURNING id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		          created_at, updated_at`,
+		s.newID(), string(input.Kind), input.Name, input.Acronym, input.Description,
+	))
 	if err != nil {
-		return nil, fmt.Errorf("registry: create institution: %w", mapPGError(err))
+		return nil, fmt.Errorf("registry: create organization: %w", mapPGError(err))
 	}
-	return &institution, nil
+	return &organization, nil
 }
 
-func (s *Postgres) UpdateInstitution(ctx context.Context, id uuid.UUID, patch domain.InstitutionPatch) (*domain.Institution, error) {
-	var name any
+func (s *Postgres) UpdateOrganization(ctx context.Context, id uuid.UUID, patch domain.OrganizationPatch) (*domain.Organization, error) {
+	var kind, name, acronym, description any
+	if patch.Kind != nil {
+		kind = string(*patch.Kind)
+	}
 	if patch.Name != nil {
 		name = *patch.Name
 	}
+	if patch.Acronym != nil {
+		acronym = *patch.Acronym
+	}
+	if patch.Description != nil {
+		description = *patch.Description
+	}
 
-	var institution domain.Institution
-	err := s.pool.QueryRow(ctx, `
-		UPDATE "institutions"
-		   SET name = COALESCE($2::text, name),
+	organization, err := scanOrganization(s.pool.QueryRow(ctx, `
+		UPDATE "organization"
+		   SET kind = COALESCE($2::varchar, kind),
+		       name = COALESCE($3::text, name),
+		       acronym = COALESCE($4::text, acronym),
+		       description = COALESCE($5::text, description),
 		       updated_at = now()
 		 WHERE id = $1
 		   AND deleted_at IS NULL
-		 RETURNING id, name, created_at, updated_at`,
-		id, name,
-	).Scan(
-		&institution.ID, &institution.Name,
-		&institution.CreatedAt, &institution.UpdatedAt,
-	)
+		 RETURNING id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		          created_at, updated_at`,
+		id, kind, name, acronym, description,
+	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("registry: update institution: %w", mapPGError(err))
+		return nil, fmt.Errorf("registry: update organization: %w", mapPGError(err))
 	}
-	return &institution, nil
+	return &organization, nil
 }
 
 // --- Períodos letivos ---
 
 const academicTermSelect = `
-	SELECT id, institution_id, year, term, name, starts_on, ends_on, created_at, updated_at
+	SELECT id, organization_id, year, term, name, starts_on, ends_on, created_at, updated_at
 	  FROM "academic_terms"`
 
-func (s *Postgres) ListAcademicTerms(ctx context.Context, institutionID uuid.UUID) ([]domain.AcademicTerm, error) {
-	if err := ensureInstitution(ctx, s.pool, institutionID); err != nil {
+func (s *Postgres) ListAcademicTerms(ctx context.Context, organizationID uuid.UUID) ([]domain.AcademicTerm, error) {
+	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
 	rows, err := s.pool.Query(ctx, academicTermSelect+`
-		 WHERE institution_id = $1
+		 WHERE organization_id = $1
 		   AND deleted_at IS NULL
-		 ORDER BY year DESC, term DESC, starts_on DESC`, institutionID)
+		 ORDER BY year DESC, term DESC, starts_on DESC`, organizationID)
 	if err != nil {
 		return nil, fmt.Errorf("registry: list academic terms: %w", err)
 	}
@@ -165,11 +167,11 @@ func (s *Postgres) ListAcademicTerms(ctx context.Context, institutionID uuid.UUI
 	return terms, nil
 }
 
-func (s *Postgres) GetAcademicTerm(ctx context.Context, institutionID, academicTermID uuid.UUID) (*domain.AcademicTerm, error) {
+func (s *Postgres) GetAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID) (*domain.AcademicTerm, error) {
 	term, err := scanAcademicTerm(s.pool.QueryRow(ctx, academicTermSelect+`
 		 WHERE id = $1
-		   AND institution_id = $2
-		   AND deleted_at IS NULL`, academicTermID, institutionID))
+		   AND organization_id = $2
+		   AND deleted_at IS NULL`, academicTermID, organizationID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -179,17 +181,17 @@ func (s *Postgres) GetAcademicTerm(ctx context.Context, institutionID, academicT
 	return &term, nil
 }
 
-func (s *Postgres) CreateAcademicTerm(ctx context.Context, institutionID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error) {
-	if err := ensureInstitution(ctx, s.pool, institutionID); err != nil {
+func (s *Postgres) CreateAcademicTerm(ctx context.Context, organizationID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error) {
+	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
 	term, err := scanAcademicTerm(s.pool.QueryRow(ctx, `
 		INSERT INTO "academic_terms"
-			(id, institution_id, year, term, name, starts_on, ends_on, created_at, updated_at)
+			(id, organization_id, year, term, name, starts_on, ends_on, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
-		RETURNING id, institution_id, year, term, name, starts_on, ends_on, created_at, updated_at`,
-		s.newID(), institutionID, input.Year, input.Term, input.Name, input.StartsOn, input.EndsOn,
+		RETURNING id, organization_id, year, term, name, starts_on, ends_on, created_at, updated_at`,
+		s.newID(), organizationID, input.Year, input.Term, input.Name, input.StartsOn, input.EndsOn,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("registry: create academic term: %w", mapPGError(err))
@@ -197,8 +199,8 @@ func (s *Postgres) CreateAcademicTerm(ctx context.Context, institutionID uuid.UU
 	return &term, nil
 }
 
-func (s *Postgres) UpdateAcademicTerm(ctx context.Context, institutionID, academicTermID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error) {
-	if err := ensureInstitution(ctx, s.pool, institutionID); err != nil {
+func (s *Postgres) UpdateAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error) {
+	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
@@ -228,10 +230,10 @@ func (s *Postgres) UpdateAcademicTerm(ctx context.Context, institutionID, academ
 		       ends_on = COALESCE($7::date, ends_on),
 		       updated_at = now()
 		 WHERE id = $1
-		   AND institution_id = $2
+		   AND organization_id = $2
 		   AND deleted_at IS NULL
-		 RETURNING id, institution_id, year, term, name, starts_on, ends_on, created_at, updated_at`,
-		academicTermID, institutionID, year, termNumber, name, startsOn, endsOn,
+		 RETURNING id, organization_id, year, term, name, starts_on, ends_on, created_at, updated_at`,
+		academicTermID, organizationID, year, termNumber, name, startsOn, endsOn,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
@@ -242,85 +244,146 @@ func (s *Postgres) UpdateAcademicTerm(ctx context.Context, institutionID, academ
 	return &result, nil
 }
 
-// --- Departamentos ---
+// --- Unidades organizacionais ---
 
-func (s *Postgres) ListDepartments(ctx context.Context, institutionID uuid.UUID) ([]domain.Department, error) {
-	if err := ensureInstitution(ctx, s.pool, institutionID); err != nil {
+const organizationalUnitSelect = `
+	SELECT id, organization_id, parent_id::text, type_id, name,
+	       COALESCE(acronym, ''), COALESCE(description, ''), created_at, updated_at
+	  FROM "organizational_unit"`
+
+func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnit, error) {
+	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
-	rows, err := s.pool.Query(ctx, `
-		SELECT id, institution_id, name, created_at, updated_at
-		  FROM "departments"
-		 WHERE institution_id = $1
+	rows, err := s.pool.Query(ctx, organizationalUnitSelect+`
+		 WHERE organization_id = $1
 		   AND deleted_at IS NULL
-		 ORDER BY name, created_at`, institutionID)
+		 ORDER BY name, created_at`, organizationID)
 	if err != nil {
-		return nil, fmt.Errorf("registry: list departments: %w", err)
+		return nil, fmt.Errorf("registry: list organizational units: %w", err)
 	}
 	defer rows.Close()
 
-	departments := make([]domain.Department, 0)
+	units := make([]domain.OrganizationalUnit, 0)
 	for rows.Next() {
-		var department domain.Department
-		if err := rows.Scan(
-			&department.ID, &department.InstitutionID, &department.Name,
-			&department.CreatedAt, &department.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("registry: scan department: %w", err)
+		unit, err := scanOrganizationalUnit(rows)
+		if err != nil {
+			return nil, fmt.Errorf("registry: scan organizational unit: %w", err)
 		}
-		departments = append(departments, department)
+		units = append(units, unit)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("registry: iterate departments: %w", err)
+		return nil, fmt.Errorf("registry: iterate organizational units: %w", err)
 	}
-	return departments, nil
+	return units, nil
 }
 
-func (s *Postgres) GetDepartment(ctx context.Context, institutionID, departmentID uuid.UUID) (*domain.Department, error) {
-	var department domain.Department
-	err := s.pool.QueryRow(ctx, `
-		SELECT id, institution_id, name, created_at, updated_at
-		  FROM "departments"
+func (s *Postgres) GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error) {
+	unit, err := scanOrganizationalUnit(s.pool.QueryRow(ctx, organizationalUnitSelect+`
 		 WHERE id = $1
-		   AND institution_id = $2
-		   AND deleted_at IS NULL`, departmentID, institutionID,
-	).Scan(
-		&department.ID, &department.InstitutionID, &department.Name,
-		&department.CreatedAt, &department.UpdatedAt,
-	)
+		   AND organization_id = $2
+		   AND deleted_at IS NULL`, organizationalUnitID, organizationID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("registry: get department: %w", err)
+		return nil, fmt.Errorf("registry: get organizational unit: %w", err)
 	}
-	return &department, nil
+	return &unit, nil
 }
 
-func (s *Postgres) CreateDepartment(ctx context.Context, institutionID uuid.UUID, input domain.DepartmentCreate) (*domain.Department, error) {
-	if err := ensureInstitution(ctx, s.pool, institutionID); err != nil {
+func (s *Postgres) CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("registry: begin create organizational unit: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := ensureOrganization(ctx, tx, organizationID); err != nil {
 		return nil, err
 	}
 
-	var department domain.Department
-	err := s.pool.QueryRow(ctx, `
-		INSERT INTO "departments" (id, institution_id, name, created_at, updated_at)
-		VALUES ($1, $2, $3, now(), now())
-		RETURNING id, institution_id, name, created_at, updated_at`,
-		s.newID(), institutionID, input.Name,
-	).Scan(
-		&department.ID, &department.InstitutionID, &department.Name,
-		&department.CreatedAt, &department.UpdatedAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("registry: create department: %w", mapPGError(err))
+	// Bloqueia o tipo ativo da mesma organização durante a validação e a
+	// inserção, impedindo que ele seja removido concorrentemente.
+	var typeParent sql.NullString
+	err = tx.QueryRow(ctx, `
+		SELECT parent_type_id::text
+		  FROM "organizational_unit_type"
+		 WHERE id = $1
+		   AND organization_id = $2
+		   AND deleted_at IS NULL
+		 FOR SHARE`, input.TypeID, organizationID).Scan(&typeParent)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
 	}
-	return &department, nil
+	if err != nil {
+		return nil, fmt.Errorf("registry: check organizational unit type: %w", err)
+	}
+
+	var parentTypeID *uuid.UUID
+	if typeParent.Valid {
+		parsed, err := uuid.Parse(typeParent.String)
+		if err != nil {
+			return nil, fmt.Errorf("registry: parse organizational unit type parent: %w", err)
+		}
+		parentTypeID = &parsed
+	}
+
+	if input.ParentID != nil {
+		var parentUnitTypeID string
+		err := tx.QueryRow(ctx, `
+			SELECT type_id::text
+			  FROM "organizational_unit"
+			 WHERE id = $1
+			   AND organization_id = $2
+			   AND deleted_at IS NULL
+			 FOR SHARE`, *input.ParentID, organizationID).Scan(&parentUnitTypeID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: parent_id não encontrado na organização", domain.ErrInvalidInput)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("registry: check organizational unit parent: %w", err)
+		}
+		if parentTypeID == nil || *parentTypeID != uuid.MustParse(parentUnitTypeID) {
+			return nil, fmt.Errorf(
+				"%w: type_id do pai deve ser igual ao parent_type_id do novo tipo",
+				domain.ErrInvalidInput,
+			)
+		}
+	} else if parentTypeID != nil {
+		return nil, fmt.Errorf(
+			"%w: unidade raiz exige tipo raiz (parent_type_id nulo)",
+			domain.ErrInvalidInput,
+		)
+	}
+
+	var parentID any
+	if input.ParentID != nil {
+		parentID = *input.ParentID
+	}
+
+	unit, err := scanOrganizationalUnit(tx.QueryRow(ctx, `
+		INSERT INTO "organizational_unit"
+			(id, organization_id, parent_id, type_id, name, acronym, description, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6::text, ''), NULLIF($7::text, ''), now(), now())
+		RETURNING id, organization_id, parent_id::text, type_id, name,
+		          COALESCE(acronym, ''), COALESCE(description, ''), created_at, updated_at`,
+		s.newID(), organizationID, parentID, input.TypeID,
+		input.Name, input.Acronym, input.Description,
+	))
+	if err != nil {
+		return nil, fmt.Errorf("registry: create organizational unit: %w", mapPGError(err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("registry: commit create organizational unit: %w", err)
+	}
+	return &unit, nil
 }
 
-func (s *Postgres) UpdateDepartment(ctx context.Context, institutionID, departmentID uuid.UUID, patch domain.DepartmentPatch) (*domain.Department, error) {
-	if err := ensureInstitution(ctx, s.pool, institutionID); err != nil {
+func (s *Postgres) UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch domain.OrganizationalUnitPatch) (*domain.OrganizationalUnit, error) {
+	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
@@ -329,33 +392,30 @@ func (s *Postgres) UpdateDepartment(ctx context.Context, institutionID, departme
 		name = *patch.Name
 	}
 
-	var department domain.Department
-	err := s.pool.QueryRow(ctx, `
-		UPDATE "departments"
+	unit, err := scanOrganizationalUnit(s.pool.QueryRow(ctx, `
+		UPDATE "organizational_unit"
 		   SET name = COALESCE($3::text, name),
 		       updated_at = now()
 		 WHERE id = $1
-		   AND institution_id = $2
+		   AND organization_id = $2
 		   AND deleted_at IS NULL
-		 RETURNING id, institution_id, name, created_at, updated_at`,
-		departmentID, institutionID, name,
-	).Scan(
-		&department.ID, &department.InstitutionID, &department.Name,
-		&department.CreatedAt, &department.UpdatedAt,
-	)
+		 RETURNING id, organization_id, parent_id::text, type_id, name,
+		          COALESCE(acronym, ''), COALESCE(description, ''), created_at, updated_at`,
+		organizationalUnitID, organizationID, name,
+	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("registry: update department: %w", mapPGError(err))
+		return nil, fmt.Errorf("registry: update organizational unit: %w", mapPGError(err))
 	}
-	return &department, nil
+	return &unit, nil
 }
 
 // --- Professores ---
 
 const professorSelect = `
-	SELECT p.id, p.department_id, p.full_name, p.created_at, p.updated_at
+	SELECT p.id, p.organizational_unit_id, p.full_name, p.created_at, p.updated_at
 	  FROM "professors" p`
 
 func (s *Postgres) ListProfessors(ctx context.Context) ([]domain.Professor, error) {
@@ -418,19 +478,19 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := ensureDepartment(ctx, tx, input.DepartmentID); err != nil {
+	if err := ensureOrganizationalUnit(ctx, tx, input.OrganizationalUnitID); err != nil {
 		return nil, err
 	}
 
 	professorID := s.newID()
 	var professor domain.Professor
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "professors" (id, department_id, full_name, created_at, updated_at)
+		INSERT INTO "professors" (id, organizational_unit_id, full_name, created_at, updated_at)
 		VALUES ($1, $2, $3, now(), now())
-		RETURNING id, department_id, full_name, created_at, updated_at`,
-		professorID, input.DepartmentID, input.FullName,
+		RETURNING id, organizational_unit_id, full_name, created_at, updated_at`,
+		professorID, input.OrganizationalUnitID, input.FullName,
 	).Scan(
-		&professor.ID, &professor.DepartmentID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
 		&professor.CreatedAt, &professor.UpdatedAt,
 	)
 	if err != nil {
@@ -472,15 +532,15 @@ func (s *Postgres) UpdateProfessor(ctx context.Context, id uuid.UUID, patch doma
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if patch.DepartmentID != nil {
-		if err := ensureDepartment(ctx, tx, *patch.DepartmentID); err != nil {
+	if patch.OrganizationalUnitID != nil {
+		if err := ensureOrganizationalUnit(ctx, tx, *patch.OrganizationalUnitID); err != nil {
 			return nil, err
 		}
 	}
 
-	var departmentID any
-	if patch.DepartmentID != nil {
-		departmentID = *patch.DepartmentID
+	var organizationalUnitID any
+	if patch.OrganizationalUnitID != nil {
+		organizationalUnitID = *patch.OrganizationalUnitID
 	}
 	var fullName any
 	if patch.FullName != nil {
@@ -490,15 +550,15 @@ func (s *Postgres) UpdateProfessor(ctx context.Context, id uuid.UUID, patch doma
 	var professor domain.Professor
 	err = tx.QueryRow(ctx, `
 		UPDATE "professors"
-		   SET department_id = COALESCE($2::uuid, department_id),
+		   SET organizational_unit_id = COALESCE($2::uuid, organizational_unit_id),
 		       full_name = COALESCE($3::text, full_name),
 		       updated_at = now()
 		 WHERE id = $1
 		   AND deleted_at IS NULL
-		 RETURNING id, department_id, full_name, created_at, updated_at`,
-		id, departmentID, fullName,
+		 RETURNING id, organizational_unit_id, full_name, created_at, updated_at`,
+		id, organizationalUnitID, fullName,
 	).Scan(
-		&professor.ID, &professor.DepartmentID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
 		&professor.CreatedAt, &professor.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -640,10 +700,46 @@ func (s *Postgres) UpdateTheme(ctx context.Context, professorID, themeID uuid.UU
 
 // --- Auxiliares ---
 
+func scanOrganization(row pgx.Row) (domain.Organization, error) {
+	var (
+		organization domain.Organization
+		kind         string
+	)
+	err := row.Scan(
+		&organization.ID, &kind, &organization.Name,
+		&organization.Acronym, &organization.Description,
+		&organization.CreatedAt, &organization.UpdatedAt,
+	)
+	organization.Kind = domain.OrganizationKind(kind)
+	return organization, err
+}
+
+func scanOrganizationalUnit(row pgx.Row) (domain.OrganizationalUnit, error) {
+	var (
+		unit     domain.OrganizationalUnit
+		parentID sql.NullString
+	)
+	err := row.Scan(
+		&unit.ID, &unit.OrganizationID, &parentID, &unit.TypeID, &unit.Name,
+		&unit.Acronym, &unit.Description, &unit.CreatedAt, &unit.UpdatedAt,
+	)
+	if err != nil {
+		return unit, err
+	}
+	if parentID.Valid {
+		parsed, err := uuid.Parse(parentID.String)
+		if err != nil {
+			return unit, err
+		}
+		unit.ParentID = &parsed
+	}
+	return unit, nil
+}
+
 func scanProfessor(row pgx.Row) (domain.Professor, error) {
 	var professor domain.Professor
 	err := row.Scan(
-		&professor.ID, &professor.DepartmentID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
 		&professor.CreatedAt, &professor.UpdatedAt,
 	)
 	return professor, err
@@ -652,7 +748,7 @@ func scanProfessor(row pgx.Row) (domain.Professor, error) {
 func scanAcademicTerm(row pgx.Row) (domain.AcademicTerm, error) {
 	var term domain.AcademicTerm
 	err := row.Scan(
-		&term.ID, &term.InstitutionID, &term.Year, &term.Term, &term.Name,
+		&term.ID, &term.OrganizationID, &term.Year, &term.Term, &term.Name,
 		&term.StartsOn, &term.EndsOn, &term.CreatedAt, &term.UpdatedAt,
 	)
 	return term, err
@@ -764,16 +860,16 @@ func upsertAvailability(ctx context.Context, tx pgx.Tx, newID, professorID uuid.
 	return nil
 }
 
-func ensureInstitution(ctx context.Context, db queryRower, id uuid.UUID) error {
+func ensureOrganization(ctx context.Context, db queryRower, id uuid.UUID) error {
 	var exists bool
 	if err := db.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
-			  FROM "institutions"
+			  FROM "organization"
 			 WHERE id = $1
 			   AND deleted_at IS NULL
 		)`, id).Scan(&exists); err != nil {
-		return fmt.Errorf("registry: check institution: %w", err)
+		return fmt.Errorf("registry: check organization: %w", err)
 	}
 	if !exists {
 		return domain.ErrNotFound
@@ -781,16 +877,16 @@ func ensureInstitution(ctx context.Context, db queryRower, id uuid.UUID) error {
 	return nil
 }
 
-func ensureDepartment(ctx context.Context, db queryRower, id uuid.UUID) error {
+func ensureOrganizationalUnit(ctx context.Context, db queryRower, id uuid.UUID) error {
 	var exists bool
 	if err := db.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
-			  FROM "departments"
+			  FROM "organizational_unit"
 			 WHERE id = $1
 			   AND deleted_at IS NULL
 		)`, id).Scan(&exists); err != nil {
-		return fmt.Errorf("registry: check department: %w", err)
+		return fmt.Errorf("registry: check organizational unit: %w", err)
 	}
 	if !exists {
 		return domain.ErrNotFound

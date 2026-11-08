@@ -11,11 +11,11 @@ func TestLoadEmbedded(t *testing.T) {
 		t.Fatalf("Load() erro: %v", err)
 	}
 
-	if staff.Institution != DefaultInstitutionName {
-		t.Errorf("instituição = %q; esperava %q", staff.Institution, DefaultInstitutionName)
+	if staff.Organization != DefaultOrganizationName {
+		t.Errorf("organização = %q; esperava %q", staff.Organization, DefaultOrganizationName)
 	}
-	if staff.Department != DefaultDepartmentName {
-		t.Errorf("departamento = %q; esperava %q", staff.Department, DefaultDepartmentName)
+	if staff.OrganizationalUnit != DefaultOrganizationalUnitName {
+		t.Errorf("unidade organizacional = %q; esperava %q", staff.OrganizationalUnit, DefaultOrganizationalUnitName)
 	}
 	if len(staff.Professors) != 45 {
 		t.Fatalf("Load() retornou %d professores; esperava 45", len(staff.Professors))
@@ -82,11 +82,11 @@ func TestParseRejectsEmptyCatalog(t *testing.T) {
 	}
 }
 
-func TestLoadFileRejectsEmptyInstitutionOrDepartment(t *testing.T) {
-	if _, err := LoadFile("", "", DefaultDepartmentName); err == nil {
-		t.Fatal("LoadFile() aceitou instituição vazia")
+func TestLoadFileRejectsEmptyOrganizationOrUnit(t *testing.T) {
+	if _, err := LoadFile("", "", DefaultOrganizationalUnitName); err == nil {
+		t.Fatal("LoadFile() aceitou organização vazia")
 	}
-	if _, err := LoadFile("", DefaultInstitutionName, ""); err == nil {
-		t.Fatal("LoadFile() aceitou departamento vazio")
+	if _, err := LoadFile("", DefaultOrganizationName, ""); err == nil {
+		t.Fatal("LoadFile() aceitou unidade organizacional vazia")
 	}
 }

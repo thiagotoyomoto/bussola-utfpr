@@ -12,20 +12,22 @@ import (
 	idgen "br.edu.utfpr.bussola/api/internal/shared/id"
 )
 
+const defaultUnitTypeName = "Departamento"
+
 // ImportResult resume o que foi criado e o que já existia no banco.
 type ImportResult struct {
-	InstitutionID       uuid.UUID
-	DepartmentID        uuid.UUID
-	InstitutionCreated  bool
-	DepartmentCreated   bool
-	ProfessorsCreated   int
-	ProfessorsUnchanged int
+	OrganizationID            uuid.UUID
+	OrganizationalUnitID      uuid.UUID
+	OrganizationCreated       bool
+	OrganizationalUnitCreated bool
+	ProfessorsCreated         int
+	ProfessorsUnchanged       int
 }
 
-// Import grava a instituição, o departamento e os professores dentro de uma
-// única transação. A carga é idempotente: instituição, departamento e
-// professor são localizados pelo nome antes de qualquer inserção, então rodar
-// o comando mais de uma vez não cria duplicatas.
+// Import grava a organização, a unidade organizacional e os professores dentro
+// de uma única transação. A carga é idempotente: organização, tipo raiz,
+// unidade e professor são localizados pelo nome antes de qualquer inserção,
+// então rodar o comando mais de uma vez não cria duplicatas.
 func Import(ctx context.Context, pool *pgxpool.Pool, staff Staff) (ImportResult, error) {
 	if pool == nil {
 		return ImportResult{}, errors.New("pool de conexões nulo")
@@ -43,20 +45,27 @@ func Import(ctx context.Context, pool *pgxpool.Pool, staff Staff) (ImportResult,
 	generator := idgen.Generator{}
 	result := ImportResult{}
 
-	result.InstitutionID, result.InstitutionCreated, err = ensureInstitution(ctx, tx, generator, staff.Institution)
+	result.OrganizationID, result.OrganizationCreated, err = ensureOrganization(
+		ctx, tx, generator, staff.Organization,
+	)
 	if err != nil {
 		return ImportResult{}, err
 	}
 
-	result.DepartmentID, result.DepartmentCreated, err = ensureDepartment(
-		ctx, tx, generator, result.InstitutionID, staff.Department,
+	typeID, err := ensureOrganizationalUnitType(ctx, tx, generator, result.OrganizationID)
+	if err != nil {
+		return ImportResult{}, err
+	}
+
+	result.OrganizationalUnitID, result.OrganizationalUnitCreated, err = ensureOrganizationalUnit(
+		ctx, tx, generator, result.OrganizationID, typeID, staff.OrganizationalUnit,
 	)
 	if err != nil {
 		return ImportResult{}, err
 	}
 
 	for _, professor := range staff.Professors {
-		created, err := ensureProfessor(ctx, tx, generator, result.DepartmentID, professor.FullName)
+		created, err := ensureProfessor(ctx, tx, generator, result.OrganizationalUnitID, professor.FullName)
 		if err != nil {
 			return ImportResult{}, err
 		}
@@ -74,7 +83,7 @@ func Import(ctx context.Context, pool *pgxpool.Pool, staff Staff) (ImportResult,
 	return result, nil
 }
 
-func ensureInstitution(
+func ensureOrganization(
 	ctx context.Context,
 	tx pgx.Tx,
 	generator idgen.Generator,
@@ -83,7 +92,7 @@ func ensureInstitution(
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
-		  FROM "institutions"
+		  FROM "organization"
 		 WHERE name = $1
 		   AND deleted_at IS NULL
 		 ORDER BY created_at
@@ -93,49 +102,83 @@ func ensureInstitution(
 	case err == nil:
 		return id, false, nil
 	case !errors.Is(err, pgx.ErrNoRows):
-		return uuid.Nil, false, fmt.Errorf("buscar instituição %q: %w", name, err)
+		return uuid.Nil, false, fmt.Errorf("buscar organização %q: %w", name, err)
 	}
 
 	id = generator.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "institutions" (id, name, created_at, updated_at)
-		VALUES ($1, $2, now(), now())
+		INSERT INTO "organization" (id, kind, name, created_at, updated_at)
+		VALUES ($1, 'university', $2, now(), now())
 	`, id, name); err != nil {
-		return uuid.Nil, false, fmt.Errorf("inserir instituição %q: %w", name, err)
+		return uuid.Nil, false, fmt.Errorf("inserir organização %q: %w", name, err)
 	}
 	return id, true, nil
 }
 
-func ensureDepartment(
+func ensureOrganizationalUnitType(
 	ctx context.Context,
 	tx pgx.Tx,
 	generator idgen.Generator,
-	institutionID uuid.UUID,
+	organizationID uuid.UUID,
+) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `
+		SELECT id
+		  FROM "organizational_unit_type"
+		 WHERE organization_id = $1
+		   AND lower(name) = lower($2)
+		   AND deleted_at IS NULL
+		 ORDER BY created_at
+		 LIMIT 1
+	`, organizationID, defaultUnitTypeName).Scan(&id)
+	switch {
+	case err == nil:
+		return id, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return uuid.Nil, fmt.Errorf("buscar tipo %q: %w", defaultUnitTypeName, err)
+	}
+
+	id = generator.New()
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO "organizational_unit_type" (id, organization_id, name, created_at)
+		VALUES ($1, $2, $3, now())
+	`, id, organizationID, defaultUnitTypeName); err != nil {
+		return uuid.Nil, fmt.Errorf("inserir tipo %q: %w", defaultUnitTypeName, err)
+	}
+	return id, nil
+}
+
+func ensureOrganizationalUnit(
+	ctx context.Context,
+	tx pgx.Tx,
+	generator idgen.Generator,
+	organizationID, typeID uuid.UUID,
 	name string,
 ) (uuid.UUID, bool, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
-		  FROM "departments"
-		 WHERE institution_id = $1
+		  FROM "organizational_unit"
+		 WHERE organization_id = $1
 		   AND name = $2
 		   AND deleted_at IS NULL
 		 ORDER BY created_at
 		 LIMIT 1
-	`, institutionID, name).Scan(&id)
+	`, organizationID, name).Scan(&id)
 	switch {
 	case err == nil:
 		return id, false, nil
 	case !errors.Is(err, pgx.ErrNoRows):
-		return uuid.Nil, false, fmt.Errorf("buscar departamento %q: %w", name, err)
+		return uuid.Nil, false, fmt.Errorf("buscar unidade organizacional %q: %w", name, err)
 	}
 
 	id = generator.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "departments" (id, institution_id, name, created_at, updated_at)
-		VALUES ($1, $2, $3, now(), now())
-	`, id, institutionID, name); err != nil {
-		return uuid.Nil, false, fmt.Errorf("inserir departamento %q: %w", name, err)
+		INSERT INTO "organizational_unit"
+			(id, organization_id, parent_id, type_id, name, created_at, updated_at)
+		VALUES ($1, $2, NULL, $3, $4, now(), now())
+	`, id, organizationID, typeID, name); err != nil {
+		return uuid.Nil, false, fmt.Errorf("inserir unidade organizacional %q: %w", name, err)
 	}
 	return id, true, nil
 }
@@ -144,19 +187,19 @@ func ensureProfessor(
 	ctx context.Context,
 	tx pgx.Tx,
 	generator idgen.Generator,
-	departmentID uuid.UUID,
+	organizationalUnitID uuid.UUID,
 	fullName string,
 ) (bool, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
 		  FROM "professors"
-		 WHERE department_id = $1
+		 WHERE organizational_unit_id = $1
 		   AND full_name = $2
 		   AND deleted_at IS NULL
 		 ORDER BY created_at
 		 LIMIT 1
-	`, departmentID, fullName).Scan(&id)
+	`, organizationalUnitID, fullName).Scan(&id)
 	switch {
 	case err == nil:
 		return false, nil
@@ -165,9 +208,9 @@ func ensureProfessor(
 	}
 
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "professors" (id, department_id, full_name, created_at, updated_at)
+		INSERT INTO "professors" (id, organizational_unit_id, full_name, created_at, updated_at)
 		VALUES ($1, $2, $3, now(), now())
-	`, generator.New(), departmentID, fullName); err != nil {
+	`, generator.New(), organizationalUnitID, fullName); err != nil {
 		return false, fmt.Errorf("inserir professor %q: %w", fullName, err)
 	}
 	return true, nil

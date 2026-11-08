@@ -1,8 +1,8 @@
 // Package registry é a raiz de composição do módulo de cadastro (registry).
 //
-// O módulo é dono das tabelas de instituições, departamentos, professores,
-// disponibilidade de orientação de TCC e temas de TCC. As camadas seguem o
-// padrão dos demais módulos:
+// O módulo é dono das tabelas de organizações, unidades organizacionais,
+// tipos de unidade organizacional, professores, disponibilidade de orientação
+// de TCC e temas de TCC. As camadas seguem o padrão dos demais módulos:
 //
 //	domain/      entidades, erros e portas (interfaces)
 //	app/         casos de uso e validação (depende só de domain)

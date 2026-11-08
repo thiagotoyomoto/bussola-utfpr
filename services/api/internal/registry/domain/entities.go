@@ -17,35 +17,84 @@ var (
 	ErrInvalidInput = errors.New("registry: invalid input")
 )
 
-// Institution é uma instituição de ensino cadastrada.
-type Institution struct {
-	ID        uuid.UUID
-	Name      string
-	CreatedAt time.Time
-	UpdatedAt *time.Time
+// OrganizationKind classifica o primeiro nível da estrutura organizacional.
+// O conjunto é fixo e definido pelo sistema; o catálogo de tipos começa nas
+// unidades imediatamente abaixo da organização.
+type OrganizationKind string
+
+const (
+	OrganizationKindUniversity     OrganizationKind = "university"
+	OrganizationKindResearchCenter OrganizationKind = "research_center"
+	OrganizationKindInstitute      OrganizationKind = "institute"
+	OrganizationKindCollege        OrganizationKind = "college"
+	OrganizationKindOther          OrganizationKind = "other"
+)
+
+// IsValidOrganizationKind informa se kind pertence à lista fixa suportada.
+func IsValidOrganizationKind(kind OrganizationKind) bool {
+	switch kind {
+	case OrganizationKindUniversity,
+		OrganizationKindResearchCenter,
+		OrganizationKindInstitute,
+		OrganizationKindCollege,
+		OrganizationKindOther:
+		return true
+	default:
+		return false
+	}
 }
 
-// Department é um departamento vinculado a uma instituição.
-type Department struct {
-	ID            uuid.UUID
-	InstitutionID uuid.UUID
-	Name          string
-	CreatedAt     time.Time
-	UpdatedAt     *time.Time
+// Organization é uma organização cadastrada (universidade, centro de pesquisa,
+// instituto, faculdade ou outro).
+type Organization struct {
+	ID          uuid.UUID
+	Kind        OrganizationKind
+	Name        string
+	Acronym     string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   *time.Time
 }
 
-// AcademicTerm é um período letivo do calendário de uma instituição.
+// OrganizationalUnit é uma unidade hierárquica vinculada a uma organização e a
+// um tipo do catálogo da própria organização.
+type OrganizationalUnit struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	ParentID       *uuid.UUID
+	TypeID         uuid.UUID
+	Name           string
+	Acronym        string
+	Description    string
+	CreatedAt      time.Time
+	UpdatedAt      *time.Time
+}
+
+// OrganizationalUnitType é um tipo configurável do catálogo de uma
+// organização. Level é derivado da cadeia de ParentTypeID: tipos raiz têm
+// nível 1.
+type OrganizationalUnitType struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	ParentTypeID   *uuid.UUID
+	Name           string
+	Level          int
+	CreatedAt      time.Time
+	UpdatedAt      *time.Time
+}
+
+// AcademicTerm é um período letivo do calendário de uma organização.
 // year + term identificam, por exemplo, 2026/1.
 type AcademicTerm struct {
-	ID            uuid.UUID
-	InstitutionID uuid.UUID
-	Year          int
-	Term          int
-	Name          string
-	StartsOn      time.Time
-	EndsOn        time.Time
-	CreatedAt     time.Time
-	UpdatedAt     *time.Time
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Year           int
+	Term           int
+	Name           string
+	StartsOn       time.Time
+	EndsOn         time.Time
+	CreatedAt      time.Time
+	UpdatedAt      *time.Time
 }
 
 // Availability descreve a disponibilidade de orientação de TCC de um professor
@@ -66,14 +115,14 @@ type AvailabilityPatch struct {
 	Notes          *string
 }
 
-// Professor é um docente vinculado a um departamento.
+// Professor é um docente vinculado a uma unidade organizacional.
 type Professor struct {
-	ID             uuid.UUID
-	DepartmentID   uuid.UUID
-	FullName       string
-	Availabilities []Availability
-	CreatedAt      time.Time
-	UpdatedAt      *time.Time
+	ID                   uuid.UUID
+	OrganizationalUnitID uuid.UUID
+	FullName             string
+	Availabilities       []Availability
+	CreatedAt            time.Time
+	UpdatedAt            *time.Time
 }
 
 // Theme é um tema de TCC cadastrado por um professor.
@@ -87,14 +136,43 @@ type Theme struct {
 	UpdatedAt   *time.Time
 }
 
-// InstitutionCreate são os dados aceitos na criação de uma instituição.
-type InstitutionCreate struct {
-	Name string
+// OrganizationCreate são os dados aceitos na criação de uma organização.
+type OrganizationCreate struct {
+	Kind        OrganizationKind
+	Name        string
+	Acronym     string
+	Description string
 }
 
-// InstitutionPatch são os campos opcionais da atualização de uma instituição.
-type InstitutionPatch struct {
+// OrganizationPatch são os campos opcionais da atualização de uma organização.
+type OrganizationPatch struct {
+	Kind        *OrganizationKind
+	Name        *string
+	Acronym     *string
+	Description *string
+}
+
+// OrganizationalUnitCreate são os dados aceitos na criação de uma unidade
+// organizacional.
+type OrganizationalUnitCreate struct {
+	TypeID      uuid.UUID
+	ParentID    *uuid.UUID
+	Name        string
+	Acronym     string
+	Description string
+}
+
+// OrganizationalUnitPatch são os campos opcionais da atualização de uma
+// unidade organizacional. Nesta entrega apenas Name é alterável.
+type OrganizationalUnitPatch struct {
 	Name *string
+}
+
+// OrganizationalUnitTypeCreate são os dados aceitos na criação de um tipo de
+// unidade organizacional.
+type OrganizationalUnitTypeCreate struct {
+	Name         string
+	ParentTypeID *uuid.UUID
 }
 
 // AcademicTermCreate são os dados aceitos na criação de um período letivo.
@@ -115,28 +193,18 @@ type AcademicTermPatch struct {
 	EndsOn   *time.Time
 }
 
-// DepartmentCreate são os dados aceitos na criação de um departamento.
-type DepartmentCreate struct {
-	Name string
-}
-
-// DepartmentPatch são os campos opcionais da atualização de um departamento.
-type DepartmentPatch struct {
-	Name *string
-}
-
 // ProfessorCreate são os dados aceitos na criação de um professor.
 type ProfessorCreate struct {
-	DepartmentID uuid.UUID
-	FullName     string
-	Availability *AvailabilityPatch
+	OrganizationalUnitID uuid.UUID
+	FullName             string
+	Availability         *AvailabilityPatch
 }
 
 // ProfessorPatch são os campos opcionais da atualização de um professor.
 type ProfessorPatch struct {
-	DepartmentID *uuid.UUID
-	FullName     *string
-	Availability *AvailabilityPatch
+	OrganizationalUnitID *uuid.UUID
+	FullName             *string
+	Availability         *AvailabilityPatch
 }
 
 // ThemeCreate são os dados aceitos na criação de um tema.
