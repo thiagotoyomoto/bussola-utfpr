@@ -1,0 +1,30 @@
+PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
+PREFIX vivo:    <http://vivoweb.org/ontology/core#>
+PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
+PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?professor ?name ?sortName
+WHERE {
+    GRAPH <urn:bussola:search> {
+        ?professor a vivo:FacultyMember ;
+                   foaf:name ?name .
+
+        OPTIONAL { ?professor bussola:normalizedName ?normalizedName . }
+        BIND(LCASE(STR(COALESCE(?normalizedName, ?name))) AS ?sortName)
+
+        VALUES ?term {
+            <urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-333333333333>
+        }
+        FILTER NOT EXISTS {
+            ?professor vivo:relatedBy ?availability .
+            ?availability a bussola:AdvisingAvailability ;
+                          bussola:isAvailable true ;
+                          bussola:forAcademicTerm ?term .
+        }
+    }
+}
+ORDER BY ?sortName ?professor
+LIMIT 20
+OFFSET 0

@@ -1,0 +1,35 @@
+PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
+PREFIX vivo:    <http://vivoweb.org/ontology/core#>
+PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
+PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?professor ?name ?organization ?organizationName ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL
+WHERE {
+    GRAPH <urn:bussola:search> {
+        VALUES ?professor {
+            <urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60>
+        }
+
+        ?professor foaf:name ?name .
+
+        OPTIONAL {
+            ?professor bussola:facultyMemberIn ?organization .
+            ?organization rdfs:label ?organizationName .
+            OPTIONAL {
+                ?organization bussola:organizationalUnitOf* ?institution .
+                ?institution rdfs:label ?institutionName .
+                FILTER NOT EXISTS { ?institution bussola:organizationalUnitOf ?parent . }
+            }
+        }
+
+        OPTIONAL {
+            ?professor bussola:hasKnowledgeArea ?area .
+            OPTIONAL { ?area skos:prefLabel ?areaName . }
+            OPTIONAL { ?area skos:notation ?areaPath . }
+        }
+
+        OPTIONAL { ?professor bussola:lattesURL ?lattesURL . }
+    }
+}

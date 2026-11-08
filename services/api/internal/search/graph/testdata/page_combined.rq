@@ -1,0 +1,49 @@
+PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
+PREFIX vivo:    <http://vivoweb.org/ontology/core#>
+PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
+PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?professor ?name ?sortName
+WHERE {
+    GRAPH <urn:bussola:search> {
+        ?professor a vivo:FacultyMember ;
+                   foaf:name ?name .
+
+        OPTIONAL { ?professor bussola:normalizedName ?normalizedName . }
+        BIND(LCASE(STR(COALESCE(?normalizedName, ?name))) AS ?sortName)
+
+        FILTER(CONTAINS(?sortName, "joao"))
+
+        VALUES ?selectedArea {
+            <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-111111111111>
+            <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-222222222222>
+        }
+        ?professor bussola:hasKnowledgeArea ?area .
+        ?area skos:broader* ?selectedArea .
+
+        ?professor bussola:facultyMemberIn ?memberUnit .
+
+        VALUES ?institution { <urn:bussola:organization:018f4f2a-3c1b-7d2e-9a4f-000000000001> }
+        ?memberUnit bussola:organizationalUnitOf* ?institution .
+        FILTER NOT EXISTS { ?institution bussola:organizationalUnitOf ?parent . }
+
+        VALUES ?organization {
+            <urn:bussola:organization:018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb>
+            <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb>
+        }
+        ?memberUnit bussola:organizationalUnitOf* ?organization .
+
+        VALUES ?term {
+            <urn:bussola:academic-term:018f4f2a-3c1b-7d2e-9a4f-333333333333>
+        }
+        ?professor vivo:relatedBy ?availability .
+        ?availability a bussola:AdvisingAvailability ;
+                      bussola:isAvailable true ;
+                      bussola:forAcademicTerm ?term .
+    }
+}
+ORDER BY ?sortName ?professor
+LIMIT 10
+OFFSET 10
