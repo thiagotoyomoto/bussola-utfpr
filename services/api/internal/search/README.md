@@ -1,19 +1,10 @@
 # Módulo `search`
 
-Busca pública e multicritério de docentes, consultando a visão materializada
-`urn:bussola:search` no Fuseki.
+Busca pública e multicritério de docentes. O módulo consulta a visão
+materializada `urn:bussola:search` no Fuseki e expõe `GET /search` no mesmo
+`http.ServeMux` dos demais módulos da API.
 
-## Rota
-
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/search` | Busca docentes por nome, área de conhecimento, disponibilidade, instituição e organização |
-
-A rota é pública, sem autenticação (RF-05) e devolve
-`{ "metadata": { "total", "page", "page_size" }, "data": [...] }`. O contrato
-completo de parâmetros, resposta e erros será documentado nas próximas tasks.
-
-## Estrutura
+O módulo segue a arquitetura modular do serviço:
 
 ```text
 search.go              # composição: Module, New, Register
@@ -22,13 +13,157 @@ domain/
   entities.go          # Filters, Professor, Organization, KnowledgeArea, Page, Result
   errors.go            # ErrInvalidInput, ErrUnavailable, ErrTimeout
   ports.go             # Graph (interface de consulta)
-graph/                 # adapter Fuseki (task 04)
-app/                   # normalização e caso de uso (task 05)
-transport/             # handler HTTP GET /search (task 06)
+app/
+  normalize.go         # normalizePersonName (minúsculas, sem acentos, espaços colapsados)
+  service.go           # validação, normalização e orquestração da porta Graph
+graph/
+  fuseki.go            # cliente HTTP SPARQL (POST, Basic Auth, timeout, limite de corpo)
+  query.go             # builder das consultas (período, total, página, detalhes)
+  result.go            # decoder do SPARQL Results JSON e agrupamento em Go
+  integration_test.go  # teste opcional contra Fuseki real (TEST_FUSEKI_URL)
+transport/
+  handler.go           # GET /search
 ```
 
 O módulo não acessa o Postgres e não importa `registry` ou `lattes`. A
 integração acontece exclusivamente pelo grafo.
+
+## Rota
+
+| Método | Rota | Autenticação |
+|---|---|---|
+| `GET` | `/search` | pública, sem sessão ou permissão (RF-05) |
+
+A rota é registrada como `mux.HandleFunc("GET /search", ...)`.
+
+### Parâmetros
+
+| Nome | Tipo | Repetível | Obrigatório | Semântica |
+|---|---|---|---|---|
+| `name` | string | não | não | Parte do nome; busca por substring, sem diferenciar maiúsculas/minúsculas e, com `bussola:normalizedName`, sem diferenciar acentos. |
+| `knowledge_area` | UUID | sim | não | Área de conhecimento; valores repetidos são combinados com **OR** e cada área inclui suas descendentes. Máximo de 20 valores. |
+| `available` | boolean | não | não | `true` filtra professores disponíveis no período considerado; `false` inclui disponibilidade falsa explícita **ou** ausência de registro no período; ausente não filtra. |
+| `institution` | UUID | não | não | Organização raiz (instituição); inclui a própria organização e todas as unidades descendentes. |
+| `organization` | UUID | não | não | Organização ou unidade em qualquer nível; inclui a própria unidade e suas descendentes. |
+| `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
+| `page_size` | inteiro | não | não | Itens por página, entre `1` e `SEARCH_PAGE_SIZE_MAX`. Default: `20`. |
+
+Regras de combinação e validação:
+
+- Parâmetros diferentes são combinados com **AND**; `knowledge_area` repetido
+  é combinado com **OR**.
+- `institution` e `organization` podem ser usados juntos: o professor precisa
+  satisfazer as duas árvores.
+- `knowledge_area`, `institution` e `organization` aceitam apenas UUIDs
+  canônicos. IRIs, slugs, caminhos e texto livre retornam `400`.
+- `name` vazio ou só com espaços é ignorado; o valor é limitado a 200
+  caracteres e caracteres de controle são removidos.
+- Parâmetros não repetíveis (`name`, `available`, `institution`,
+  `organization`, `page`, `page_size`) rejeitam repetição com `400`.
+- Parâmetros desconhecidos são ignorados nesta versão.
+- `page` deve ser `>= 1`; `page_size` deve estar entre `1` e
+  `SEARCH_PAGE_SIZE_MAX`. Valores fora da faixa retornam `400`.
+
+### Resposta
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+```
+
+```json
+{
+  "metadata": {
+    "total": 1,
+    "page": 1,
+    "page_size": 20
+  },
+  "data": [
+    {
+      "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60",
+      "name": "Maria Silva",
+      "organizations": [
+        {
+          "id": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb",
+          "name": "Departamento de Informática",
+          "institution_id": "018f4f2a-3c1b-7d2e-9a4f-000000000001",
+          "institution_name": "Universidade Tecnológica Federal do Paraná"
+        }
+      ],
+      "knowledge_areas": [
+        {
+          "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111",
+          "name": "Engenharia de Software",
+          "path": "ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software"
+        }
+      ],
+      "available": true,
+      "max_students": 3,
+      "lattes_url": "http://lattes.cnpq.br/1234567890123456"
+    }
+  ]
+}
+```
+
+Campos:
+
+- `metadata.total`: total de professores distintos que satisfazem os filtros.
+- `metadata.page` e `metadata.page_size`: paginação efetivamente usada.
+- `data`: sempre um array; `[]` quando não há resultados (nunca `404`).
+- `available`: `true`, `false` ou `null`. `null` significa que não há registro
+  de disponibilidade no período considerado — por exemplo, um professor
+  retornado por `available=false` que nunca registrou disponibilidade.
+- `max_students`: `null` quando não há disponibilidade registrada.
+- `organizations`: lista para suportar mais de um vínculo; cada item traz a
+  unidade (`id`/`name`) e a organização raiz
+  (`institution_id`/`institution_name`).
+- `knowledge_areas`: todas as áreas vinculadas ao professor no grafo.
+- `lattes_url`: opcional; omitido quando não existe no grafo.
+
+Ordenação: nome normalizado ascendente (`bussola:normalizedName`, com fallback
+para `LCASE(foaf:name)`) e, como desempate estável, o IRI/UUID do professor.
+Isso evita repetir ou pular registros na paginação quando há nomes iguais.
+
+### Erros
+
+Corpo:
+
+```json
+{ "error": "mensagem" }
+```
+
+| Status | Quando |
+|---|---|
+| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; parâmetro não repetível repetido; mais de 20 áreas. |
+| `503 Service Unavailable` | Fuseki indisponível, credenciais inválidas, resposta malformada ou status 5xx do grafo. |
+| `504 Gateway Timeout` | Timeout da consulta SPARQL ou do cliente HTTP. |
+| `500 Internal Server Error` | Erro inesperado ou consulta rejeitada pelo Fuseki por bug interno. |
+
+Apenas erros de entrada expõem a mensagem detalhada; indisponibilidade,
+timeout e erros inesperados devolvem a mensagem padrão do status HTTP.
+
+## Exemplos `curl`
+
+```bash
+# Nome + múltiplas áreas (OR)
+curl --get 'http://localhost:8080/search' \
+  --data-urlencode 'name=maria' \
+  --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-111111111111' \
+  --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-222222222222'
+
+# Somente professores disponíveis
+curl --get 'http://localhost:8080/search' --data-urlencode 'available=true'
+
+# Professores indisponíveis ou sem registro no período
+curl --get 'http://localhost:8080/search' --data-urlencode 'available=false'
+
+# Instituição + organização + paginação
+curl --get 'http://localhost:8080/search' \
+  --data-urlencode 'institution=018f4f2a-3c1b-7d2e-9a4f-000000000001' \
+  --data-urlencode 'organization=018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa' \
+  --data-urlencode 'page=1' \
+  --data-urlencode 'page_size=20'
+```
 
 ## Configuração
 
@@ -44,12 +179,129 @@ integração acontece exclusivamente pelo grafo.
 | `SEARCH_ACADEMIC_TERM` | vazio | não |
 
 `ConfigFromEnv` falha no boot apenas para configuração estruturalmente
-inválida (URL, timeout, paginação, grafo, período ou credencial ausente). O
-módulo não faz ping no Fuseki durante a inicialização: se o grafo estiver fora
-do ar, a API sobe normalmente e `/search` responde `503`.
+inválida: URL inválida, timeout `<= 0`, paginação fora da faixa, grafo fora do
+prefixo `urn:bussola:`, período que não seja UUID ou credencial ausente quando
+`SEARCH_FUSEKI_USERNAME` está definido. O módulo **não** faz ping no Fuseki no
+boot: uma indisponibilidade do grafo não impede a API de subir e é devolvida
+como `503` em `/search`.
 
-## Estado atual
+`FUSEKI_SERVICE_PASSWORD` é reaproveitada do container Fuseki para não manter o
+mesmo segredo em duas variáveis. O `.env.example` traz um valor de exemplo
+(`change-me-service`) para desenvolvimento.
 
-Esqueleto da task 02. A rota já está registrada e devolve `200` com
-`metadata` padrão e `data: []`; a implementação do cliente Fuseki, da
-normalização/caso de uso e do parse dos filtros fica para as tasks seguintes.
+`SEARCH_ACADEMIC_TERM` (UUID de `urn:bussola:academic-term:<uuid>`) sobrepõe a
+resolução automática do período letivo. Sem override, o adapter usa o(s)
+período(s) vigente(s) — comparando o instante atual com
+`vivo:start`/`vivo:end` — e, se não houver nenhum, o período mais recente por
+`bussola:academicYear` e `bussola:termNumber`. A consulta usa um literal
+`xsd:dateTime` derivado de um relógio injetável, não `NOW()`.
+
+## Contrato do grafo
+
+O módulo consulta exclusivamente a visão materializada:
+
+```text
+urn:bussola:search
+```
+
+IRIs canônicos (UUID da entidade como sufixo):
+
+```text
+urn:bussola:professor:<uuid>
+urn:bussola:organization:<uuid>
+urn:bussola:organizational-unit:<uuid>
+urn:bussola:knowledge-area:<uuid>
+urn:bussola:academic-term:<uuid>
+urn:bussola:availability:<uuid>
+```
+
+A hierarquia organizacional usa `bussola:organizationalUnitOf` (filho → pai) e
+é percorrida com o caminho de propriedade `bussola:organizationalUnitOf*`. A
+hierarquia de áreas usa `skos:broader` e é percorrida com
+`skos:broader* ?areaSelecionada`: a área selecionada inclui suas descendentes.
+A disponibilidade usa `bussola:AdvisingAvailability`,
+`bussola:forAcademicTerm`, `bussola:isAvailable` e `bussola:maxStudents`.
+
+Estratégia de consulta (até quatro idas ao Fuseki):
+
+1. resolução do período letivo (quando não há override);
+2. total de professores distintos;
+3. IRIs da página, ordenados por nome;
+4. detalhes da página via `VALUES ?professor`, agrupados em Go.
+
+A query de `available=false` usa `FILTER NOT EXISTS` para o registro
+verdadeiro, incluindo professores sem registro. O adapter não faz retry e
+limita a resposta do Fuseki a 10 MiB.
+
+### Fixture e teste de integração
+
+A fixture `data/examples/search.ttl` cobre organização raiz, dois níveis de
+unidades, três professores, duas áreas (uma filha da outra), dois períodos
+letivos, um professor sem disponibilidade e Lattes URL presente/ausente. Ela
+deve ser carregada **somente** em um grafo temporário (nunca em
+`urn:bussola:search`):
+
+```bash
+curl --fail --silent --show-error \
+  -u "service:${FUSEKI_SERVICE_PASSWORD}" \
+  -X PUT \
+  -H "Content-Type: text/turtle" \
+  --data-binary @data/examples/search.ttl \
+  "http://localhost:3030/bussola/data?graph=urn:bussola:test-search"
+
+curl --fail --silent --show-error \
+  -u "service:${FUSEKI_SERVICE_PASSWORD}" \
+  -X DELETE \
+  "http://localhost:3030/bussola/data?graph=urn:bussola:test-search"
+```
+
+O teste de integração é opcional e é pulado sem `TEST_FUSEKI_URL`. Ele carrega
+a fixture via Graph Store Protocol no grafo `urn:bussola:test-search`, fixa o
+período `2026/2` e remove o grafo ao final:
+
+```bash
+cd services/api
+
+TEST_FUSEKI_URL='http://localhost:3030/bussola' \
+  FUSEKI_SERVICE_PASSWORD='change-me-service' \
+  go test ./internal/search/graph -run TestFusekiIntegration -v
+```
+
+As credenciais podem ser informadas por `TEST_FUSEKI_USERNAME`/
+`TEST_FUSEKI_PASSWORD` ou, por fallback, `SEARCH_FUSEKI_USERNAME`/
+`FUSEKI_SERVICE_PASSWORD`. Sem senha, o teste tenta acesso anônimo e é pulado
+se o Fuseki exigir autenticação.
+
+## Testes
+
+```bash
+cd services/api
+
+go test ./...
+go test -race ./...
+go vet ./...
+```
+
+Os testes unitários cobrem normalização de nome, validação de filtros e
+paginação, golden files das consultas SPARQL, escape de literais, decoder do
+SPARQL Results JSON, cliente Fuseki com `httptest` (Basic Auth, status, timeout,
+cancelamento e limite de corpo) e o handler HTTP.
+
+## Limitações e próximos passos
+
+- **Materialização:** a visão `urn:bussola:search` é produzida por um pipeline
+  externo, fora do escopo deste módulo. Sem ele, o endpoint fica vazio em
+  produção; a fixture cobre apenas desenvolvimento e testes.
+- **Nome sem acento:** dados antigos sem `bussola:normalizedName` usam o
+  fallback `LCASE(foaf:name)` e não garantem busca sem acentos. A visão
+  materializada deve preencher o campo.
+- **Cache e rate limiting:** não implementados no MVP. O endpoint é público e
+  deve ser reavaliado após medição de carga e abuso.
+- **Busca textual livre, semântica, embeddings, BM25 e re-ranking**
+  (RF-06/RF-07) e métricas/histórico de consultas (RF-10/RF-11) estão fora do
+  escopo desta entrega.
+- **Múltiplos vínculos e múltiplos períodos vigentes:** a resposta já suporta
+  listas de organizações e áreas; o filtro considera todos os períodos vigentes
+  e a exibição usa o mais recente. A regra de produto ainda deve ser validada.
+- **Readiness:** `/readyz` continua verificando apenas o Postgres. Uma checagem
+  do Fuseki pode ser adicionada depois sem alterar o contrato HTTP.
