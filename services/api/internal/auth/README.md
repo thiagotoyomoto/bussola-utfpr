@@ -1,34 +1,121 @@
 # Módulo `auth`
 
-Login OIDC com Google, desenhado para aceitar outros provedores sem mudar o
-caso de uso.
+Autenticação com duas entradas que compartilham a mesma sessão server-side:
+
+- OIDC com Google (`/auth/google/*`), desenhado para aceitar outros provedores
+  sem mudar o caso de uso;
+- e-mail e senha para contas **provisionadas por administrador**
+  (`POST /auth/password/login`), sem auto-cadastro.
+
+Endpoints autenticados aceitam cookie de sessão (`scs`) ou
+`Authorization: Bearer <api_key>` (API Keys administrativas).
 
 ## Rotas
 
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/auth/{provider}/login` | Gera `state`/`nonce`/PKCE e redireciona ao provedor |
-| `GET` | `/auth/{provider}/callback` | Troca o `code`, valida o `id_token`, faz upsert e cria a sessão |
-| `GET` | `/auth/me` | Retorna o usuário da sessão |
-| `POST` | `/auth/logout` | Destrói a sessão |
+| Método | Rota | Autenticação | Descrição |
+|---|---|---|---|
+| `GET` | `/auth/{provider}/login` | pública | Gera `state`/`nonce`/PKCE e redireciona ao provedor |
+| `GET` | `/auth/{provider}/callback` | pública | Troca o `code`, valida o `id_token`, faz upsert e cria a sessão |
+| `POST` | `/auth/password/login` | pública | Autentica conta local; `200` com o usuário ou `401` genérico |
+| `GET` | `/auth/me` | cookie ou Bearer | Retorna o usuário autenticado |
+| `POST` | `/auth/logout` | cookie | Destrói a sessão |
+| `POST` | `/auth/admin/api-key` | cookie ou Bearer | Emite uma API Key; o segredo aparece **uma única vez** |
+| `GET` | `/auth/admin/api-key` | cookie ou Bearer | Lista as keys do usuário, sem hash nem segredo |
+| `DELETE` | `/auth/admin/api-key/{id}` | cookie ou Bearer | Revoga (soft-delete) uma key do próprio usuário |
 
 Para Google: `/auth/google/login` e `/auth/google/callback`.
+
+`POST /auth/password/login` só é registrado quando `AUTH_PASSWORD_ENABLED=true`.
+As rotas `/auth/admin/api-key*` só existem quando o módulo recebe um
+`domain.ApiKeyRepository` (no `cmd/api`, o store Postgres). Google continua
+**obrigatório** nesta etapa: o módulo exige ao menos um provedor.
+
+### Login com e-mail e senha
+
+```http
+POST /auth/password/login
+Content-Type: application/json
+Cache-Control: no-store
+
+{"email":"admin@utfpr.edu.br","password":"<senha>"}
+```
+
+Sucesso (`200`) devolve o mesmo corpo mínimo de `/auth/me` e cria a sessão via
+`scs` (com `RenewToken` anti-fixation):
+
+```json
+{"id":"...","email":"admin@utfpr.edu.br","name":"Admin"}
+```
+
+Falhas:
+
+- `400` para JSON inválido, mais de um valor JSON no corpo, e-mail vazio ou
+  senha vazia;
+- `401` **genérico** (`{"error":"Unauthorized"}`) para e-mail inexistente,
+  conta sem senha, senha incorreta ou e-mail fora da política. O motivo nunca é
+  revelado e **nenhuma sessão é criada** na falha.
+
+O e-mail é normalizado com `lower(trim(email))`; a política `@utfpr.edu.br`
+(e subdomínios) continua valendo. Contas locais são criadas por administrador e
+consideradas verificadas.
+
+### API Keys administrativas
+
+As keys são destinadas a usuários de e-mail/senha, que por convenção de uso são
+`admin` e costumam ser acessados por outras interfaces, não pelo login do
+front-end. O vínculo é apenas `admin_api_keys.user_id -> users(id)`; **não há
+constraint de perfil no banco nem escopos por key** — a key herda o acesso do
+usuário dono.
+
+Criação (`POST /auth/admin/api-key`, `201`):
+
+```json
+{"name":"integracao","description":"opcional","expires_at":null}
+```
+
+- `name` é obrigatório (trim; vazio → `400`);
+- `description` e `expires_at` aceitam `null`; sem `expires_at` a key não expira;
+- a resposta inclui `token` (formato `bussola_<base64url>`), exibido **somente
+  nessa resposta**;
+- o banco guarda apenas o SHA-256 (`token_hash`) e um prefixo curto
+  (`token_prefix`) para identificação;
+- somente contas locais com senha podem emitir keys; usuário autenticado apenas
+  por Google recebe `403`.
+
+Listagem (`GET /auth/admin/api-key`, `200`):
+
+```json
+{"api_keys":[{"id":"...","name":"integracao","description":"opcional","token_prefix":"bussola_ab12cd34","expires_at":null,"revoked_at":null,"created_at":"...","last_used_at":null}]}
+```
+
+A listagem inclui revogadas (histórico) e **nunca** expõe `token_hash` nem o
+segredo. Revogação (`DELETE /auth/admin/api-key/{id}`, `204`) é idempotente e
+só atinge keys do próprio usuário; key de outro dono ou inexistente responde
+`404`.
+
+O middleware de autenticação tenta `Authorization: Bearer` **antes** do cookie.
+Se o cabeçalho estiver presente, ele precisa ser uma key válida: key
+desconhecida, expirada (`expires_at` no passado) ou revogada
+(`revoked_at` preenchido) responde `401` genérico, **sem fallback** para o
+cookie. `last_used_at` é atualizado no uso bem-sucedido.
 
 ## Camadas
 
 ```text
-domain/      User, Identity, erros e portas (interfaces)
-app/         Service: Begin/Complete/CurrentUser/Logout (só depende de domain)
+domain/      User, Identity, ApiKey, erros e portas (interfaces)
+app/         Service (login OIDC/senha) e ApiKeyService (Bearer/gestão)
 provider/    Registry + OIDC genérico (Google é configuração)
 policy/      EmailDomains (@utfpr.edu.br e subdomínios)
-session/     SessionManager com scs + pgxstore (tabela `sessions` no Postgres)
-store/       UserRepository Postgres (users + user_identities)
-transport/   Handlers HTTP, cookies e redirects
+hash/        Argon2id (PHC) atrás de domain.PasswordHasher
+provision/   Provisionamento administrativo de contas locais
+session/     SessionManager com scs + pgxstore (tabela `sessions`)
+store/       Postgres: users, user_identities, user_passwords e admin_api_keys
+transport/   Handlers HTTP, middleware Bearer, cookies e redirects
 ```
 
 A dependência aponta sempre para dentro: `transport` → `app` → `domain`.
-`provider`, `store` e `session` implementam portas de `domain`; `app` não conhece
-nenhum deles.
+`provider`, `hash`, `provision`, `store` e `session` implementam portas de
+`domain`; `app` não conhece nenhum deles.
 
 ## Como adicionar outro provedor
 
@@ -58,9 +145,24 @@ module, err := auth.New(ctx, cfg, users, sessions, meuProvider)
 ## Identidade
 
 - `users` é a identidade local (`id`, `email`, `name`, `picture_url`).
-- `user_identities` guarda o vínculo `(provider, provider_user_id)`.
+- `user_identities` guarda o vínculo `(provider, provider_user_id)` do OIDC.
+- `user_passwords` guarda o hash Argon2id de contas locais (1:1 com `users`).
+  Contas Google simplesmente não têm linha nessa tabela.
 - No Google, `provider_user_id` é o claim **`sub`**; o e-mail é apenas um
   snapshot e não serve como chave de login.
+- `admin_api_keys` guarda as API Keys (`token_hash`, `token_prefix`,
+  `expires_at`, `revoked_at`, `last_used_at`), ligadas por FK a `users`.
+
+## Senhas
+
+- Algoritmo Argon2id com parâmetros OWASP por padrão: memória 64 MiB (`65536`
+  KiB), 3 iterações, paralelismo 4, salt de 16 bytes e chave de 32 bytes.
+- O hash é persistido no formato PHC
+  (`$argon2id$v=19$m=65536,t=3,p=4$<salt>$<key>`); a verificação usa
+  `crypto/subtle` e devolve um erro genérico.
+- A senha em claro existe apenas em memória durante o provisionamento/login e
+  nunca é logada.
+- Complexidade mínima no provisionamento: **12 caracteres** (runas).
 
 ## Sessão
 
@@ -72,7 +174,8 @@ A sessão é server-side no Postgres, via `scs` + `pgxstore`:
 - `Cookie.Persist=false`: cookie de navegador (sem `Expires`/`Max-Age`); o
   "lembrar de mim" fica para a fase de remember-me;
 - `RenewToken` no login (anti-fixation) e `Destroy` no logout;
-- o middleware `sessions.LoadAndSave` envolve o mux inteiro em `cmd/api`.
+- o middleware `sessions.LoadAndSave` envolve o mux inteiro em `cmd/api`;
+- login Google e login por senha compartilham a mesma sessão/cookie.
 
 O `pgxstore` mantém um goroutine de limpeza de sessões expiradas (5 min);
 `SCS.Close()` o encerra no shutdown.
@@ -96,10 +199,22 @@ O `pgxstore` mantém um goroutine de limpeza de sessões expiradas (5 min);
 | `AUTH_SESSION_COOKIE_SECURE` | `false` |
 | `AUTH_PROVIDER_GOOGLE_CLIENT_ID` | obrigatório |
 | `AUTH_PROVIDER_GOOGLE_CLIENT_SECRET` | obrigatório |
+| `AUTH_PASSWORD_ENABLED` | `true` |
+| `AUTH_PASSWORD_ARGON2_MEMORY` | `65536` (KiB; 64 MiB) |
+| `AUTH_PASSWORD_ARGON2_TIME` | `3` (iterações) |
+| `AUTH_PASSWORD_ARGON2_THREADS` | `4` (paralelismo) |
 
-`APP_BASE_URL` não é mais lida do ambiente; é montada como
-`HTTP_SCHEMA + "://" + HTTP_DOMAIN + ":" + HTTP_PORT + HTTP_PREFIX`.
-O domínio de e-mail permitido é fixo em `utfpr.edu.br` no composition root.
+Observações:
+
+- `AUTH_PROVIDER_GOOGLE_CLIENT_ID`/`SECRET` continuam **obrigatórios** mesmo com
+  o login por senha habilitado.
+- O `cmd/api` lê os `AUTH_PASSWORD_ARGON2_*` ao montar o hasher; a verificação
+  usa os parâmetros gravados no próprio hash PHC. O provisionamento
+  (`cmd/auth-passwd`) grava com os defaults OWASP. Mudar as variáveis não
+  invalida hashes existentes.
+- `APP_BASE_URL` não é mais lida do ambiente; é montada como
+  `HTTP_SCHEMA + "://" + HTTP_DOMAIN + ":" + HTTP_PORT + HTTP_PREFIX`.
+- O domínio de e-mail permitido é fixo em `utfpr.edu.br` no composition root.
 
 ### Arquivo `.env`
 
@@ -120,19 +235,194 @@ set +a
 cd services/api && go run ./cmd/api
 ```
 
-## Limitações atuais
+## Provisionamento administrativo
 
-- O cookie de pending login (state/nonce/verifier) não é assinado; ele é
-  `HttpOnly`, `SameSite=Lax`, curto (5 min) e `Secure` quando configurado.
-- `POST /auth/logout` não tem CSRF token (impacto baixo, mas deve entrar no
-  hardening).
-- Testes de integração com Postgres real ainda não existem; `store` e `session`
-  devem ser cobertos com Testcontainers.
+Não existe auto-cadastro: contas de e-mail/senha são criadas ou atualizadas por
+um administrador com o comando `cmd/auth-passwd` (recipe `passwd`).
+
+```bash
+# interativo: pede a senha sem eco e confirma
+just api passwd admin@utfpr.edu.br
+
+# define também o nome exibido
+just api passwd admin@utfpr.edu.br "Admin"
+
+# automação: a primeira linha do STDIN é a senha
+printf '%s\n' "$SENHA" | just api passwd admin@utfpr.edu.br
+```
+
+Comportamento:
+
+- o e-mail é obrigatório, normalizado para minúsculas e validado contra a
+  política `utfpr.edu.br`;
+- a senha é sempre lida do STDIN (nunca por flag), deve ter no mínimo 12
+  caracteres e não é logada;
+- se o usuário não existir, ele é criado; se existir, o hash é atualizado. A
+  operação é idempotente;
+- contas locais são consideradas verificadas e, por convenção de uso, são
+  `admin`; não há tabela/constraint de perfil nesta etapa;
+- uso direto: `go run ./cmd/auth-passwd --email <email> [--name <nome>] [--dsn <dsn>]`.
+  Sem `--dsn`, o comando usa `DATABASE_URL` ou `DATABASE_DEFAULT_*`.
+
+## Verificação fim a fim (`curl`)
+
+Pré-requisitos: Postgres no ar, migrations aplicadas e API rodando.
+
+```bash
+podman-compose up -d postgresql      # ou docker compose up -d postgresql
+just api migrate up                   # aplica até a 0022
+just api passwd admin@utfpr.edu.br    # informe uma senha com 12+ caracteres
+just api run                          # em outro terminal
+```
+
+Nos comandos abaixo, ajuste `API`, `EMAIL` e a senha:
+
+```bash
+API=http://localhost:8080
+EMAIL=admin@utfpr.edu.br
+COOKIE=/tmp/bussola.cookies
+```
+
+### AC1 — login por senha + `/auth/me` com cookie
+
+```bash
+curl -i -c "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"<senha>\"}" \
+  "$API/auth/password/login"          # 200 + Set-Cookie: bussola_session
+
+curl -i -b "$COOKIE" "$API/auth/me"   # 200 com id/email/name
+```
+
+### AC2 — credencial inválida retorna `401` genérico
+
+```bash
+# senha errada
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"errada\"}" \
+  "$API/auth/password/login"          # 401
+
+# e-mail inexistente: mesma resposta, sem enumerar
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"nao-existe@utfpr.edu.br","password":"errada"}' \
+  "$API/auth/password/login"          # 401
+```
+
+Confirme também que a falha não cria sessão (nenhum `Set-Cookie` de sessão na
+resposta).
+
+### AC8/AC9 — Bearer válido, inválido, expirado e revogado
+
+```bash
+KEY_JSON=$(curl -sS -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"teste-e2e","description":"verificação"}' \
+  "$API/auth/admin/api-key")
+TOKEN=$(printf '%s' "$KEY_JSON" | jq -r .token)
+KEY_ID=$(printf '%s' "$KEY_JSON" | jq -r .id)
+
+# AC8: Bearer válido sem cookie
+curl -i -H "Authorization: Bearer $TOKEN" "$API/auth/me"   # 200
+
+# AC9: token desconhecido
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H 'Authorization: Bearer bussola_invalida' "$API/auth/me"  # 401
+
+# AC9: token expirado (a criação aceita expires_at no passado)
+EXPIRED_JSON=$(curl -sS -b "$COOKIE" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"expirada","expires_at":"2020-01-01T00:00:00Z"}' \
+  "$API/auth/admin/api-key")
+EXPIRED_TOKEN=$(printf '%s' "$EXPIRED_JSON" | jq -r .token)
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer $EXPIRED_TOKEN" "$API/auth/me"   # 401
+
+# listagem não expõe hash/segredo
+curl -sS -b "$COOKIE" "$API/auth/admin/api-key" | jq
+
+# AC9: revogada (soft-delete) deixa de autenticar
+curl -i -X DELETE -b "$COOKIE" "$API/auth/admin/api-key/$KEY_ID"  # 204
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer $TOKEN" "$API/auth/me"                 # 401
+```
+
+### Logout
+
+```bash
+curl -i -X POST -b "$COOKIE" -c "$COOKIE" "$API/auth/logout"  # 204
+curl -sS -o /dev/null -w '%{http_code}\n' -b "$COOKIE" "$API/auth/me"  # 401
+```
+
+### AC3 — Google inalterado
+
+```bash
+curl -sS -D - -o /dev/null "$API/auth/google/login" | grep -i '^location:'
+# 302 para https://accounts.google.com/... e Set-Cookie: bussola_oauth=...
+```
+
+O callback continua exigindo o cookie de pending e o `state`; nenhuma rota
+Google foi alterada.
+
+### AC6/AC7 — escopo e testes
+
+```bash
+git status --porcelain services/web   # saída vazia
+just api test
+just api test-race
+```
+
+Há ainda testes de integração opcionais do store de API Keys, desligados por
+padrão e que **truncam as tabelas de auth**; use um banco dedicado:
+
+```bash
+TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
+  go test ./internal/auth/store -run TestPostgres
+```
+
+### Cobertura dos critérios
+
+| Critério | Como verificar |
+|---|---|
+| AC1 | login por senha `200` + `/auth/me` com cookie `200` |
+| AC2 | senha errada e e-mail inexistente retornam `401` idênticos e sem sessão |
+| AC3 | `/auth/google/login` continua redirecionando ao Google com pending cookie |
+| AC4 | banco guarda apenas hash Argon2id em `user_passwords`; respostas/logs sem senha |
+| AC5 | não há rota pública de criação de conta; só `cmd/auth-passwd` |
+| AC6 | `git status --porcelain services/web` vazio |
+| AC7 | `just api test` e `just api test-race` verdes |
+| AC8 | `/auth/me` com `Authorization: Bearer` e sem cookie retorna `200` |
+| AC9 | Bearer desconhecido/expirado/revogado retorna `401` |
+| AC10 | `POST /auth/admin/api-key` exige `name`, aceita `null`, devolve `token` uma vez |
+| AC11 | múltiplas keys por usuário; listagem sem hash/segredo |
+| AC12 | schema de `admin_api_keys` tem só FK `user_id -> users(id)`, sem constraint de `admin` |
+
+## Limitações desta etapa
+
+- **Sem auto-cadastro**: não existe endpoint público de criação de conta; apenas
+  provisionamento administrativo.
+- **Sem recuperação/redefinição de senha** por e-mail, token ou perguntas.
+- **Sem troca de senha pelo usuário logado**; a senha só muda via
+  provisionamento administrativo.
+- **Sem lockout progressivo, rate-limit dedicado, CAPTCHA ou 2FA/MFA**, e sem
+  expiração forçada de senha.
+- O fluxo Google/OIDC permanece obrigatório e inalterado.
+- API Keys não têm escopos/permissões granulares nem rotação automática; a key
+  herda o acesso do usuário dono.
+- A emissão de keys é restrita a contas locais com senha; usuários apenas
+  Google recebem `403` ao tentar criar.
+- Inalterado nesta etapa (hardening pré-existente): o cookie de pending login
+  (state/nonce/verifier) não é assinado; ele é `HttpOnly`, `SameSite=Lax`,
+  curto (5 min) e `Secure` quando configurado. `POST /auth/logout` também não
+  tem CSRF token (impacto baixo, mas deve entrar no hardening).
 
 ## Migrations
 
 As migrations ficam em `internal/shared/db/migrations` e são aplicadas
 **separadamente** da aplicação; o `cmd/api` não executa migrations no boot.
+As relevantes para este módulo são `0003_create_sessions`,
+`0021_create_user_passwords` e `0022_create_admin_api_keys`.
 
 > `just api migrate` sem argumentos lista as ações; com argumentos, executa o
 > CLI `golang-migrate`.
@@ -157,18 +447,6 @@ go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.
   -path internal/shared/db/migrations \
   -database "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
   up
-```
-
-- Tabela de controle: `schema_migrations`.
-- Para uma migration nova, adicione `NNNN_nome.up.sql` e `NNNN_nome.down.sql`
-  em `migrations/`.
-- Se uma migration falhar, a versão fica *dirty*; corrija e use
-  `migrate force <versão>` se necessário.
-
-O recipe usa o CLI `golang-migrate` instalado no `GOPATH`. Para instalá-lo:
-
-```bash
-go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1
 ```
 
 - Tabela de controle: `schema_migrations`.

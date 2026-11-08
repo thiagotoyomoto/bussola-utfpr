@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +26,12 @@ type fakeService struct {
 	currentErr     error
 	logoutCalled   bool
 	logoutErr      error
+
+	passwordCalled   bool
+	passwordEmail    string
+	passwordPassword string
+	passwordUser     *domain.User
+	passwordErr      error
 }
 
 func (f *fakeService) Begin(string) (app.BeginResult, error) {
@@ -36,8 +43,21 @@ func (f *fakeService) Complete(_ context.Context, in app.CompleteInput) (app.Com
 	return f.completeResult, f.completeErr
 }
 
-func (f *fakeService) CurrentUser(_ context.Context) (*domain.User, error) {
+func (f *fakeService) CurrentUser(ctx context.Context) (*domain.User, error) {
+	if user, ok := domain.UserFromContext(ctx); ok {
+		return user, nil
+	}
 	return f.user, f.currentErr
+}
+
+func (f *fakeService) LoginWithPassword(_ context.Context, email, password string) (domain.User, error) {
+	f.passwordCalled = true
+	f.passwordEmail = email
+	f.passwordPassword = password
+	if f.passwordUser == nil {
+		return domain.User{}, f.passwordErr
+	}
+	return *f.passwordUser, f.passwordErr
 }
 
 func (f *fakeService) Logout(_ context.Context) error {
@@ -46,9 +66,10 @@ func (f *fakeService) Logout(_ context.Context) error {
 }
 
 func newTestHandler(svc Service) (*http.ServeMux, *Handler) {
-	handler := NewHandler(svc, Config{
-		PostLoginURL: "/app",
-		PostErrorURL: "/login",
+	handler := NewHandler(svc, nil, Config{
+		PostLoginURL:    "/app",
+		PostErrorURL:    "/login",
+		PasswordEnabled: true,
 	})
 	mux := http.NewServeMux()
 	handler.Register(mux)
@@ -225,6 +246,156 @@ func TestLogoutCallsService(t *testing.T) {
 	}
 }
 
+func TestPasswordLoginReturnsAuthenticatedUser(t *testing.T) {
+	userID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	svc := &fakeService{passwordUser: &domain.User{
+		ID:         userID,
+		Email:      "aluno@utfpr.edu.br",
+		Name:       "Aluno",
+		PictureURL: "https://example.test/picture.png",
+	}}
+	mux, _ := newTestHandler(svc)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+		strings.NewReader(`{"email":" aluno@utfpr.edu.br ","password":"senha-correta"}`))
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", got)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	if !svc.passwordCalled {
+		t.Fatal("LoginWithPassword must be called")
+	}
+	if svc.passwordEmail != "aluno@utfpr.edu.br" {
+		t.Fatalf("email = %q, want trimmed email", svc.passwordEmail)
+	}
+	if svc.passwordPassword != "senha-correta" {
+		t.Fatalf("password = %q, want original value", svc.passwordPassword)
+	}
+
+	var payload meResponse
+	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.ID != userID.String() || payload.Email != "aluno@utfpr.edu.br" || payload.Name != "Aluno" {
+		t.Fatalf("unexpected payload: %+v", payload)
+	}
+}
+
+func TestPasswordLoginRejectsInvalidCredentialsGenerically(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{name: "wrong password", err: domain.ErrInvalidCredentials},
+		{name: "unknown email", err: domain.ErrInvalidCredentials},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &fakeService{passwordErr: tc.err}
+			mux, _ := newTestHandler(svc)
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+				strings.NewReader(`{"email":"fantasma@utfpr.edu.br","password":"errada"}`))
+			mux.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", got)
+			}
+
+			var payload map[string]string
+			if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if payload["error"] != http.StatusText(http.StatusUnauthorized) {
+				t.Fatalf("unexpected error body: %+v", payload)
+			}
+			if strings.Contains(strings.ToLower(payload["error"]), "credential") {
+				t.Fatalf("response must not reveal the failure reason: %+v", payload)
+			}
+		})
+	}
+}
+
+func TestPasswordLoginRejectsInvalidBody(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{name: "empty body", body: ""},
+		{name: "malformed json", body: "{"},
+		{name: "missing fields", body: `{}`},
+		{name: "blank email", body: `{"email":"   ","password":"senha"}`},
+		{name: "blank password", body: `{"email":"aluno@utfpr.edu.br","password":""}`},
+		{name: "trailing data", body: `{"email":"aluno@utfpr.edu.br","password":"senha"}extra`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &fakeService{}
+			mux, _ := newTestHandler(svc)
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/auth/password/login", strings.NewReader(tc.body))
+			mux.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", got)
+			}
+			if svc.passwordCalled {
+				t.Fatal("LoginWithPassword must not be called for an invalid body")
+			}
+		})
+	}
+}
+
+func TestPasswordLoginDoesNotLeakInternalErrors(t *testing.T) {
+	svc := &fakeService{passwordErr: errors.New("database exploded")}
+	mux, _ := newTestHandler(svc)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+		strings.NewReader(`{"email":"aluno@utfpr.edu.br","password":"senha"}`))
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if strings.Contains(rec.Body.String(), "database") {
+		t.Fatalf("response leaked internal error: %s", rec.Body.String())
+	}
+}
+
+func TestPasswordLoginRouteHonorsPasswordEnabled(t *testing.T) {
+	handler := NewHandler(&fakeService{}, nil, Config{
+		PostLoginURL:    "/app",
+		PostErrorURL:    "/login",
+		PasswordEnabled: false,
+	})
+	mux := http.NewServeMux()
+	handler.Register(mux)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+		strings.NewReader(`{"email":"aluno@utfpr.edu.br","password":"senha"}`))
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}
+
 func TestCallbackRejectsProviderErrorQuery(t *testing.T) {
 	svc := &fakeService{}
 	mux, handler := newTestHandler(svc)
@@ -267,7 +438,7 @@ func TestPendingCookieHonorsConfig(t *testing.T) {
 		RedirectURL: "https://accounts.google.com/o/oauth2/auth",
 		Pending:     domain.PendingLogin{Provider: "google", State: "state-1"},
 	}}
-	handler := NewHandler(svc, Config{
+	handler := NewHandler(svc, nil, Config{
 		CookieSecure:   true,
 		CookieSameSite: http.SameSiteStrictMode,
 		PendingTTL:     time.Hour,

@@ -33,3 +33,7 @@ playwright-install:
 # organizacional Departamento de Informática e os professores (idempotente).
 import-utfpr-staff *args:
     go run ./cmd/import-utfpr-staff {{args}}
+
+# Provisiona conta local de e-mail/senha; senha via STDIN sem eco (mín. 12).
+passwd email name='':
+    go run ./cmd/auth-passwd --email {{quote(email)}} {{ if name == '' { '' } else { '--name ' + quote(name) } }}

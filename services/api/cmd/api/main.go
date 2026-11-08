@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"br.edu.utfpr.bussola/api/internal/auth"
+	"br.edu.utfpr.bussola/api/internal/auth/hash"
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
 	"br.edu.utfpr.bussola/api/internal/lattes"
@@ -65,6 +66,12 @@ func run() error {
 		return err
 	}
 
+	passwordEnabled := envBool("AUTH_PASSWORD_ENABLED", true)
+	passwordHasher, err := passwordHasherFromEnv()
+	if err != nil {
+		return err
+	}
+
 	cookieSecure := envBool("AUTH_SESSION_COOKIE_SECURE", false)
 	sessions := session.NewSCS(pool, session.SCSConfig{
 		Lifetime:     sessionTTL,
@@ -74,6 +81,7 @@ func run() error {
 	})
 	defer sessions.Close()
 
+	authStore := store.NewPostgres(pool)
 	authModule, err := auth.New(ctx, auth.Config{
 		BaseURL:              baseURL,
 		CookieSecure:         cookieSecure,
@@ -81,13 +89,16 @@ func run() error {
 		PostErrorURL:         "/login",
 		AllowedEmailDomains:  []string{allowedEmailDomain},
 		RequireVerifiedEmail: true,
+		PasswordEnabled:      passwordEnabled,
+		PasswordHasher:       passwordHasher,
+		ApiKeys:              authStore,
 		Providers: []auth.ProviderConfig{{
 			Name:         "google",
 			Issuer:       "https://accounts.google.com",
 			ClientID:     clientID,
 			ClientSecret: clientSecret,
 		}},
-	}, store.NewPostgres(pool), sessions)
+	}, authStore, sessions)
 	if err != nil {
 		return err
 	}
@@ -218,4 +229,57 @@ func durationEnv(key string, fallback time.Duration) (time.Duration, error) {
 		return 0, fmt.Errorf("%s deve ser maior que zero", key)
 	}
 	return value, nil
+}
+
+// passwordHasherFromEnv monta o Argon2id com os parâmetros de custo
+// configuráveis. Os defaults são os recomendados pela OWASP e batem com o
+// provisionamento administrativo (`cmd/auth-passwd`).
+func passwordHasherFromEnv() (*hash.Argon2id, error) {
+	memory, err := uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", hash.DefaultMemoryKiB)
+	if err != nil {
+		return nil, err
+	}
+	iterations, err := uint32Env("AUTH_PASSWORD_ARGON2_TIME", hash.DefaultIterations)
+	if err != nil {
+		return nil, err
+	}
+	parallelism, err := uint8Env("AUTH_PASSWORD_ARGON2_THREADS", hash.DefaultParallelism)
+	if err != nil {
+		return nil, err
+	}
+	return hash.NewArgon2id(hash.Config{
+		Memory:      memory,
+		Iterations:  iterations,
+		Parallelism: parallelism,
+	})
+}
+
+func uint32Env(key string, fallback uint32) (uint32, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("%s inválido: %w", key, err)
+	}
+	if value == 0 {
+		return 0, fmt.Errorf("%s deve ser maior que zero", key)
+	}
+	return uint32(value), nil
+}
+
+func uint8Env(key string, fallback uint8) (uint8, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.ParseUint(raw, 10, 8)
+	if err != nil {
+		return 0, fmt.Errorf("%s inválido: %w", key, err)
+	}
+	if value == 0 {
+		return 0, fmt.Errorf("%s deve ser maior que zero", key)
+	}
+	return uint8(value), nil
 }

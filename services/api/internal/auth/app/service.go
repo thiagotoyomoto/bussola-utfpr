@@ -16,6 +16,7 @@ import (
 type Service struct {
 	users     domain.UserRepository
 	sessions  domain.SessionManager
+	hasher    domain.PasswordHasher
 	providers domain.ProviderRegistry
 	policy    domain.EmailPolicy
 	tokens    domain.TokenGenerator
@@ -42,6 +43,7 @@ type CompleteResult struct {
 func NewService(
 	users domain.UserRepository,
 	sessions domain.SessionManager,
+	hasher domain.PasswordHasher,
 	providers domain.ProviderRegistry,
 	policy domain.EmailPolicy,
 	tokens domain.TokenGenerator,
@@ -54,6 +56,7 @@ func NewService(
 	return &Service{
 		users:     users,
 		sessions:  sessions,
+		hasher:    hasher,
 		providers: providers,
 		policy:    policy,
 		tokens:    tokens,
@@ -150,9 +153,61 @@ func (s *Service) Complete(ctx context.Context, in CompleteInput) (CompleteResul
 	return CompleteResult{User: user}, nil
 }
 
+// LoginWithPassword autentica uma conta local provisionada por administrador.
+// Qualquer falha de credencial — e-mail inexistente, conta sem senha, senha
+// incorreta ou e-mail fora da política — retorna ErrInvalidCredentials, sem
+// distinguir o motivo. A sessão só é criada depois de toda a verificação.
+func (s *Service) LoginWithPassword(ctx context.Context, email, password string) (domain.User, error) {
+	if s.hasher == nil {
+		return domain.User{}, errors.New("auth: password hasher is not configured")
+	}
+
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return domain.User{}, domain.ErrInvalidCredentials
+	}
+
+	user, err := s.users.GetByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.User{}, domain.ErrInvalidCredentials
+		}
+		return domain.User{}, err
+	}
+
+	hash, err := s.users.GetPasswordHash(ctx, user.ID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.User{}, domain.ErrInvalidCredentials
+		}
+		return domain.User{}, err
+	}
+
+	if err := s.hasher.Verify(hash, password); err != nil {
+		return domain.User{}, domain.ErrInvalidCredentials
+	}
+
+	// Contas locais são criadas por administrador e consideradas verificadas,
+	// mas a política de domínio continua valendo para o e-mail.
+	if err := s.policy.Validate(domain.Identity{Email: user.Email, EmailVerified: true}); err != nil {
+		return domain.User{}, domain.ErrInvalidCredentials
+	}
+
+	if err := s.sessions.Login(ctx, user.ID); err != nil {
+		return domain.User{}, fmt.Errorf("auth: create session: %w", err)
+	}
+
+	return *user, nil
+}
+
 // CurrentUser resolve a sessão e recarrega o usuário no banco, para refletir
-// mudanças de perfil/roles sem manter dados sensíveis no cookie.
+// mudanças de perfil/roles sem manter dados sensíveis no cookie. Quando o
+// middleware já autenticou por Bearer (API Key), o usuário vem do contexto.
 func (s *Service) CurrentUser(ctx context.Context) (*domain.User, error) {
+	if user, ok := domain.UserFromContext(ctx); ok {
+		return user, nil
+	}
+
 	userID, err := s.sessions.UserID(ctx)
 	if err != nil {
 		if errors.Is(err, domain.ErrUnauthorized) {

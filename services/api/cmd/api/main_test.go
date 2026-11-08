@@ -116,3 +116,44 @@ func TestDurationEnvRejectsInvalidOrNonPositive(t *testing.T) {
 		t.Fatal("durationEnv() error = nil, want error for zero duration")
 	}
 }
+
+func TestUint32Env(t *testing.T) {
+	t.Setenv("AUTH_PASSWORD_ARGON2_MEMORY", "131072")
+
+	got, err := uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", 65536)
+	if err != nil {
+		t.Fatalf("uint32Env() error = %v", err)
+	}
+	if got != 131072 {
+		t.Fatalf("uint32Env() = %d, want 131072", got)
+	}
+
+	t.Setenv("AUTH_PASSWORD_ARGON2_MEMORY", "")
+	got, err = uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", 65536)
+	if err != nil {
+		t.Fatalf("uint32Env() error = %v", err)
+	}
+	if got != 65536 {
+		t.Fatalf("uint32Env() = %d, want fallback 65536", got)
+	}
+}
+
+func TestUint32EnvRejectsInvalidOrZero(t *testing.T) {
+	t.Setenv("AUTH_PASSWORD_ARGON2_MEMORY", "abc")
+	if _, err := uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", 65536); err == nil {
+		t.Fatal("uint32Env() error = nil, want error")
+	}
+
+	t.Setenv("AUTH_PASSWORD_ARGON2_MEMORY", "0")
+	if _, err := uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", 65536); err == nil {
+		t.Fatal("uint32Env() error = nil, want error for zero")
+	}
+}
+
+func TestUint8EnvRejectsOverflow(t *testing.T) {
+	t.Setenv("AUTH_PASSWORD_ARGON2_THREADS", "256")
+
+	if _, err := uint8Env("AUTH_PASSWORD_ARGON2_THREADS", 4); err == nil {
+		t.Fatal("uint8Env() error = nil, want overflow error")
+	}
+}

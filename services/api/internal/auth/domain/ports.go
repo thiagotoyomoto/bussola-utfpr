@@ -8,10 +8,36 @@ import (
 )
 
 // UserRepository é a porta de persistência do módulo auth.
-// A implementação Postgres resolve users + user_identities atomicamente.
+// A implementação Postgres resolve users + user_identities atomicamente e
+// mantém o segredo local em user_passwords.
 type UserRepository interface {
 	UpsertFromProvider(ctx context.Context, identity Identity, newUserID uuid.UUID, now time.Time) (User, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
+	GetByEmail(ctx context.Context, email string) (*User, error)
+	GetPasswordHash(ctx context.Context, userID uuid.UUID) (string, error)
+	SetPasswordHash(ctx context.Context, userID uuid.UUID, hash string, now time.Time) error
+}
+
+// PasswordHasher faz o hash e a verificação de senhas locais.
+// Verify deve retornar um erro genérico para qualquer falha, sem revelar se a
+// senha está errada, se o hash é inválido ou qual parâmetro divergiu.
+type PasswordHasher interface {
+	Hash(password string) (string, error)
+	Verify(hash, password string) error
+}
+
+// ApiKeyRepository é a porta de persistência das API Keys administrativas.
+//
+// Create gera o token com crypto/rand e devolve o segredo em claro uma única
+// vez; o banco guarda apenas o SHA-256. ListByUser nunca inclui hash nem
+// segredo. Revoke faz soft-delete via revoked_at. ResolveByHash é usado pelo
+// middleware Bearer e só devolve keys ativas (não revogadas e não expiradas),
+// registrando last_used_at.
+type ApiKeyRepository interface {
+	Create(ctx context.Context, userID uuid.UUID, input ApiKeyCreate) (*ApiKeyCreated, error)
+	ListByUser(ctx context.Context, userID uuid.UUID) ([]ApiKey, error)
+	Revoke(ctx context.Context, userID, apiKeyID uuid.UUID) error
+	ResolveByHash(ctx context.Context, tokenHash string) (*ResolvedApiKey, error)
 }
 
 // SessionManager é a porta de sessão. O adapter padrão usa scs + pgxstore

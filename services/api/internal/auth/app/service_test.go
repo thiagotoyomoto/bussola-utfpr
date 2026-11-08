@@ -48,6 +48,12 @@ type stubUsers struct {
 	user     domain.User
 	err      error
 	getErr   error
+
+	emailUser    *domain.User
+	emailErr     error
+	lastEmail    string
+	passwordHash string
+	hashErr      error
 }
 
 func (s *stubUsers) UpsertFromProvider(_ context.Context, identity domain.Identity, newUserID uuid.UUID, now time.Time) (domain.User, error) {
@@ -73,6 +79,31 @@ func (s *stubUsers) GetByID(_ context.Context, _ uuid.UUID) (*domain.User, error
 		return nil, s.getErr
 	}
 	return &s.user, nil
+}
+
+func (s *stubUsers) GetByEmail(_ context.Context, email string) (*domain.User, error) {
+	s.lastEmail = email
+	if s.emailErr != nil {
+		return nil, s.emailErr
+	}
+	if s.emailUser == nil {
+		return nil, domain.ErrNotFound
+	}
+	return s.emailUser, nil
+}
+
+func (s *stubUsers) GetPasswordHash(_ context.Context, _ uuid.UUID) (string, error) {
+	if s.hashErr != nil {
+		return "", s.hashErr
+	}
+	if s.passwordHash == "" {
+		return "", domain.ErrNotFound
+	}
+	return s.passwordHash, nil
+}
+
+func (s *stubUsers) SetPasswordHash(_ context.Context, _ uuid.UUID, _ string, _ time.Time) error {
+	return nil
 }
 
 type stubSessions struct {
@@ -110,6 +141,27 @@ func (s *stubPolicy) Validate(domain.Identity) error {
 	return s.err
 }
 
+type stubHasher struct {
+	hashErr    error
+	verifyErr  error
+	verified   bool
+	gotHash    string
+	gotPasswd  string
+	hashCalled bool
+}
+
+func (s *stubHasher) Hash(_ string) (string, error) {
+	s.hashCalled = true
+	return "encoded-hash", s.hashErr
+}
+
+func (s *stubHasher) Verify(hash, password string) error {
+	s.verified = true
+	s.gotHash = hash
+	s.gotPasswd = password
+	return s.verifyErr
+}
+
 type stubTokens struct {
 	values []string
 	index  int
@@ -140,6 +192,7 @@ func newTestService(
 	return NewService(
 		users,
 		sessions,
+		&stubHasher{},
 		stubRegistry{providers: map[string]domain.Provider{provider.name: provider}},
 		policy,
 		tokens,
@@ -299,6 +352,148 @@ func TestCompletePropagatesProviderError(t *testing.T) {
 	}
 }
 
+func newPasswordService(
+	users *stubUsers,
+	sessions *stubSessions,
+	policy *stubPolicy,
+	hasher *stubHasher,
+) *Service {
+	return NewService(
+		users,
+		sessions,
+		hasher,
+		stubRegistry{},
+		policy,
+		&stubTokens{},
+		stubIDs{id: testUserID},
+		time.Now,
+	)
+}
+
+func passwordUser() *domain.User {
+	return &domain.User{ID: testUserID, Email: "aluno@utfpr.edu.br", Name: "Aluno"}
+}
+
+func TestLoginWithPasswordNormalizesEmailAndCreatesSession(t *testing.T) {
+	users := &stubUsers{emailUser: passwordUser(), passwordHash: "encoded-hash"}
+	sessions := &stubSessions{}
+	policy := &stubPolicy{}
+	hasher := &stubHasher{}
+	svc := newPasswordService(users, sessions, policy, hasher)
+
+	got, err := svc.LoginWithPassword(context.Background(), " Aluno@UTFPR.edu.br ", "senha-correta")
+	if err != nil {
+		t.Fatalf("LoginWithPassword() error = %v", err)
+	}
+	if got.ID != testUserID {
+		t.Fatalf("user id = %s, want %s", got.ID, testUserID)
+	}
+	if users.lastEmail != "aluno@utfpr.edu.br" {
+		t.Fatalf("lookup email = %q, want normalized", users.lastEmail)
+	}
+	if !hasher.verified || hasher.gotHash != "encoded-hash" || hasher.gotPasswd != "senha-correta" {
+		t.Fatalf("hasher did not verify stored hash: %+v", hasher)
+	}
+	if !policy.called {
+		t.Fatal("email policy must be applied before creating the session")
+	}
+	if !sessions.loginCalled || sessions.loginUserID != testUserID {
+		t.Fatalf("session not created for user %s", testUserID)
+	}
+}
+
+func TestLoginWithPasswordRejectsWrongPasswordGenerically(t *testing.T) {
+	users := &stubUsers{emailUser: passwordUser(), passwordHash: "encoded-hash"}
+	sessions := &stubSessions{}
+	hasher := &stubHasher{verifyErr: errors.New("hash mismatch")}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, hasher)
+
+	_, err := svc.LoginWithPassword(context.Background(), "aluno@utfpr.edu.br", "senha-errada")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if sessions.loginCalled {
+		t.Fatal("session must not be created when the password is wrong")
+	}
+}
+
+func TestLoginWithPasswordRejectsUnknownEmailGenerically(t *testing.T) {
+	users := &stubUsers{}
+	sessions := &stubSessions{}
+	hasher := &stubHasher{}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, hasher)
+
+	_, err := svc.LoginWithPassword(context.Background(), "fantasma@utfpr.edu.br", "qualquer-senha")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if hasher.verified {
+		t.Fatal("hasher must not be called for an unknown email")
+	}
+	if sessions.loginCalled {
+		t.Fatal("session must not be created when the user does not exist")
+	}
+}
+
+func TestLoginWithPasswordRejectsAccountWithoutPasswordGenerically(t *testing.T) {
+	users := &stubUsers{emailUser: passwordUser()}
+	sessions := &stubSessions{}
+	hasher := &stubHasher{}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, hasher)
+
+	_, err := svc.LoginWithPassword(context.Background(), "aluno@utfpr.edu.br", "qualquer-senha")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if hasher.verified {
+		t.Fatal("hasher must not be called when the account has no password")
+	}
+	if sessions.loginCalled {
+		t.Fatal("session must not be created when the account has no password")
+	}
+}
+
+func TestLoginWithPasswordRejectsEmailOutsidePolicyGenerically(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "aluno@gmail.com"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	policy := &stubPolicy{err: domain.ErrEmailNotAllowed}
+	svc := newPasswordService(users, sessions, policy, &stubHasher{})
+
+	_, err := svc.LoginWithPassword(context.Background(), "aluno@gmail.com", "senha-correta")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if errors.Is(err, domain.ErrEmailNotAllowed) {
+		t.Fatal("domain error must not leak to the caller")
+	}
+	if !policy.called {
+		t.Fatal("email policy must be called")
+	}
+	if sessions.loginCalled {
+		t.Fatal("session must not be created when the email is outside the policy")
+	}
+}
+
+func TestLoginWithPasswordRejectsEmptyEmailGenerically(t *testing.T) {
+	users := &stubUsers{}
+	sessions := &stubSessions{}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{})
+
+	_, err := svc.LoginWithPassword(context.Background(), "   ", "senha-correta")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("error = %v, want ErrInvalidCredentials", err)
+	}
+	if users.lastEmail != "" {
+		t.Fatal("repository must not be queried for an empty email")
+	}
+	if sessions.loginCalled {
+		t.Fatal("session must not be created for an empty email")
+	}
+}
+
 func TestCurrentUserReturnsUserForValidSession(t *testing.T) {
 	users := &stubUsers{user: domain.User{ID: testUserID, Email: "aluno@utfpr.edu.br"}}
 	sessions := &stubSessions{currentID: testUserID}
@@ -319,6 +514,22 @@ func TestCurrentUserRejectsInvalidSession(t *testing.T) {
 
 	if _, err := svc.CurrentUser(context.Background()); !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("CurrentUser() error = %v, want ErrUnauthorized", err)
+	}
+}
+
+func TestCurrentUserPrefersContextUser(t *testing.T) {
+	// O middleware Bearer injeta o usuário no contexto; CurrentUser não deve
+	// consultar a sessão nesse caso.
+	sessions := &stubSessions{currentErr: domain.ErrUnauthorized}
+	svc := newTestService(&stubProvider{name: "google"}, &stubUsers{}, sessions, &stubPolicy{}, &stubTokens{}, time.Now())
+
+	apiUser := &domain.User{ID: testUserID, Email: "admin-api@utfpr.edu.br"}
+	got, err := svc.CurrentUser(domain.WithUser(context.Background(), apiUser))
+	if err != nil {
+		t.Fatalf("CurrentUser() error = %v", err)
+	}
+	if got.ID != testUserID || got.Email != apiUser.Email {
+		t.Fatalf("user inesperado: %+v", got)
 	}
 }
 

@@ -40,6 +40,16 @@ type Config struct {
 	AllowedEmailDomains  []string
 	RequireVerifiedEmail bool
 	Providers            []ProviderConfig
+
+	// PasswordEnabled habilita o login com e-mail e senha. O hasher é
+	// obrigatório quando habilitado; Google continua obrigatório nesta etapa.
+	PasswordEnabled bool
+	PasswordHasher  domain.PasswordHasher
+
+	// ApiKeys habilita a autenticação Bearer e as rotas de gestão de API Keys.
+	// Quando nil, as rotas /auth/admin/api-key* não são registradas e um
+	// Authorization: Bearer é recusado com 401.
+	ApiKeys domain.ApiKeyRepository
 }
 
 type ProviderConfig struct {
@@ -77,6 +87,9 @@ func New(
 	if len(cfg.AllowedEmailDomains) == 0 {
 		return nil, errors.New("auth: at least one allowed email domain is required")
 	}
+	if cfg.PasswordEnabled && cfg.PasswordHasher == nil {
+		return nil, errors.New("auth: password hasher is required when password login is enabled")
+	}
 
 	registry := provider.NewRegistry()
 	for _, pc := range cfg.Providers {
@@ -109,6 +122,7 @@ func New(
 	svc := app.NewService(
 		users,
 		sessions,
+		cfg.PasswordHasher,
 		registry,
 		emailPolicy,
 		CryptoTokenGenerator{},
@@ -116,11 +130,21 @@ func New(
 		time.Now,
 	)
 
+	var apiKeys transport.ApiKeyService
+	if cfg.ApiKeys != nil {
+		keyService, err := app.NewApiKeyService(users, cfg.ApiKeys)
+		if err != nil {
+			return nil, err
+		}
+		apiKeys = keyService
+	}
+
 	return &Module{
-		handler: transport.NewHandler(svc, transport.Config{
-			CookieSecure: cfg.CookieSecure,
-			PostLoginURL: cfg.PostLoginURL,
-			PostErrorURL: cfg.PostErrorURL,
+		handler: transport.NewHandler(svc, apiKeys, transport.Config{
+			CookieSecure:    cfg.CookieSecure,
+			PostLoginURL:    cfg.PostLoginURL,
+			PostErrorURL:    cfg.PostErrorURL,
+			PasswordEnabled: cfg.PasswordEnabled,
 		}),
 	}, nil
 }

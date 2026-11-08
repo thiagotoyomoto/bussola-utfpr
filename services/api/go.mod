@@ -10,8 +10,10 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/playwright-community/playwright-go v0.6000.0
+	golang.org/x/crypto v0.37.0
 	golang.org/x/net v0.39.0
 	golang.org/x/oauth2 v0.37.0
+	golang.org/x/term v0.31.0
 	golang.org/x/text v0.38.0
 )
 
@@ -27,4 +29,5 @@ require (
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	golang.org/x/sync v0.21.0 // indirect
+	golang.org/x/sys v0.32.0 // indirect
 )

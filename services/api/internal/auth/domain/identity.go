@@ -18,6 +18,16 @@ var (
 	ErrEmailNotAllowed  = errors.New("auth: email domain not allowed")
 	ErrEmailNotVerified = errors.New("auth: email not verified")
 	ErrIdentityConflict = errors.New("auth: identity already linked to another user")
+	ErrInvalidInput     = errors.New("auth: invalid input")
+	// ErrForbidden indica que o usuário autenticado não pode executar a ação.
+	// O middleware Bearer usa ErrUnauthorized; ações administrativas que
+	// existem mas são restritas a contas locais usam ErrForbidden.
+	ErrForbidden = errors.New("auth: forbidden")
+
+	// ErrInvalidCredentials é o erro genérico do login local. Ele não distingue
+	// e-mail inexistente, conta sem senha, senha incorreta ou e-mail fora da
+	// política, evitando enumerar contas.
+	ErrInvalidCredentials = errors.New("auth: invalid credentials")
 )
 
 // User é a identidade local do Bússola. O vínculo com qualquer provedor
