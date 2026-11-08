@@ -331,21 +331,25 @@ func (s *Postgres) CreateOrganizationalUnit(ctx context.Context, organizationID 
 	}
 
 	if input.ParentID != nil {
-		var parentUnitTypeID string
+		var parentUnitTypeIDText string
 		err := tx.QueryRow(ctx, `
 			SELECT type_id::text
 			  FROM "organizational_unit"
 			 WHERE id = $1
 			   AND organization_id = $2
 			   AND deleted_at IS NULL
-			 FOR SHARE`, *input.ParentID, organizationID).Scan(&parentUnitTypeID)
+			 FOR SHARE`, *input.ParentID, organizationID).Scan(&parentUnitTypeIDText)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("%w: parent_id não encontrado na organização", domain.ErrInvalidInput)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("registry: check organizational unit parent: %w", err)
 		}
-		if parentTypeID == nil || *parentTypeID != uuid.MustParse(parentUnitTypeID) {
+		parentUnitTypeID, parseErr := uuid.Parse(parentUnitTypeIDText)
+		if parseErr != nil {
+			return nil, fmt.Errorf("registry: parse organizational unit parent type: %w", parseErr)
+		}
+		if parentTypeID == nil || *parentTypeID != parentUnitTypeID {
 			return nil, fmt.Errorf(
 				"%w: type_id do pai deve ser igual ao parent_type_id do novo tipo",
 				domain.ErrInvalidInput,

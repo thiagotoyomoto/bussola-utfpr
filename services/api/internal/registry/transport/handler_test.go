@@ -538,6 +538,42 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodGet,
+		"/organization/"+organizationID.String()+"/organizational-unit/not-a-uuid",
+		nil,
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid organizational unit uuid status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/professor/not-a-uuid", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid professor uuid status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost,
+		"/organization/"+organizationID.String()+"/organizational-unit",
+		strings.NewReader(`{"type_id":"not-a-uuid","name":"DAINF"}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid type_id status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost,
+		"/professor",
+		strings.NewReader(`{"organizational_unit_id":"not-a-uuid","full_name":"Ada"}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid organizational_unit_id status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(`{`)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid json status = %d", rec.Code)
@@ -586,10 +622,17 @@ func TestOldRoutesAreNotRegistered(t *testing.T) {
 		"/organization/" + organizationID.String() + "/department",
 	}
 	for _, path := range paths {
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("GET %s status = %d, want %d", path, rec.Code, http.StatusNotFound)
+		for _, method := range []string{
+			http.MethodGet,
+			http.MethodPost,
+			http.MethodPatch,
+			http.MethodDelete,
+		} {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("%s %s status = %d, want %d", method, path, rec.Code, http.StatusNotFound)
+			}
 		}
 	}
 }

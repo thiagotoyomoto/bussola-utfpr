@@ -59,7 +59,10 @@ func (f *fakeStore) UpdateOrganizationalUnit(_ context.Context, _, _ uuid.UUID, 
 
 func (f *fakeStore) CreateProfessor(_ context.Context, input domain.ProfessorCreate) (*domain.Professor, error) {
 	f.createdProfessor = input
-	return &domain.Professor{FullName: input.FullName}, nil
+	return &domain.Professor{
+		OrganizationalUnitID: input.OrganizationalUnitID,
+		FullName:             input.FullName,
+	}, nil
 }
 
 func (f *fakeStore) UpdateProfessor(_ context.Context, _ uuid.UUID, patch domain.ProfessorPatch) (*domain.Professor, error) {
@@ -281,13 +284,89 @@ func TestValidOrganizationKinds(t *testing.T) {
 	}
 }
 
+func TestInvalidUUIDs(t *testing.T) {
+	service := NewService(&fakeStore{})
+	ctx := context.Background()
+	id := uuid.New()
+	name := "DAINF"
+
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"GetOrganization", func() error {
+			_, err := service.GetOrganization(ctx, uuid.Nil)
+			return err
+		}},
+		{"ListAcademicTerms", func() error {
+			_, err := service.ListAcademicTerms(ctx, uuid.Nil)
+			return err
+		}},
+		{"GetAcademicTerm", func() error {
+			_, err := service.GetAcademicTerm(ctx, uuid.Nil, id)
+			return err
+		}},
+		{"CreateAcademicTerm", func() error {
+			_, err := service.CreateAcademicTerm(ctx, uuid.Nil, domain.AcademicTermCreate{})
+			return err
+		}},
+		{"UpdateAcademicTerm", func() error {
+			_, err := service.UpdateAcademicTerm(ctx, id, uuid.Nil, domain.AcademicTermPatch{})
+			return err
+		}},
+		{"ListOrganizationalUnits", func() error {
+			_, err := service.ListOrganizationalUnits(ctx, uuid.Nil)
+			return err
+		}},
+		{"GetOrganizationalUnit", func() error {
+			_, err := service.GetOrganizationalUnit(ctx, uuid.Nil, id)
+			return err
+		}},
+		{"UpdateOrganizationalUnit", func() error {
+			_, err := service.UpdateOrganizationalUnit(
+				ctx, id, uuid.Nil, domain.OrganizationalUnitPatch{Name: &name},
+			)
+			return err
+		}},
+		{"GetProfessor", func() error {
+			_, err := service.GetProfessor(ctx, uuid.Nil)
+			return err
+		}},
+		{"ListThemes", func() error {
+			_, err := service.ListThemes(ctx, uuid.Nil)
+			return err
+		}},
+		{"GetTheme", func() error {
+			_, err := service.GetTheme(ctx, id, uuid.Nil)
+			return err
+		}},
+		{"CreateTheme", func() error {
+			_, err := service.CreateTheme(ctx, uuid.Nil, domain.ThemeCreate{Title: "tema"})
+			return err
+		}},
+		{"UpdateTheme", func() error {
+			_, err := service.UpdateTheme(ctx, id, uuid.Nil, domain.ThemePatch{})
+			return err
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.call(); !errors.Is(err, domain.ErrInvalidInput) {
+				t.Fatalf("error = %v, want ErrInvalidInput", err)
+			}
+		})
+	}
+}
+
 func TestCreateProfessorValidation(t *testing.T) {
 	store := &fakeStore{}
 	service := NewService(store)
 
 	termID := uuid.New()
+	unitID := uuid.New()
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
-		OrganizationalUnitID: uuid.New(),
+		OrganizationalUnitID: unitID,
 		FullName:             " Ada ",
 		Availability: &domain.AvailabilityPatch{
 			AcademicTermID: &termID,
@@ -299,6 +378,9 @@ func TestCreateProfessorValidation(t *testing.T) {
 	}
 	if store.createdProfessor.FullName != "Ada" {
 		t.Fatalf("full name = %q", store.createdProfessor.FullName)
+	}
+	if store.createdProfessor.OrganizationalUnitID != unitID {
+		t.Fatalf("organizational_unit_id = %s", store.createdProfessor.OrganizationalUnitID)
 	}
 
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{FullName: "Ada"}); !errors.Is(err, domain.ErrInvalidInput) {
