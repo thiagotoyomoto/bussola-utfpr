@@ -20,6 +20,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/store"
 	"br.edu.utfpr.bussola/api/internal/lattes"
 	"br.edu.utfpr.bussola/api/internal/registry"
+	"br.edu.utfpr.bussola/api/internal/search"
 )
 
 const allowedEmailDomain = "utfpr.edu.br"
@@ -123,6 +124,16 @@ func run() error {
 			lattesConfig.LeaseDuration,
 		)
 	}
+
+	searchConfig, err := search.ConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	searchModule, err := search.New(searchConfig)
+	if err != nil {
+		return err
+	}
+	searchModule.Register(mux)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
