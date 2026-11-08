@@ -1,0 +1,425 @@
+package graph
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"br.edu.utfpr.bussola/api/internal/search/domain"
+)
+
+const (
+	xsdBoolean = "http://www.w3.org/2001/XMLSchema#boolean"
+	xsdInteger = "http://www.w3.org/2001/XMLSchema#integer"
+	xsdDate    = "http://www.w3.org/2001/XMLSchema#dateTime"
+)
+
+func TestDecodeTotal(t *testing.T) {
+	t.Run("literal tipado", func(t *testing.T) {
+		body := resultsJSON(t, sparqlRow{"total": typedBinding("42", xsdInteger)})
+		total, err := decodeTotal(body)
+		if err != nil {
+			t.Fatalf("decodeTotal erro = %v", err)
+		}
+		if total != 42 {
+			t.Fatalf("total = %d, esperado 42", total)
+		}
+	})
+
+	t.Run("zero", func(t *testing.T) {
+		body := resultsJSON(t, sparqlRow{"total": literalBinding("0")})
+		total, err := decodeTotal(body)
+		if err != nil || total != 0 {
+			t.Fatalf("decodeTotal = (%d, %v), esperado (0, nil)", total, err)
+		}
+	})
+
+	cases := []struct {
+		name string
+		body []byte
+	}{
+		{name: "JSON malformado", body: []byte(`{"results":`)},
+		{name: "sem linhas", body: resultsJSON(t)},
+		{name: "sem binding total", body: resultsJSON(t, sparqlRow{})},
+		{name: "total não numérico", body: resultsJSON(t, sparqlRow{"total": literalBinding("muitos")})},
+		{name: "total negativo", body: resultsJSON(t, sparqlRow{"total": literalBinding("-1")})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := decodeTotal(tc.body); !errors.Is(err, domain.ErrUnavailable) {
+				t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+			}
+		})
+	}
+}
+
+func TestDecodeTerms(t *testing.T) {
+	body := resultsJSON(t,
+		sparqlRow{
+			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
+			"academicYear": typedBinding("2026", xsdInteger),
+			"termNumber":   typedBinding("2", xsdInteger),
+		},
+		// Linha repetida: deve ser descartada.
+		sparqlRow{
+			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
+			"academicYear": typedBinding("2026", xsdInteger),
+			"termNumber":   typedBinding("2", xsdInteger),
+		},
+		sparqlRow{
+			"term":         uriBinding(entityIRI(entityAcademicTerm, professorA)),
+			"academicYear": typedBinding("2025", xsdInteger),
+			"termNumber":   typedBinding("1", xsdInteger),
+		},
+	)
+
+	terms, err := decodeTerms(body)
+	if err != nil {
+		t.Fatalf("decodeTerms erro = %v", err)
+	}
+	if len(terms) != 2 {
+		t.Fatalf("len(terms) = %d, esperado 2", len(terms))
+	}
+	if terms[0].ID != term || terms[0].AcademicYear != 2026 || terms[0].TermNumber != 2 {
+		t.Fatalf("primeiro período inesperado: %+v", terms[0])
+	}
+	if terms[1].ID != professorA || terms[1].AcademicYear != 2025 {
+		t.Fatalf("segundo período inesperado: %+v", terms[1])
+	}
+
+	if latest := latestTerm(terms); latest.ID != term {
+		t.Fatalf("latestTerm = %s, esperado %s", latest.ID, term)
+	}
+}
+
+func TestDecodeTermsDesempate(t *testing.T) {
+	high := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-999999999999")
+	low := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000099")
+
+	terms := []termRow{
+		{ID: high, AcademicYear: 2026, TermNumber: 1},
+		{ID: low, AcademicYear: 2026, TermNumber: 1},
+	}
+	if got := latestTerm(terms); got.ID != low {
+		t.Fatalf("desempate por UUID = %s, esperado %s", got.ID, low)
+	}
+
+	terms = append(terms, termRow{ID: high, AcademicYear: 2026, TermNumber: 2})
+	if got := latestTerm(terms); got.TermNumber != 2 {
+		t.Fatalf("maior termNumber não foi escolhido: %+v", got)
+	}
+}
+
+func TestDecodeTermsOptionalNumbers(t *testing.T) {
+	body := resultsJSON(t, sparqlRow{"term": uriBinding(entityIRI(entityAcademicTerm, term))})
+	terms, err := decodeTerms(body)
+	if err != nil {
+		t.Fatalf("decodeTerms erro = %v", err)
+	}
+	if len(terms) != 1 || terms[0].AcademicYear != 0 || terms[0].TermNumber != 0 {
+		t.Fatalf("período inesperado: %+v", terms)
+	}
+}
+
+func TestDecodeTermsMalformed(t *testing.T) {
+	cases := []struct {
+		name string
+		body []byte
+	}{
+		{name: "JSON malformado", body: []byte(`not-json`)},
+		{name: "sem termo", body: resultsJSON(t, sparqlRow{})},
+		{name: "IRI inválido", body: resultsJSON(t, sparqlRow{"term": uriBinding("urn:bussola:professor:" + term.String())})},
+		{name: "UUID inválido", body: resultsJSON(t, sparqlRow{"term": uriBinding("urn:bussola:academic-term:abc")})},
+		{name: "ano inválido", body: resultsJSON(t, sparqlRow{
+			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
+			"academicYear": literalBinding("dois mil"),
+		})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := decodeTerms(tc.body); !errors.Is(err, domain.ErrUnavailable) {
+				t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+			}
+		})
+	}
+}
+
+func TestDecodePage(t *testing.T) {
+	body := resultsJSON(t,
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorB)),
+			"name":      literalBinding("João da Silva"),
+			"sortName":  literalBinding("joao da silva"),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":      literalBinding("Maria Silva"),
+			"sortName":  literalBinding("maria silva"),
+		},
+	)
+
+	rows, err := decodePage(body)
+	if err != nil {
+		t.Fatalf("decodePage erro = %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("len(rows) = %d, esperado 2", len(rows))
+	}
+	if rows[0].ID != professorB || rows[0].Name != "João da Silva" || rows[0].SortName != "joao da silva" {
+		t.Fatalf("primeira linha inesperada: %+v", rows[0])
+	}
+	if rows[1].ID != professorA {
+		t.Fatalf("ordem da página não preservada: %+v", rows)
+	}
+}
+
+func TestDecodePageMalformed(t *testing.T) {
+	cases := []struct {
+		name string
+		body []byte
+	}{
+		{name: "JSON malformado", body: []byte(`{`)},
+		{name: "sem professor", body: resultsJSON(t, sparqlRow{"name": literalBinding("Maria")})},
+		{name: "IRI inválido", body: resultsJSON(t, sparqlRow{"professor": uriBinding("urn:bussola:organization:" + professorA.String())})},
+		{name: "UUID inválido", body: resultsJSON(t, sparqlRow{"professor": uriBinding("urn:bussola:professor:xyz")})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := decodePage(tc.body); !errors.Is(err, domain.ErrUnavailable) {
+				t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+			}
+		})
+	}
+}
+
+func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
+	otherUnit := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-cccccccccccc")
+	missing := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-dddddddddddd")
+
+	body := resultsJSON(t,
+		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", institution, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
+		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", institution, "UTFPR", areaB, "Ciência da Computação", "exatas/comp"),
+		detailsRow(professorA, "Maria Silva", otherUnit, "Campus Curitiba", institution, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
+		sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":        literalBinding("Maria Silva"),
+			"available":   typedBinding("true", xsdBoolean),
+			"maxStudents": typedBinding("3", xsdInteger),
+			"lattesURL":   literalBinding("http://lattes.cnpq.br/1234567890123456"),
+			"start":       typedBinding("2026-08-03T00:00:00", xsdDate),
+		},
+		sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorB)),
+			"name":        literalBinding("João da Silva"),
+			"available":   typedBinding("false", xsdBoolean),
+			"maxStudents": typedBinding("0", xsdInteger),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, term)),
+			"name":      literalBinding("Sem Registro"),
+		},
+	)
+
+	order := []pageRow{
+		{ID: professorB, Name: "João da Silva"},
+		{ID: professorA, Name: "Maria Silva"},
+		{ID: term, Name: "Sem Registro"},
+		{ID: missing, Name: "Fora dos detalhes"},
+	}
+
+	items, err := decodeDetails(body, order)
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items) != 4 {
+		t.Fatalf("len(items) = %d, esperado 4", len(items))
+	}
+	if items[0].ID != professorB || items[1].ID != professorA || items[2].ID != term || items[3].ID != missing {
+		t.Fatalf("ordem da página não preservada: %+v", items)
+	}
+
+	maria := items[1]
+	if maria.Name != "Maria Silva" {
+		t.Fatalf("nome = %q", maria.Name)
+	}
+	if len(maria.Organizations) != 2 {
+		t.Fatalf("organizações = %d, esperado 2 (sem repetição): %+v", len(maria.Organizations), maria.Organizations)
+	}
+	if maria.Organizations[0].ID != unit || maria.Organizations[0].Name != "Departamento de Informática" {
+		t.Fatalf("primeira organização inesperada: %+v", maria.Organizations[0])
+	}
+	if maria.Organizations[0].InstitutionID != institution || maria.Organizations[0].InstitutionName != "UTFPR" {
+		t.Fatalf("instituição inesperada: %+v", maria.Organizations[0])
+	}
+	if maria.Organizations[1].ID != otherUnit {
+		t.Fatalf("segunda organização inesperada: %+v", maria.Organizations[1])
+	}
+	if len(maria.KnowledgeAreas) != 2 {
+		t.Fatalf("áreas = %d, esperado 2 (sem repetição): %+v", len(maria.KnowledgeAreas), maria.KnowledgeAreas)
+	}
+	if maria.KnowledgeAreas[0].ID != areaA || maria.KnowledgeAreas[0].Path != "exatas/comp/eng" {
+		t.Fatalf("primeira área inesperada: %+v", maria.KnowledgeAreas[0])
+	}
+	if maria.Available == nil || !*maria.Available {
+		t.Fatalf("available = %v, esperado true", maria.Available)
+	}
+	if maria.MaxStudents == nil || *maria.MaxStudents != 3 {
+		t.Fatalf("max_students = %v, esperado 3", maria.MaxStudents)
+	}
+	if maria.LattesURL != "http://lattes.cnpq.br/1234567890123456" {
+		t.Fatalf("lattesURL = %q", maria.LattesURL)
+	}
+
+	joao := items[0]
+	if joao.Available == nil || *joao.Available {
+		t.Fatalf("available = %v, esperado false", joao.Available)
+	}
+	if joao.MaxStudents == nil || *joao.MaxStudents != 0 {
+		t.Fatalf("max_students = %v, esperado 0", joao.MaxStudents)
+	}
+	if joao.LattesURL != "" || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 {
+		t.Fatalf("campos opcionais deveriam estar vazios: %+v", joao)
+	}
+
+	semRegistro := items[2]
+	if semRegistro.Available != nil || semRegistro.MaxStudents != nil {
+		t.Fatalf("professor sem registro deveria ter available/max_students nulos: %+v", semRegistro)
+	}
+
+	fallback := items[3]
+	if fallback.Name != "Fora dos detalhes" || fallback.Organizations == nil || fallback.KnowledgeAreas == nil {
+		t.Fatalf("fallback da página inesperado: %+v", fallback)
+	}
+}
+
+func TestDecodeDetailsMaxStudentsSemAvailable(t *testing.T) {
+	body := resultsJSON(t, sparqlRow{
+		"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+		"name":        literalBinding("Maria"),
+		"maxStudents": typedBinding("5", xsdInteger),
+	})
+
+	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if items[0].Available != nil || items[0].MaxStudents != nil {
+		t.Fatalf("max_students deveria ser nulo sem disponibilidade: %+v", items[0])
+	}
+}
+
+func TestDecodeDetailsMalformed(t *testing.T) {
+	cases := []struct {
+		name string
+		body []byte
+	}{
+		{name: "JSON malformado", body: []byte(`[`)},
+		{name: "professor ausente", body: resultsJSON(t, sparqlRow{"name": literalBinding("Maria")})},
+		{name: "IRI de professor inválido", body: resultsJSON(t, sparqlRow{
+			"professor": uriBinding("urn:bussola:organization:" + professorA.String()),
+		})},
+		{name: "disponibilidade inválida", body: resultsJSON(t, sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"available": literalBinding("talvez"),
+		})},
+		{name: "maxStudents inválido", body: resultsJSON(t, sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"available":   typedBinding("true", xsdBoolean),
+			"maxStudents": literalBinding("muitos"),
+		})},
+		{name: "organização inválida", body: resultsJSON(t, sparqlRow{
+			"professor":    uriBinding(entityIRI(entityProfessor, professorA)),
+			"organization": uriBinding("urn:bussola:knowledge-area:" + unit.String()),
+		})},
+		{name: "instituição inválida", body: resultsJSON(t, sparqlRow{
+			"professor":    uriBinding(entityIRI(entityProfessor, professorA)),
+			"organization": uriBinding(entityIRI(entityOrganizationalUnit, unit)),
+			"institution":  uriBinding("urn:bussola:organizational-unit:" + institution.String()),
+		})},
+		{name: "área inválida", body: resultsJSON(t, sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"area":      uriBinding("urn:bussola:professor:" + areaA.String()),
+		})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := decodeDetails(tc.body, []pageRow{{ID: professorA, Name: "Maria"}}); !errors.Is(err, domain.ErrUnavailable) {
+				t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+			}
+		})
+	}
+}
+
+func TestDecodeDetailsEmptyResponse(t *testing.T) {
+	items, err := decodeDetails(resultsJSON(t), []pageRow{{ID: professorA, Name: "Maria"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items) != 1 || items[0].ID != professorA || items[0].Name != "Maria" {
+		t.Fatalf("fallback inesperado: %+v", items)
+	}
+	if len(items[0].Organizations) != 0 || len(items[0].KnowledgeAreas) != 0 {
+		t.Fatalf("listas deveriam ser vazias: %+v", items[0])
+	}
+}
+
+// detailsRow monta uma linha da consulta de detalhes no formato devolvido pelo
+// Fuseki. Valores vazios de organização/área omitem o binding correspondente.
+func detailsRow(professor uuid.UUID, name string, organization uuid.UUID, organizationName string, institutionID uuid.UUID, institutionName string, area uuid.UUID, areaName, areaPath string) sparqlRow {
+	row := sparqlRow{
+		"professor": uriBinding(entityIRI(entityProfessor, professor)),
+		"name":      literalBinding(name),
+	}
+	if organization != uuid.Nil {
+		row["organization"] = uriBinding(entityIRI(entityOrganizationalUnit, organization))
+	}
+	if organizationName != "" {
+		row["organizationName"] = literalBinding(organizationName)
+	}
+	if institutionID != uuid.Nil {
+		row["institution"] = uriBinding(entityIRI(entityOrganization, institutionID))
+	}
+	if institutionName != "" {
+		row["institutionName"] = literalBinding(institutionName)
+	}
+	if area != uuid.Nil {
+		row["area"] = uriBinding(entityIRI(entityKnowledgeArea, area))
+	}
+	if areaName != "" {
+		row["areaName"] = literalBinding(areaName)
+	}
+	if areaPath != "" {
+		row["areaPath"] = literalBinding(areaPath)
+	}
+	return row
+}
+
+// resultsJSON serializa bindings no envelope SPARQL Results JSON.
+func resultsJSON(t *testing.T, rows ...sparqlRow) []byte {
+	t.Helper()
+	payload := map[string]any{
+		"head": map[string]any{"vars": []string{}},
+		"results": map[string]any{
+			"bindings": rows,
+		},
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal da resposta SPARQL: %v", err)
+	}
+	return data
+}
+
+func uriBinding(value string) sparqlBinding {
+	return sparqlBinding{Type: "uri", Value: value}
+}
+
+func literalBinding(value string) sparqlBinding {
+	return sparqlBinding{Type: "literal", Value: value}
+}
+
+func typedBinding(value, datatype string) sparqlBinding {
+	return sparqlBinding{Type: "literal", Value: value, Datatype: datatype}
+}
