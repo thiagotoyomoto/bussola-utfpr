@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/text/unicode/norm"
+
+	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
 type curriculumArea struct {
@@ -113,50 +116,82 @@ func normalizeAreaName(value string) string {
 
 // replaceKnowledgeAreas grava as áreas do currículo e as vincula a todos os
 // nós do caminho. A operação roda na mesma transação que grava o currículo e
-// conclui a requisição.
+// conclui a requisição. Devolve os nós persistidos (já com os valores reais de
+// lattes_knowledge_areas) para o evento de currículo.
 func replaceKnowledgeAreas(
 	ctx context.Context,
 	tx pgx.Tx,
 	curriculumID uuid.UUID,
 	areas []curriculumArea,
 	newID func() uuid.UUID,
-) error {
+) ([]storedArea, error) {
 	if _, err := tx.Exec(ctx, `
 		DELETE FROM "professor_lattes_curriculum_knowledge_areas"
 		 WHERE "professor_lattes_curriculum_id" = $1
 	`, curriculumID); err != nil {
-		return fmt.Errorf("limpar áreas do currículo: %w", err)
+		return nil, fmt.Errorf("limpar áreas do currículo: %w", err)
 	}
 
 	linked := make(map[uuid.UUID]struct{}, len(areas)*2)
+	stored := make([]storedArea, 0, len(areas)*2)
 	for _, area := range areas {
 		var parentID *uuid.UUID
 		for _, node := range area.nodes() {
-			areaID, err := upsertKnowledgeArea(
+			persisted, err := upsertKnowledgeArea(
 				ctx, tx, newID, parentID, node.Name, node.Normalized, node.Path, node.Level,
 			)
 			if err != nil {
-				return err
+				return nil, err
 			}
 
-			if _, exists := linked[areaID]; !exists {
+			if _, exists := linked[persisted.ID]; !exists {
 				if _, err := tx.Exec(ctx, `
 					INSERT INTO "professor_lattes_curriculum_knowledge_areas"
 						(professor_lattes_curriculum_id, lattes_knowledge_area_id)
 					VALUES ($1, $2)
 					ON CONFLICT DO NOTHING
-				`, curriculumID, areaID); err != nil {
-					return fmt.Errorf("vincular área %s ao currículo: %w", areaID, err)
+				`, curriculumID, persisted.ID); err != nil {
+					return nil, fmt.Errorf("vincular área %s ao currículo: %w", persisted.ID, err)
 				}
-				linked[areaID] = struct{}{}
+				linked[persisted.ID] = struct{}{}
+				stored = append(stored, persisted)
 			}
 
-			id := areaID
+			id := persisted.ID
 			parentID = &id
 		}
 	}
 
-	return nil
+	return stored, nil
+}
+
+// storedArea é um nó de lattes_knowledge_areas como persistido. O payload do
+// evento de currículo espelha a linha real, e não o texto informado pelo
+// Lattes, que pode divergir em caixa e acentuação.
+type storedArea struct {
+	ID         uuid.UUID
+	Name       string
+	Normalized string
+	Path       string
+	Level      int
+	ParentID   *uuid.UUID
+}
+
+// knowledgeAreaData converte os nós persistidos no contrato desnormalizado do
+// evento: path vira skos:notation e ParentID vira skos:broader no consumidor.
+func knowledgeAreaData(areas []storedArea) []graph_events.KnowledgeAreaData {
+	result := make([]graph_events.KnowledgeAreaData, 0, len(areas))
+	for _, area := range areas {
+		result = append(result, graph_events.KnowledgeAreaData{
+			ID:         area.ID,
+			Name:       area.Name,
+			Normalized: area.Normalized,
+			Path:       area.Path,
+			Level:      area.Level,
+			ParentID:   area.ParentID,
+		})
+	}
+	return result
 }
 
 // upsertKnowledgeArea devolve o nó correspondente a (pai, nome normalizado),
@@ -171,39 +206,60 @@ func upsertKnowledgeArea(
 	normalized string,
 	path string,
 	level int,
-) (uuid.UUID, error) {
+) (storedArea, error) {
 	var parentArg any
 	if parentID != nil {
 		parentArg = *parentID
 	}
 
-	var areaID uuid.UUID
-	err := tx.QueryRow(ctx, `
+	area, err := scanStoredArea(tx.QueryRow(ctx, `
 		INSERT INTO "lattes_knowledge_areas"
 			(id, name, name_normalized, parent_id, level, path, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, now())
 		ON CONFLICT DO NOTHING
-		RETURNING id
-	`, newID(), name, normalized, parentArg, level, path).Scan(&areaID)
+		RETURNING id, name, name_normalized, parent_id, level, path
+	`, newID(), name, normalized, parentArg, level, path))
 	switch {
 	case err == nil:
-		return areaID, nil
+		return area, nil
 	case !errors.Is(err, pgx.ErrNoRows):
-		return uuid.Nil, fmt.Errorf("gravar área %q (nível %d): %w", name, level, err)
+		return storedArea{}, fmt.Errorf("gravar área %q (nível %d): %w", name, level, err)
 	}
 
 	// A área já existia (ou foi criada por outra requisição concorrente). A
 	// consulta é uma instrução separada para enxergar o commit de quem venceu a
 	// corrida: no READ COMMITTED, o snapshot da instrução de INSERT não vê a
 	// linha que foi inserida enquanto ele esperava pelo índice único.
-	err = tx.QueryRow(ctx, `
-		SELECT id
+	area, err = scanStoredArea(tx.QueryRow(ctx, `
+		SELECT id, name, name_normalized, parent_id, level, path
 		  FROM "lattes_knowledge_areas"
 		 WHERE parent_id IS NOT DISTINCT FROM $1
 		   AND name_normalized = $2
-	`, parentArg, normalized).Scan(&areaID)
+	`, parentArg, normalized))
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("buscar área %q (nível %d): %w", name, level, err)
+		return storedArea{}, fmt.Errorf("buscar área %q (nível %d): %w", name, level, err)
 	}
-	return areaID, nil
+	return area, nil
+}
+
+// scanStoredArea lê a linha de lattes_knowledge_areas, convertendo o parent_id
+// anulável no ponteiro usado pelo contrato do evento.
+func scanStoredArea(row pgx.Row) (storedArea, error) {
+	var (
+		area     storedArea
+		parentID sql.NullString
+	)
+	if err := row.Scan(
+		&area.ID, &area.Name, &area.Normalized, &parentID, &area.Level, &area.Path,
+	); err != nil {
+		return storedArea{}, err
+	}
+	if parentID.Valid {
+		parsed, err := uuid.Parse(parentID.String)
+		if err != nil {
+			return storedArea{}, err
+		}
+		area.ParentID = &parsed
+	}
+	return area, nil
 }

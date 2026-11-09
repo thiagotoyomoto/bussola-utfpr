@@ -1,0 +1,25 @@
+# Imagem do consumidor graph_events -> Fuseki.
+#
+# O contexto de build é services/api porque o comando reutiliza o envelope de
+# internal/graph_events (mesmo módulo Go da API).
+FROM docker.io/library/golang:1.27-alpine AS build
+
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" \
+    -o /out/graph-writer ./cmd/graph-writer
+
+FROM docker.io/library/alpine:3.22
+
+RUN apk add --no-cache ca-certificates \
+    && addgroup -S -g 10001 graphwriter \
+    && adduser -S -D -H -u 10001 -G graphwriter graphwriter
+
+COPY --from=build /out/graph-writer /usr/local/bin/graph-writer
+
+USER graphwriter:graphwriter
+
+EXPOSE 8082
+
+ENTRYPOINT ["/usr/local/bin/graph-writer"]

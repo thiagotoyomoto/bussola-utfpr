@@ -65,6 +65,48 @@ services:
       - fuseki-data:/fuseki/databases
       - fuseki-run:/fuseki/run
 
+  graph-writer:
+    # Consumidor da tabela graph_events (Postgres -> Fuseki) por polling.
+    # O tradutor SPARQL detalhado é conectado na task 06; nesta fase o serviço
+    # expõe /healthz e /metrics e mantém o claim/lease operacional.
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile.graph-writer
+    hostname: graph-writer
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      fuseki:
+        condition: service_healthy
+    ports:
+      - "${GRAPH_WRITER_HTTP_PORT:-8082}:${GRAPH_WRITER_HTTP_PORT:-8082}"
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgresql:5432/${POSTGRES_DB:-postgres}?sslmode=disable
+      FUSEKI_UPDATE_URL: http://fuseki:3030/bussola/update
+      FUSEKI_USERNAME: service
+      FUSEKI_SERVICE_PASSWORD: ${FUSEKI_SERVICE_PASSWORD:-change-me-service}
+      FUSEKI_UPDATE_TIMEOUT: ${FUSEKI_UPDATE_TIMEOUT:-10s}
+      SEARCH_GRAPH: ${SEARCH_GRAPH:-urn:bussola:search}
+      GRAPH_EVENTS_POLL_INTERVAL: ${GRAPH_EVENTS_POLL_INTERVAL:-2s}
+      GRAPH_EVENTS_BATCH_SIZE: ${GRAPH_EVENTS_BATCH_SIZE:-50}
+      GRAPH_EVENTS_LEASE: ${GRAPH_EVENTS_LEASE:-60s}
+      GRAPH_EVENTS_MAX_ATTEMPTS: ${GRAPH_EVENTS_MAX_ATTEMPTS:-10}
+      GRAPH_WRITER_HTTP_PORT: ${GRAPH_WRITER_HTTP_PORT:-8082}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${GRAPH_WRITER_HTTP_PORT}/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
   rabbitmq:
     image: rabbitmq:4.3.6-management
     hostname: rabbitmq
