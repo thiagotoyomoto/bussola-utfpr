@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"br.edu.utfpr.bussola/api/internal/graph_events"
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
@@ -24,6 +25,7 @@ type Postgres struct {
 	pool      *pgxpool.Pool
 	newID     func() uuid.UUID
 	leaseTime time.Duration
+	publish   eventPublisher
 }
 
 // NewPostgres cria o adapter. newID é injetável para testes determinísticos.
@@ -31,7 +33,7 @@ func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID, leaseTime time.Dura
 	if newID == nil {
 		newID = func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 	}
-	return &Postgres{pool: pool, newID: newID, leaseTime: leaseTime}
+	return &Postgres{pool: pool, newID: newID, leaseTime: leaseTime, publish: insertGraphEvent}
 }
 
 // Enqueue grava uma requisição pendente e devolve o ID gerado.
@@ -142,7 +144,11 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	_, err = tx.Exec(ctx, `
+	var (
+		identityCreatedAt time.Time
+		identityUpdatedAt *time.Time
+	)
+	err = tx.QueryRow(ctx, `
 		INSERT INTO "professor_lattes_identity"
 			(id, professor_id, lattes_10_id, lattes_16_id, lattes_url, created_at)
 		VALUES ($1, $2, $3, $4, $5, now())
@@ -150,11 +156,31 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 		   SET lattes_10_id = EXCLUDED.lattes_10_id,
 		       lattes_16_id = EXCLUDED.lattes_16_id,
 		       lattes_url = EXCLUDED.lattes_url,
-		       updated_at = now()`,
+		       updated_at = now()
+		RETURNING created_at, updated_at`,
 		s.newID(), identity.ProfessorID, identity.LattesID10, identity.LattesID16, identity.LattesURL,
-	)
+	).Scan(&identityCreatedAt, &identityUpdatedAt)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("lattes: save identity: %w", err)
+	}
+
+	occurredAt := eventTime(identityCreatedAt, identityUpdatedAt)
+	event, err := graph_events.NewProfessorLattesIdentityEvent(
+		graph_events.ProfessorLattesIdentityUpserted,
+		graph_events.ProfessorLattesIdentityData{
+			ProfessorID: identity.ProfessorID,
+			LattesID10:  identity.LattesID10,
+			LattesID16:  identity.LattesID16,
+			LattesURL:   identity.LattesURL,
+			UpdatedAt:   occurredAt,
+		},
+		occurredAt,
+	)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("lattes: create identity event: %w", err)
+	}
+	if err := s.publishEvent(ctx, tx, event); err != nil {
+		return uuid.Nil, err
 	}
 
 	curriculumRequestID := s.newID()
@@ -187,22 +213,45 @@ func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var curriculumID uuid.UUID
+	var (
+		curriculumID        uuid.UUID
+		curriculumCreatedAt time.Time
+		curriculumUpdatedAt *time.Time
+	)
 	err = tx.QueryRow(ctx, `
 		INSERT INTO "professor_lattes_curriculum" (id, professor_id, content, created_at)
 		VALUES ($1, $2, $3, now())
 		ON CONFLICT (professor_id) DO UPDATE
 		   SET content = EXCLUDED.content,
 		       updated_at = now()
-		RETURNING id`,
+		RETURNING id, created_at, updated_at`,
 		s.newID(), professorID, content,
-	).Scan(&curriculumID)
+	).Scan(&curriculumID, &curriculumCreatedAt, &curriculumUpdatedAt)
 	if err != nil {
 		return fmt.Errorf("lattes: save curriculum: %w", err)
 	}
 
-	if err := replaceKnowledgeAreas(ctx, tx, curriculumID, areas, s.newID); err != nil {
+	persistedAreas, err := replaceKnowledgeAreas(ctx, tx, curriculumID, areas, s.newID)
+	if err != nil {
 		return fmt.Errorf("lattes: atualizar áreas do currículo: %w", err)
+	}
+
+	occurredAt := eventTime(curriculumCreatedAt, curriculumUpdatedAt)
+	event, err := graph_events.NewProfessorLattesCurriculumEvent(
+		graph_events.ProfessorLattesCurriculumUpserted,
+		graph_events.ProfessorLattesCurriculumData{
+			ProfessorID:  professorID,
+			CurriculumID: curriculumID,
+			Areas:        knowledgeAreaData(persistedAreas),
+			UpdatedAt:    occurredAt,
+		},
+		occurredAt,
+	)
+	if err != nil {
+		return fmt.Errorf("lattes: create curriculum event: %w", err)
+	}
+	if err := s.publishEvent(ctx, tx, event); err != nil {
+		return err
 	}
 
 	if err := completeRequest(ctx, tx, requestID); err != nil {

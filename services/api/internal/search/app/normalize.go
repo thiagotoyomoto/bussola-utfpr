@@ -11,6 +11,12 @@ import (
 // valor já normalizado, em runas, para não cortar caracteres multibyte.
 const maxPersonNameLength = 200
 
+// NormalizePersonName expõe a normalização de nomes de pessoa para pacotes que
+// precisam gerar a mesma chave de busca, como o contrato de eventos do grafo.
+func NormalizePersonName(value string) string {
+	return normalizePersonName(value)
+}
+
 // normalizePersonName prepara um nome de pessoa para comparação com
 // bussola:normalizedName: minúsculas, sem acentos, espaços colapsados e sem
 // caracteres de controle.

@@ -1,0 +1,381 @@
+# graph-writer — operação
+
+Consumidor da tabela `graph_events` que aplica os eventos de domínio no grafo
+`urn:bussola:search` do Fuseki. Este README é o runbook operacional do serviço:
+backfill, reconciliação, retenção, DLQ, rotação de senha e lag.
+
+O código fica no mesmo módulo da API:
+
+```text
+services/api/cmd/graph-writer/       # binário (polling, --backfill, --reconcile)
+services/api/internal/graphwriter/   # worker, claim, tradutor e reconciliador
+services/api/internal/graph_events/  # envelope v1 dos eventos
+```
+
+## Arquitetura em uma frase
+
+A API grava a linha de domínio e o evento na **mesma transação** do Postgres;
+o `graph-writer` faz polling em `graph_events`, reserva lotes com
+`FOR UPDATE SKIP LOCKED` + lease e aplica SPARQL Update idempotente no Fuseki.
+O reconciliador só reemite eventos — ele nunca escreve direto no Fuseki.
+
+```text
+Postgres (domínio + graph_events) ──polling──▶ graph-writer ──SPARQL Update──▶ Fuseki
+                                              │
+                                              └─ tradutor (translator.go)
+```
+
+## Configuração
+
+| Variável | Default | Uso |
+|---|---|---|
+| `DATABASE_URL` | montada de `DATABASE_DEFAULT_*` | conexão com o Postgres |
+| `FUSEKI_UPDATE_URL` | `http://localhost:3030/bussola/update` | endpoint de escrita; a URL de `/query` é derivada |
+| `FUSEKI_USERNAME` | `service` | Basic Auth do Fuseki |
+| `FUSEKI_SERVICE_PASSWORD` | — | obrigatória quando o usuário está definido |
+| `FUSEKI_UPDATE_TIMEOUT` | `10s` | timeout de escrita/consulta |
+| `SEARCH_GRAPH` | `urn:bussola:search` | grafo alvo do worker e default da reconciliação |
+| `GRAPH_EVENTS_POLL_INTERVAL` | `2s` | intervalo de polling (define o lag fim a fim) |
+| `GRAPH_EVENTS_BATCH_SIZE` | `50` | eventos reservados por rodada |
+| `GRAPH_EVENTS_LEASE` | `60s` | validade do claim; vencido, outro worker reprocessa |
+| `GRAPH_EVENTS_MAX_ATTEMPTS` | `10` | falhas antes de reter o evento como DLQ manual |
+| `GRAPH_WRITER_HTTP_PORT` | `8082` | `/healthz` e `/metrics` |
+
+O lag fim a fim percebido pelo `GET /search` é, na prática,
+`GRAPH_EVENTS_POLL_INTERVAL` + tempo de aplicação no Fuseki. O default de `2s`
+mantém o grafo próximo do Postgres; aumentar reduz o custo de polling à custa
+de atraso em updates e soft-deletes.
+
+## Operação normal
+
+```bash
+# local (a partir de services/api)
+go run ./cmd/graph-writer
+
+# compose
+docker compose up -d graph-writer
+docker compose logs -f graph-writer
+```
+
+Endpoints:
+
+```bash
+curl -s localhost:8082/healthz | jq
+curl -s localhost:8082/metrics
+```
+
+`/healthz` devolve `pending`, `processing`, `failed`, `lag_seconds` e os
+contadores do processo. `/metrics` expõe, entre outras:
+
+- `graph_writer_event_lag_seconds` — `now() - occurred_at` do evento mais
+  antigo não concluído;
+- `graph_writer_pending_events`, `graph_writer_processing_events`,
+  `graph_writer_failed_events`;
+- `graph_writer_events_applied_total`, `graph_writer_events_failed_total`,
+  `graph_writer_poll_errors_total`.
+
+Alertas sugeridos: `graph_writer_event_lag_seconds` acima de 2× o intervalo
+de polling por mais de 5 minutos; `graph_writer_failed_events > 0`; crescimento
+contínuo de `processing` (lease preso ou processo morto).
+
+## Backfill inicial
+
+O backfill hidrata um grafo a partir das tabelas ativas do Postgres. Ele não
+grava em `graph_events` e não propaga remoções lógicas; depois do cutover,
+quem cuida disso é o worker + reconciliação.
+
+```bash
+cd services/api
+
+# 1. grafo temporário (default)
+go run ./cmd/graph-writer --backfill
+
+# 2. valide o grafo temporário com a fixture e o teste de integração
+TEST_FUSEKI_URL='http://localhost:3030/bussola' \
+FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
+  go test ./internal/search/graph -run TestFusekiIntegration -count=1
+
+# 3. só depois do aceite, hidrate o grafo de produção
+go run ./cmd/graph-writer --backfill --backfill-graph urn:bussola:search
+```
+
+O comando compara contagens por tipo (`--backfill-verify=true`, default) e
+falha se o grafo divergir do Postgres. `--backfill-verify=false` existe apenas
+para o caso de `/query` indisponível com `/update` respondendo.
+
+Ao terminar a validação, apague o grafo temporário para não deixar dados de
+teste no dataset:
+
+```bash
+curl -u "service:$FUSEKI_SERVICE_PASSWORD" -X DELETE \
+  'http://localhost:3030/bussola/data?graph=urn:bussola:test-search'
+```
+
+## Reconciliação em 2 níveis
+
+O reconciliador detecta divergências silenciosas (evento perdido, `failed` não
+reprocessado, update não aplicado, soft-delete não propagado) e, por padrão,
+**reemite** eventos de reparo em `graph_events`. Ele nunca escreve no Fuseki
+fora do tradutor e nunca apaga órfãos automaticamente.
+
+| Nível | O que compara | Ação |
+|---|---|---|
+| (a) IDs | entidades ativas do Postgres × `SELECT DISTINCT ?s` por tipo no grafo | ausentes no grafo: reemite `*Created`/`*Upserted`; só no grafo: reporta órfão |
+| (b) versão | `updated_at` do Postgres × `dcterms:modified` no grafo (para IDs em comum) | grafo anterior ao Postgres: reemite `*Updated`/`*Upserted` |
+
+Detalhes do contrato:
+
+- Agregados verificados: `organization`, `organizational_unit`,
+  `academic_term`, `professor`, `professor_availability`, `tcc_theme`,
+  `professor_lattes_identity` e `professor_lattes_curriculum`.
+- Identidade e currículo Lattes são chaveados por `professor_id`, porque o
+  grafo não cria nó próprio de currículo: o currículo materializa
+  `bussola:hasKnowledgeArea` no nó do professor.
+- Currículo sem áreas não tem marcador no grafo. Se o professor ainda tiver
+  `hasKnowledgeArea`, o reconciliador trata como desatualizado e reemite o
+  upsert para limpar as triplas remanescentes.
+- `dcterms:modified` é compartilhado por mais de um agregado no nó do professor
+  (professor, identidade e currículo). A comparação só marca desatualizado
+  quando o grafo está **anterior** ao `updated_at`; um `modified` mais novo
+  (escrito por outro agregado) não gera falso positivo.
+- O currículo do Lattes usa `Upserted` nos dois casos; disponibilidade usa
+  `ProfessorAvailabilityUpdated`.
+
+### Uso manual
+
+```bash
+cd services/api
+
+# Relatório + reparo não destrutivo (default)
+go run ./cmd/graph-writer --reconcile
+
+# Somente leitura (não grava em graph_events)
+go run ./cmd/graph-writer --reconcile --reconcile-repair=false
+
+# Validar no grafo temporário antes do cutover
+go run ./cmd/graph-writer --reconcile \
+  --reconcile-graph urn:bussola:test-search
+
+# Emitir também as métricas Prometheus em stdout
+go run ./cmd/graph-writer --reconcile --reconcile-metrics
+
+# Agendamento embutido (alternativa ao cron)
+go run ./cmd/graph-writer --reconcile --reconcile-interval 24h
+```
+
+Saída de log esperada por tipo:
+
+```text
+graph-writer: reconcile professor: postgres=120 grafo=119 faltantes=1 orfaos=0 desatualizados=0 lag=3h12m4s reparados=1
+graph-writer: reconcile faltantes: 018f4f2a-...
+graph-writer: reconcile grafo=urn:bussola:search concluido em 2026-11-09T12:00:00Z: agregados_divergentes=1 reparados=1
+```
+
+Depois de reparar, o evento entra como `pending` e será aplicado no próximo
+ciclo do worker. Rode a reconciliação de novo após `GRAPH_EVENTS_POLL_INTERVAL`
+para confirmar que o diff zerou. Com `--reconcile-metrics`, o relatório também
+sai no formato Prometheus (`graph_writer_reconcile_*`), adequado ao textfile
+collector do `node_exporter`.
+
+### Agendamento (cron 1x/dia)
+
+Exemplo de crontab do host, às 03:15, com o compose já de pé:
+
+```cron
+15 3 * * * cd /caminho/do/repo && docker compose run --rm graph-writer --reconcile >> /var/log/bussola-reconcile.log 2>&1
+```
+
+Use `docker compose run --rm` (não `exec`) para criar um processo efêmero com
+as mesmas variáveis do serviço. O comando sai com sucesso mesmo quando há
+divergências — monitore as linhas `faltantes=`, `orfaos=` e
+`desatualizados=` no log (ou as métricas `--reconcile-metrics`).
+
+### Órfãos (nunca automático)
+
+Órfão é um sujeito presente no grafo sem entidade ativa no Postgres. O
+reconciliador **apenas reporta**; apagar triplas é destrutivo e exige decisão
+humana. Procedimento seguro:
+
+1. Confirme no Postgres que a entidade foi realmente removida (soft-delete) e
+   que o evento `Deleted` correspondente existe/não está `failed`.
+2. Se o evento existe, reprocesse-o (ver DLQ abaixo) — o tradutor remove as
+   triplas.
+3. Se não existe, reemita um `Deleted` pela API/reconciliação (ou use o backfill
+   para os tipos sem `Deleted`, como identidade/currículo) e valide no grafo
+   temporário.
+4. Só em último caso remova as triplas manualmente no Fuseki, com o grafo e os
+   IRIs anotados no chamado.
+
+## Retenção e purga de `graph_events`
+
+O MVP mantém todo o histórico. A tabela cresce com o volume de escritas; a
+purga é operacional e deve ser feita em lotes, fora do horário de pico.
+
+```sql
+-- Quanto há por status
+SELECT status, count(*), min(occurred_at), max(occurred_at)
+  FROM graph_events
+ GROUP BY status;
+
+-- Purga de done com mais de 30 dias, em lotes de 10 mil
+DELETE FROM graph_events
+ WHERE id IN (
+   SELECT id
+     FROM graph_events
+    WHERE status = 'done'
+      AND occurred_at < now() - interval '30 days'
+    LIMIT 10000
+ );
+```
+
+Repita até `DELETE 0` e rode `VACUUM (ANALYZE) graph_events;`. Os erros
+associados caem junto por `ON DELETE CASCADE` em `graph_event_errors`.
+
+Regras:
+
+- `done` pode ser purgado após N dias (sugestão: 30 a 90).
+- `pending`/`processing` **nunca** são purgados: podem representar trabalho
+  ainda não aplicado.
+- `failed` é DLQ manual: revise antes de apagar. Retenção sugerida de 90 dias
+  após a última investigação.
+- `graph_event_errors` não precisa de purga própria enquanto acompanhar a
+  retenção de `graph_events`.
+
+## Reprocessamento de `failed` (DLQ)
+
+Inspecione o erro mais recente de cada evento retido:
+
+```sql
+SELECT e.id,
+       e.event_type,
+       e.retry_count,
+       e.lease_until,
+       e.updated_at,
+       err.error
+  FROM graph_events e
+  LEFT JOIN LATERAL (
+    SELECT error
+      FROM graph_event_errors
+     WHERE graph_event_id = e.id
+     ORDER BY created_at DESC
+     LIMIT 1
+  ) err ON true
+ WHERE e.status = 'failed'
+ ORDER BY e.updated_at DESC;
+```
+
+Se a causa foi transitória (Fuseki fora, timeout, senha errada), devolva o
+evento para a fila zerando tentativas/lease:
+
+```sql
+UPDATE graph_events
+   SET status = 'pending',
+       lease_until = NULL,
+       retry_count = 0,
+       updated_at = now()
+ WHERE id = '<uuid-do-evento>'
+   AND status = 'failed';
+```
+
+Se o payload é inválido (erro de validação/tradução), corrigir o evento
+original não resolve: corrija o dado no Postgres, deixe a API emitir o novo
+evento e marque o antigo como descartado (por exemplo, `status = 'done'` com
+uma nota no chamado) ou remova a linha após auditoria. Não edite o payload à
+mão em produção.
+
+Após o reprocessamento, acompanhe `/metrics` (`failed`, `applied_total`,
+`event_lag_seconds`) e rode `--reconcile` para confirmar que o diff zerou.
+
+## Rotação de senha do Fuseki
+
+A senha do usuário `service` é compartilhada entre Fuseki, `graph-writer` e
+API (`FUSEKI_SERVICE_PASSWORD`). O `docker/fuseki/entrypoint.sh` gera o
+`shiro.ini` em `/tmp` a cada start; a senha não fica no volume de dados.
+
+Procedimento:
+
+1. Atualize `FUSEKI_SERVICE_PASSWORD` no `.env` (ou no cofre/secret do
+   ambiente).
+2. Recrie o Fuseki para regenerar o `shiro.ini`:
+   `docker compose up -d --force-recreate fuseki`.
+3. Recrie os consumidores para pegar a nova variável:
+   `docker compose up -d --force-recreate graph-writer api`.
+4. Valide: `curl -u service:"$NOVA_SENHA" .../bussola/query` e
+   `curl -s localhost:8082/healthz`.
+5. Confirme no `/metrics` que `graph_writer_poll_errors_total` parou de
+   crescer e que o lag voltou ao normal.
+
+Durante a janela entre os passos 2 e 3, as escritas no grafo falham e ficam
+como `failed`/retry na `graph_events` — nenhum evento é perdido, mas o lag
+aumenta. Faça a rotação em janela curta e monitore `failed`.
+
+## Validação fim a fim (round-trip)
+
+Pré-requisitos: Postgres e Fuseki de pé, migrações aplicadas, API e
+`graph-writer` rodando, e `SEARCH_GRAPH=urn:bussola:search`.
+
+1. Crie professor + disponibilidade + tema via API e complete o currículo pelo
+   worker Lattes (ou use o backfill para hidratar).
+2. Confira as triplas no grafo:
+
+```sparql
+PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
+PREFIX vivo:    <http://vivoweb.org/ontology/core#>
+PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+
+SELECT * WHERE {
+  GRAPH <urn:bussola:search> {
+    ?p a vivo:FacultyMember ;
+       foaf:name ?name ;
+       bussola:normalizedName ?normalized ;
+       bussola:facultyMemberIn ?unit ;
+       dcterms:modified ?modified .
+    OPTIONAL { ?p bussola:hasKnowledgeArea ?area }
+    OPTIONAL { ?p bussola:lattesURL ?lattes }
+    OPTIONAL { ?p vivo:relatedBy ?availability .
+               ?availability a bussola:AdvisingAvailability ;
+                             bussola:forAcademicTerm ?term ;
+                             bussola:isAvailable ?available ;
+                             bussola:maxStudents ?max }
+    OPTIONAL { ?p dcterms:subject ?theme .
+               ?theme a bussola:TccTheme ; bussola:isActive ?active }
+  }
+} LIMIT 10
+```
+
+3. Valide `GET /search` com os filtros:
+
+```bash
+curl --get 'http://localhost:8080/search' \
+  --data-urlencode 'name=<nome>' \
+  --data-urlencode 'available=true' \
+  --data-urlencode 'organization=<uuid-da-unidade>' \
+  --data-urlencode 'knowledge_area=<uuid-da-area>'
+```
+
+4. Faça update (renomear, trocar `available`/`max_students`) e confirme que o
+   grafo muda em até `GRAPH_EVENTS_POLL_INTERVAL` (mais o tempo de aplicação).
+5. Faça soft-delete e confirme que o professor some de `available=true` e
+   continua retornando em `available=false` pelo `FILTER NOT EXISTS` de
+   `internal/search/graph/query.go`.
+6. Antes do cutover, rode o teste de integração do contrato de busca:
+
+```bash
+cd services/api
+TEST_FUSEKI_URL='http://localhost:3030/bussola' \
+FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
+  go test ./internal/search/graph -run TestFusekiIntegration -count=1
+```
+
+## Troubleshooting rápido
+
+| Sintoma | Verificação |
+|---|---|
+| `/search` vazio ou desatualizado | `/healthz`: `pending`/`failed`/`lag`; depois `--reconcile --reconcile-repair=false` |
+| `failed_events` crescendo | último erro em `graph_event_errors`; credenciais do Fuseki; payload inválido |
+| `processing` preso | lease de processo morto vence em `GRAPH_EVENTS_LEASE`; confirme o relógio do host |
+| `poll_errors_total` subindo | `DATABASE_URL`, disponibilidade do Postgres, permissões em `graph_events` |
+| Reconciliação acusa muitos órfãos | soft-deletes não propagados ou backfill de outro ambiente; **não apague automaticamente** |
+| Reconciliação acusa muitos desatualizados | worker parado/atrasado; verifique `GRAPH_EVENTS_POLL_INTERVAL` e `pending` |
+| Senha do Fuseki rejeitada | `FUSEKI_SERVICE_PASSWORD` divergente entre os containers; recrie Fuseki + consumidores |
