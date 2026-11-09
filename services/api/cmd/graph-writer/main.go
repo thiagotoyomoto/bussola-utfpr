@@ -140,6 +140,14 @@ func run(args []string) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
+	scheduler, err := startReconcileScheduler(ctx, cfg, pool)
+	if err != nil {
+		return err
+	}
+	if scheduler != nil {
+		defer func() { _ = scheduler.Shutdown() }()
+	}
+
 	serverErr := make(chan error, 1)
 	go func() {
 		serverErr <- server.ListenAndServe()
@@ -152,8 +160,8 @@ func run(args []string) error {
 	}()
 
 	log.Printf(
-		"graph-writer: ativo (poll=%s, batch=%d, lease=%s, max_attempts=%d, graph=%s, health=:%s)",
-		cfg.PollInterval, cfg.BatchSize, cfg.Lease, cfg.MaxAttempts, cfg.Graph, cfg.HTTPPort,
+		"graph-writer: ativo (poll=%s, batch=%d, lease=%s, max_attempts=%d, graph=%s, health=:%s, reconcile=%t)",
+		cfg.PollInterval, cfg.BatchSize, cfg.Lease, cfg.MaxAttempts, cfg.Graph, cfg.HTTPPort, cfg.ReconcileEnabled,
 	)
 
 	select {
@@ -169,6 +177,9 @@ func run(args []string) error {
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
 	_ = server.Shutdown(shutdownCtx)
+	if scheduler != nil {
+		_ = scheduler.Shutdown()
+	}
 	<-workerDone
 	return nil
 }

@@ -66,9 +66,8 @@ services:
       - fuseki-run:/fuseki/run
 
   graph-writer:
-    # Consumidor da tabela graph_events (Postgres -> Fuseki) por polling.
-    # O tradutor SPARQL detalhado é conectado na task 06; nesta fase o serviço
-    # expõe /healthz e /metrics e mantém o claim/lease operacional.
+    # Consumidor da tabela graph_events (Postgres -> Fuseki) por polling +
+    # job agendado de reconciliação embutido (gocron, instância única).
     build:
       context: ./services/api
       dockerfile: Dockerfile.graph-writer
@@ -92,6 +91,11 @@ services:
       GRAPH_EVENTS_LEASE: ${GRAPH_EVENTS_LEASE:-60s}
       GRAPH_EVENTS_MAX_ATTEMPTS: ${GRAPH_EVENTS_MAX_ATTEMPTS:-10}
       GRAPH_WRITER_HTTP_PORT: ${GRAPH_WRITER_HTTP_PORT:-8082}
+      RECONCILE_ENABLED: ${RECONCILE_ENABLED:-true}
+      RECONCILE_INTERVAL: ${RECONCILE_INTERVAL:-24h}
+      RECONCILE_REPAIR: ${RECONCILE_REPAIR:-true}
+      RECONCILE_GRAPH: ${RECONCILE_GRAPH:-}
+      RECONCILE_TIMEOUT: ${RECONCILE_TIMEOUT:-10m}
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,nodev,noexec,size=16m

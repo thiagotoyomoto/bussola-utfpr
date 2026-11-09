@@ -25,6 +25,11 @@ func clearConfigEnv(t *testing.T) {
 		"GRAPH_EVENTS_LEASE",
 		"GRAPH_EVENTS_MAX_ATTEMPTS",
 		"GRAPH_WRITER_HTTP_PORT",
+		"RECONCILE_ENABLED",
+		"RECONCILE_INTERVAL",
+		"RECONCILE_REPAIR",
+		"RECONCILE_GRAPH",
+		"RECONCILE_TIMEOUT",
 	}
 	for _, key := range keys {
 		t.Setenv(key, "")
@@ -70,6 +75,24 @@ func TestConfigFromEnvDefaults(t *testing.T) {
 	if cfg.HTTPPort != DefaultHTTPPort {
 		t.Fatalf("http port = %q", cfg.HTTPPort)
 	}
+	if cfg.ReconcileEnabled != DefaultReconcileEnabled {
+		t.Fatalf("reconcile enabled = %t", cfg.ReconcileEnabled)
+	}
+	if cfg.ReconcileInterval != DefaultReconcileInterval {
+		t.Fatalf("reconcile interval = %s", cfg.ReconcileInterval)
+	}
+	if cfg.ReconcileRepair != DefaultReconcileRepair {
+		t.Fatalf("reconcile repair = %t", cfg.ReconcileRepair)
+	}
+	if cfg.ReconcileTimeout != DefaultReconcileTimeout {
+		t.Fatalf("reconcile timeout = %s", cfg.ReconcileTimeout)
+	}
+	if cfg.ReconcileGraph != "" {
+		t.Fatalf("reconcile graph = %q", cfg.ReconcileGraph)
+	}
+	if cfg.ReconcileGraphResolved() != cfg.Graph {
+		t.Fatalf("reconcile graph resolved = %q", cfg.ReconcileGraphResolved())
+	}
 }
 
 func TestConfigFromEnvOverrides(t *testing.T) {
@@ -85,6 +108,11 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	t.Setenv("GRAPH_EVENTS_LEASE", "15s")
 	t.Setenv("GRAPH_EVENTS_MAX_ATTEMPTS", "3")
 	t.Setenv("GRAPH_WRITER_HTTP_PORT", "9090")
+	t.Setenv("RECONCILE_ENABLED", "true")
+	t.Setenv("RECONCILE_INTERVAL", "12h")
+	t.Setenv("RECONCILE_REPAIR", "false")
+	t.Setenv("RECONCILE_GRAPH", "urn:bussola:custom")
+	t.Setenv("RECONCILE_TIMEOUT", "5m")
 
 	cfg, err := ConfigFromEnv()
 	if err != nil {
@@ -113,6 +141,24 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	}
 	if cfg.HTTPPort != "9090" {
 		t.Fatalf("http port = %q", cfg.HTTPPort)
+	}
+	if !cfg.ReconcileEnabled {
+		t.Fatal("reconcile enabled = false")
+	}
+	if cfg.ReconcileInterval != 12*time.Hour {
+		t.Fatalf("reconcile interval = %s", cfg.ReconcileInterval)
+	}
+	if cfg.ReconcileRepair {
+		t.Fatal("reconcile repair = true")
+	}
+	if cfg.ReconcileGraph != "urn:bussola:custom" {
+		t.Fatalf("reconcile graph = %q", cfg.ReconcileGraph)
+	}
+	if cfg.ReconcileTimeout != 5*time.Minute {
+		t.Fatalf("reconcile timeout = %s", cfg.ReconcileTimeout)
+	}
+	if cfg.ReconcileGraphResolved() != "urn:bussola:custom" {
+		t.Fatalf("reconcile graph resolved = %q", cfg.ReconcileGraphResolved())
 	}
 }
 
@@ -176,6 +222,21 @@ func TestConfigValidate(t *testing.T) {
 			name:    "porta",
 			mutate:  func(c *Config) { c.HTTPPort = "99999" },
 			wantErr: "GRAPH_WRITER_HTTP_PORT",
+		},
+		{
+			name:    "reconcile interval",
+			mutate:  func(c *Config) { c.ReconcileEnabled = true; c.ReconcileInterval = 0 },
+			wantErr: "RECONCILE_INTERVAL",
+		},
+		{
+			name:    "reconcile timeout",
+			mutate:  func(c *Config) { c.ReconcileEnabled = true; c.ReconcileTimeout = 0 },
+			wantErr: "RECONCILE_TIMEOUT",
+		},
+		{
+			name:    "reconcile graph",
+			mutate:  func(c *Config) { c.ReconcileEnabled = true; c.ReconcileGraph = "http://example.com/g" },
+			wantErr: "RECONCILE_GRAPH",
 		},
 	}
 

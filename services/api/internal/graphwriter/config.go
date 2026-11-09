@@ -36,6 +36,14 @@ const (
 	DefaultGraph           = "urn:bussola:search"
 	DefaultHTTPPort        = "8082"
 
+	// Defaults do job agendado de reconciliação embutido no graph-writer.
+	// Desabilitado por padrão para preservar o comportamento atual; quando
+	// habilitado, o scheduler roda junto do Worker na mesma instância única.
+	DefaultReconcileEnabled  = false
+	DefaultReconcileInterval = 24 * time.Hour
+	DefaultReconcileRepair   = true
+	DefaultReconcileTimeout  = 10 * time.Minute
+
 	graphIRIPrefix = "urn:bussola:"
 )
 
@@ -57,20 +65,33 @@ type Config struct {
 	MaxAttempts  int
 
 	HTTPPort string
+
+	// Agendamento embutido da reconciliação (gocron, instância única).
+	// Quando Enabled é falso, o graph-writer roda só o Worker contínuo.
+	ReconcileEnabled  bool
+	ReconcileInterval time.Duration
+	ReconcileRepair   bool
+	ReconcileGraph    string
+	ReconcileTimeout  time.Duration
 }
 
 // DefaultConfig devolve os valores usados quando a variável não existe.
 func DefaultConfig() Config {
 	return Config{
-		FusekiUpdateURL: DefaultFusekiUpdateURL,
-		FusekiUsername:  DefaultFusekiUsername,
-		FusekiTimeout:   DefaultFusekiTimeout,
-		Graph:           DefaultGraph,
-		PollInterval:    DefaultPollInterval,
-		BatchSize:       DefaultBatchSize,
-		Lease:           DefaultLease,
-		MaxAttempts:     DefaultMaxAttempts,
-		HTTPPort:        DefaultHTTPPort,
+		FusekiUpdateURL:    DefaultFusekiUpdateURL,
+		FusekiUsername:     DefaultFusekiUsername,
+		FusekiTimeout:      DefaultFusekiTimeout,
+		Graph:              DefaultGraph,
+		PollInterval:       DefaultPollInterval,
+		BatchSize:          DefaultBatchSize,
+		Lease:              DefaultLease,
+		MaxAttempts:        DefaultMaxAttempts,
+		HTTPPort:           DefaultHTTPPort,
+		ReconcileEnabled:   DefaultReconcileEnabled,
+		ReconcileInterval:  DefaultReconcileInterval,
+		ReconcileRepair:    DefaultReconcileRepair,
+		ReconcileTimeout:   DefaultReconcileTimeout,
+		ReconcileGraph:     "",
 	}
 }
 
@@ -101,6 +122,19 @@ func ConfigFromEnv() (Config, error) {
 	if cfg.MaxAttempts, err = envInt("GRAPH_EVENTS_MAX_ATTEMPTS", cfg.MaxAttempts); err != nil {
 		return Config{}, err
 	}
+	if cfg.ReconcileEnabled, err = envBool("RECONCILE_ENABLED", cfg.ReconcileEnabled); err != nil {
+		return Config{}, err
+	}
+	if cfg.ReconcileInterval, err = envDuration("RECONCILE_INTERVAL", cfg.ReconcileInterval); err != nil {
+		return Config{}, err
+	}
+	if cfg.ReconcileRepair, err = envBool("RECONCILE_REPAIR", cfg.ReconcileRepair); err != nil {
+		return Config{}, err
+	}
+	if cfg.ReconcileTimeout, err = envDuration("RECONCILE_TIMEOUT", cfg.ReconcileTimeout); err != nil {
+		return Config{}, err
+	}
+	cfg.ReconcileGraph = env("RECONCILE_GRAPH", cfg.ReconcileGraph)
 
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -143,6 +177,19 @@ func (c Config) Validate() error {
 	if err != nil || port < 1 || port > 65535 {
 		return fmt.Errorf("GRAPH_WRITER_HTTP_PORT inválida: %q", c.HTTPPort)
 	}
+	if c.ReconcileEnabled {
+		if c.ReconcileInterval <= 0 {
+			return errors.New("RECONCILE_INTERVAL deve ser maior que zero")
+		}
+		if c.ReconcileTimeout <= 0 {
+			return errors.New("RECONCILE_TIMEOUT deve ser maior que zero")
+		}
+		if strings.TrimSpace(c.ReconcileGraph) != "" {
+			if err := validateGraphIRI(c.ReconcileGraph); err != nil {
+				return fmt.Errorf("RECONCILE_GRAPH inválido: %w", err)
+			}
+		}
+	}
 	return nil
 }
 
@@ -155,6 +202,15 @@ func (c Config) WorkerConfig() WorkerConfig {
 		MaxAttempts:  c.MaxAttempts,
 		Graph:        c.Graph,
 	}
+}
+
+// ReconcileGraphResolved devolve o grafo alvo da reconciliação: RECONCILE_GRAPH
+// quando definido, ou o SEARCH_GRAPH consumido pelo GET /search.
+func (c Config) ReconcileGraphResolved() string {
+	if strings.TrimSpace(c.ReconcileGraph) != "" {
+		return c.ReconcileGraph
+	}
+	return c.Graph
 }
 
 // databaseURL devolve DATABASE_URL ou monta a URL com as variáveis
@@ -246,6 +302,18 @@ func envInt(key string, fallback int) (int, error) {
 	}
 	if value < 1 {
 		return 0, fmt.Errorf("%s deve ser maior ou igual a 1", key)
+	}
+	return value, nil
+}
+
+func envBool(key string, fallback bool) (bool, error) {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%s inválido: %w", key, err)
 	}
 	return value, nil
 }
