@@ -286,20 +286,15 @@ Exemplo de criação:
 ```json
 {
   "organizational_unit_id": "0190f3a4-7b2c-7d1e-8f00-112233445569",
-  "full_name": "Nome Completo",
-  "availability": {
-    "academic_term_id": "0190f3a4-7b2c-7d1e-8f00-112233445570",
-    "available": true,
-    "max_students": 3,
-    "notes": "Preferência por TCC 1"
-  }
+  "full_name": "Nome Completo"
 }
 ```
 
 O campo `department_id` é substituído por `organizational_unit_id` na requisição
-e na resposta. A disponibilidade é única por par **professor + período letivo**,
+e na resposta. `POST /professor` cria apenas o professor, sem disponibilidade.
+A disponibilidade é única por par **professor + período letivo**,
 permitindo manter o histórico por semestre. A resposta do professor expõe
-`availabilities` como lista. Para atualizar uma disponibilidade existente, envie
+`availabilities` como lista. Para criar ou atualizar uma disponibilidade, envie
 o `academic_term_id` correspondente no `PATCH /professor/{professor_id}`;
 `academic_term_id` é obrigatório dentro de `availability` e `max_students` não
 pode ser negativo quando informado.

@@ -713,13 +713,7 @@ func TestProfessorRoutes(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/professor", strings.NewReader(`{
 		"organizational_unit_id":"`+organizationalUnitID.String()+`",
-		"full_name":"Ada Lovelace",
-		"availability":{
-			"academic_term_id":"`+academicTermID.String()+`",
-			"available":true,
-			"max_students":2,
-			"notes":"TCC 1"
-		}
+		"full_name":"Ada Lovelace"
 	}`))
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
@@ -727,11 +721,6 @@ func TestProfessorRoutes(t *testing.T) {
 	}
 	if svc.createProfessorInput.OrganizationalUnitID != organizationalUnitID || svc.createProfessorInput.FullName != "Ada Lovelace" {
 		t.Fatalf("input = %+v", svc.createProfessorInput)
-	}
-	if svc.createProfessorInput.Availability == nil ||
-		svc.createProfessorInput.Availability.AcademicTermID == nil ||
-		*svc.createProfessorInput.Availability.AcademicTermID != academicTermID {
-		t.Fatalf("availability = %+v", svc.createProfessorInput.Availability)
 	}
 
 	rec = httptest.NewRecorder()

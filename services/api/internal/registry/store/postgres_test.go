@@ -174,36 +174,24 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 	truncateRegistryTables(t, pool)
 
 	store := newRegistryTestStore(pool)
-	_, unit, term := createRegistryFixtures(t, store)
+	_, unit, _ := createRegistryFixtures(t, store)
 	// Isola os eventos do cenário dos writes de fixture.
 	truncateGraphEvents(t, pool)
 
-	available := true
-	maxStudents := 3
-	notes := "Preferência por TCC 1"
 	professor, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unit.ID,
 		FullName:             "Ana Beatriz Conceição",
-		Availability: &domain.AvailabilityPatch{
-			AcademicTermID: &term.ID,
-			Available:      &available,
-			MaxStudents:    &maxStudents,
-			Notes:          &notes,
-		},
 	})
 	if err != nil {
 		t.Fatalf("CreateProfessor: %v", err)
 	}
 
 	events := loadGraphEvents(t, pool)
-	if len(events) != 2 {
-		t.Fatalf("graph_events = %d; esperava 2 (ProfessorCreated + ProfessorAvailabilityUpdated)", len(events))
+	if len(events) != 1 {
+		t.Fatalf("graph_events = %d; esperava 1 (ProfessorCreated)", len(events))
 	}
 	if events[0].eventType != string(graph_events.ProfessorCreated) {
 		t.Fatalf("primeiro evento = %q; esperava %q", events[0].eventType, graph_events.ProfessorCreated)
-	}
-	if events[1].eventType != string(graph_events.ProfessorAvailabilityUpdated) {
-		t.Fatalf("segundo evento = %q; esperava %q", events[1].eventType, graph_events.ProfessorAvailabilityUpdated)
 	}
 
 	professorEnvelope := decodeEnvelope(t, events[0].payload)
@@ -227,36 +215,8 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 		t.Fatalf("updated_at do evento = %v; esperava %v", professorData.UpdatedAt, professor.UpdatedAt)
 	}
 
-	availabilityEnvelope := decodeEnvelope(t, events[1].payload)
-	if availabilityEnvelope.Aggregate.Type != graph_events.AggregateProfessorAvailability {
-		t.Fatalf("aggregate da disponibilidade = %q", availabilityEnvelope.Aggregate.Type)
-	}
-	availabilityData := decodeData[graph_events.ProfessorAvailabilityData](t, availabilityEnvelope)
-	if availabilityData.ProfessorID != professor.ID {
-		t.Fatalf("professor_id = %s; esperava %s", availabilityData.ProfessorID, professor.ID)
-	}
-	if availabilityData.AcademicTermID == nil || *availabilityData.AcademicTermID != term.ID {
-		t.Fatalf("academic_term_id = %v; esperava %s", availabilityData.AcademicTermID, term.ID)
-	}
-	if !availabilityData.Available || availabilityData.MaxStudents != maxStudents {
-		t.Fatalf("disponibilidade inesperada: %+v", availabilityData)
-	}
-
-	var availabilityID uuid.UUID
-	if err := pool.QueryRow(context.Background(), `
-		SELECT id FROM "professor_tcc_availability" WHERE professor_id = $1`, professor.ID).Scan(&availabilityID); err != nil {
-		t.Fatalf("consultar disponibilidade persistida: %v", err)
-	}
-	if availabilityData.ID != availabilityID {
-		t.Fatalf("id da disponibilidade no evento = %s; persistido = %s", availabilityData.ID, availabilityID)
-	}
-
-	if !professorEnvelope.OccurredAt.Equal(availabilityEnvelope.OccurredAt) {
-		t.Fatalf(
-			"eventos deveriam compartilhar occurred_at da mesma transação: %s != %s",
-			professorEnvelope.OccurredAt,
-			availabilityEnvelope.OccurredAt,
-		)
+	if got := countRows(t, pool, `SELECT count(*) FROM "professor_tcc_availability"`); got != 0 {
+		t.Fatalf("disponibilidades = %d; esperava 0", got)
 	}
 }
 
@@ -265,33 +225,28 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 	truncateRegistryTables(t, pool)
 
 	store := newRegistryTestStore(pool)
-	_, unit, term := createRegistryFixtures(t, store)
+	_, unit, _ := createRegistryFixtures(t, store)
 	truncateGraphEvents(t, pool)
 
 	original := store.publish
 	calls := 0
 	store.publish = func(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 		calls++
-		if calls == 2 {
-			return errors.New("falha simulada na publicação do segundo evento")
+		if calls == 1 {
+			return errors.New("falha simulada na publicação do evento")
 		}
 		return original(ctx, tx, event)
 	}
 
-	available := true
 	_, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unit.ID,
 		FullName:             "Maria Silva",
-		Availability: &domain.AvailabilityPatch{
-			AcademicTermID: &term.ID,
-			Available:      &available,
-		},
 	})
 	if err == nil {
 		t.Fatal("CreateProfessor deveria falhar quando a publicação do evento falha")
 	}
-	if calls != 2 {
-		t.Fatalf("publicações = %d; esperava 2 (o primeiro evento deve ser inserido e depois revertido)", calls)
+	if calls != 1 {
+		t.Fatalf("publicações = %d; esperava 1", calls)
 	}
 
 	if got := countRows(t, pool, `SELECT count(*) FROM "professors"`); got != 0 {
@@ -432,16 +387,11 @@ func TestPostgresUpdateProfessorPublishesPostWriteSnapshot(t *testing.T) {
 	truncateRegistryTables(t, pool)
 
 	store := newRegistryTestStore(pool)
-	_, unit, term := createRegistryFixtures(t, store)
+	_, unit, _ := createRegistryFixtures(t, store)
 
-	available := true
 	professor, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unit.ID,
 		FullName:             "Ana Beatriz Conceição",
-		Availability: &domain.AvailabilityPatch{
-			AcademicTermID: &term.ID,
-			Available:      &available,
-		},
 	})
 	if err != nil {
 		t.Fatalf("CreateProfessor: %v", err)

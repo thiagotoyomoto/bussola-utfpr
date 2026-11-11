@@ -197,7 +197,6 @@ type AcademicTermPatch struct {
 type ProfessorCreate struct {
 	OrganizationalUnitID uuid.UUID
 	FullName             string
-	Availability         *AvailabilityPatch
 }
 
 // ProfessorPatch são os campos opcionais da atualização de um professor.

@@ -281,9 +281,6 @@ func (s *Service) CreateProfessor(ctx context.Context, input domain.ProfessorCre
 	if fullName == "" {
 		return nil, fmt.Errorf("%w: full_name é obrigatório", domain.ErrInvalidInput)
 	}
-	if err := validateAvailability(input.Availability); err != nil {
-		return nil, err
-	}
 	input.FullName = fullName
 	return s.store.CreateProfessor(ctx, input)
 }

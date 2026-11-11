@@ -509,7 +509,7 @@ func (h *Handler) getProfessor(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
-	var request professorRequest
+	var request professorCreateRequest
 	if err := decodeJSON(r, &request); err != nil {
 		h.writeError(w, err)
 		return
@@ -525,7 +525,6 @@ func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
 	professor, err := h.svc.CreateProfessor(r.Context(), domain.ProfessorCreate{
 		OrganizationalUnitID: *request.OrganizationalUnitID,
 		FullName:             *request.FullName,
-		Availability:         request.Availability.toPatch(),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -876,6 +875,11 @@ type availabilityResponse struct {
 	Available      bool       `json:"available"`
 	MaxStudents    int        `json:"max_students"`
 	Notes          string     `json:"notes"`
+}
+
+type professorCreateRequest struct {
+	OrganizationalUnitID *uuid.UUID `json:"organizational_unit_id"`
+	FullName             *string    `json:"full_name"`
 }
 
 type professorRequest struct {

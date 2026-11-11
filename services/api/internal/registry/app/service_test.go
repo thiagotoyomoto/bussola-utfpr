@@ -478,16 +478,10 @@ func TestCreateProfessorValidation(t *testing.T) {
 	store := &fakeStore{}
 	service := NewService(store)
 
-	termID := uuid.New()
 	unitID := uuid.New()
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unitID,
 		FullName:             " Ada ",
-		Availability: &domain.AvailabilityPatch{
-			AcademicTermID: &termID,
-			Available:      boolPtr(true),
-			MaxStudents:    intPtr(2),
-		},
 	}); err != nil {
 		t.Fatalf("CreateProfessor() error = %v", err)
 	}
@@ -503,24 +497,6 @@ func TestCreateProfessorValidation(t *testing.T) {
 	}
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{OrganizationalUnitID: uuid.New()}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("missing name error = %v", err)
-	}
-	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
-		OrganizationalUnitID: uuid.New(),
-		FullName:             "Ada",
-		Availability:         &domain.AvailabilityPatch{MaxStudents: intPtr(-1)},
-	}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("missing academic term error = %v", err)
-	}
-	termID = uuid.New()
-	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
-		OrganizationalUnitID: uuid.New(),
-		FullName:             "Ada",
-		Availability: &domain.AvailabilityPatch{
-			AcademicTermID: &termID,
-			MaxStudents:    intPtr(-1),
-		},
-	}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("negative max students error = %v", err)
 	}
 }
 

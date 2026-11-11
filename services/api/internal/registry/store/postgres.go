@@ -883,48 +883,6 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 		return nil, err
 	}
 
-	if input.Availability != nil {
-		if input.Availability.AcademicTermID == nil {
-			return nil, fmt.Errorf("%w: academic_term_id é obrigatório na disponibilidade", domain.ErrInvalidInput)
-		}
-		if err := ensureAcademicTerm(ctx, tx, *input.Availability.AcademicTermID); err != nil {
-			return nil, err
-		}
-
-		availability := domain.Availability{AcademicTermID: input.Availability.AcademicTermID}
-		applyAvailabilityPatch(&availability, input.Availability)
-
-		var stored availabilitySnapshot
-		err := tx.QueryRow(ctx, `
-			INSERT INTO "professor_tcc_availability"
-				(id, professor_id, academic_term_id, available, max_students, notes, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, now(), now())
-			RETURNING id, professor_id, academic_term_id, available, max_students, notes, created_at, updated_at`,
-			s.newID(), professorID, availability.AcademicTermID,
-			availability.Available, availability.MaxStudents, availability.Notes,
-		).Scan(
-			&stored.ID, &stored.ProfessorID, &stored.AcademicTermID,
-			&stored.Available, &stored.MaxStudents, &stored.Notes,
-			&stored.CreatedAt, &stored.UpdatedAt,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("registry: create availability: %w", mapPGError(err))
-		}
-		professor.Availabilities = []domain.Availability{stored.domain()}
-
-		availabilityEvent, err := graph_events.NewProfessorAvailabilityEvent(
-			graph_events.ProfessorAvailabilityUpdated,
-			stored.eventData(),
-			eventTime(stored.CreatedAt, stored.UpdatedAt),
-		)
-		if err != nil {
-			return nil, fmt.Errorf("registry: create availability event: %w", err)
-		}
-		if err := s.publishEvent(ctx, tx, availabilityEvent); err != nil {
-			return nil, err
-		}
-	}
-
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("registry: commit create professor: %w", err)
 	}
