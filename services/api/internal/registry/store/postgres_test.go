@@ -43,6 +43,7 @@ func truncateRegistryTables(t *testing.T, pool *pgxpool.Pool) {
 	_, err := pool.Exec(context.Background(), `
 		TRUNCATE "graph_event_errors",
 		         "graph_events",
+		         "lattes_request",
 		         "professor_tcc_themes",
 		         "professor_tcc_availability",
 		         "professors",
@@ -218,6 +219,36 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 	if got := countRows(t, pool, `SELECT count(*) FROM "professor_tcc_availability"`); got != 0 {
 		t.Fatalf("disponibilidades = %d; esperava 0", got)
 	}
+
+	// O cadastro enfileira a resolução de identidade no Lattes.
+	var (
+		requestType string
+		requestStatus string
+		professorID string
+		fullName string
+		institution string
+	)
+	if err := pool.QueryRow(context.Background(), `
+		SELECT type, status,
+		       payload->>'professor_id', payload->>'full_name', payload->>'institution'
+		  FROM "lattes_request"`).Scan(&requestType, &requestStatus, &professorID, &fullName, &institution); err != nil {
+		t.Fatalf("consultar lattes_request: %v", err)
+	}
+	if requestType != "identity" {
+		t.Fatalf("lattes_request.type = %q; esperava %q", requestType, "identity")
+	}
+	if requestStatus != "pending" {
+		t.Fatalf("lattes_request.status = %q; esperava %q", requestStatus, "pending")
+	}
+	if professorID != professor.ID.String() {
+		t.Fatalf("payload.professor_id = %q; esperava %q", professorID, professor.ID.String())
+	}
+	if fullName != "Ana Beatriz Conceição" {
+		t.Fatalf("payload.full_name = %q", fullName)
+	}
+	if institution != "Universidade Tecnológica Federal do Paraná" {
+		t.Fatalf("payload.institution = %q", institution)
+	}
 }
 
 func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
@@ -257,6 +288,9 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 	}
 	if got := countRows(t, pool, `SELECT count(*) FROM "graph_events"`); got != 0 {
 		t.Fatalf("graph_events após rollback = %d; esperava 0", got)
+	}
+	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_request"`); got != 0 {
+		t.Fatalf("lattes_request após rollback = %d; esperava 0", got)
 	}
 }
 

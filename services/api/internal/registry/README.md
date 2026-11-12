@@ -291,7 +291,10 @@ Exemplo de criação:
 ```
 
 O campo `department_id` é substituído por `organizational_unit_id` na requisição
-e na resposta. `POST /professor` cria apenas o professor, sem disponibilidade.
+e na resposta. `POST /professor` cria o professor e enfileira, na mesma
+transação, uma requisição `identity` em `lattes_request` (`pending`) com
+`professor_id`, `full_name` e `institution` (nome da organização da unidade),
+para que o worker do Lattes resolva o currículo sem etapa manual.
 A disponibilidade é única por par **professor + período letivo**,
 permitindo manter o histórico por semestre. A resposta do professor expõe
 `availabilities` como lista. Para criar ou atualizar uma disponibilidade, envie

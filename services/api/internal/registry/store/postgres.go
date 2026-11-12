@@ -20,7 +20,9 @@ import (
 
 // Postgres implementa domain.Store sobre as tabelas organization,
 // organizational_unit, organizational_unit_type, professors,
-// professor_tcc_availability e professor_tcc_themes.
+// professor_tcc_availability e professor_tcc_themes. A criação de professor
+// também enfileira uma requisição `identity` em lattes_request, na mesma
+// transação, para que o worker do Lattes resolva o currículo sem etapa manual.
 type Postgres struct {
 	pool    *pgxpool.Pool
 	newID   func() uuid.UUID
@@ -856,6 +858,22 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 		return nil, err
 	}
 
+	// Nome da organização (instituição) para o payload de identidade do
+	// Lattes. A busca é feita na mesma transação do cadastro.
+	var institutionName string
+	if err := tx.QueryRow(ctx, `
+		SELECT o.name
+		  FROM "organizational_unit" u
+		  JOIN "organization" o ON o.id = u.organization_id
+		 WHERE u.id = $1
+		   AND u.deleted_at IS NULL
+		   AND o.deleted_at IS NULL`, input.OrganizationalUnitID).Scan(&institutionName); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, fmt.Errorf("registry: resolve institution: %w", err)
+	}
+
 	professorID := s.newID()
 	var professor domain.Professor
 	err = tx.QueryRow(ctx, `
@@ -881,6 +899,22 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 	}
 	if err := s.publishEvent(ctx, tx, professorEvent); err != nil {
 		return nil, err
+	}
+
+	// Enfileira a resolução de identidade no Lattes (nome + instituição).
+	// O payload segue o formato de lattes/domain.IdentityRequest e o mesmo
+	// layout do script scripts/enqueue-lattes-identity.sql. Como o professor
+	// acabou de ser criado, não há risco de duplicata pendente.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO "lattes_request" (id, type, payload, status, lease_until, created_at)
+		VALUES ($1, 'identity', jsonb_build_object(
+		    'professor_id', $2::text,
+		    'full_name', $3::text,
+		    'institution', $4::text
+		), 'pending', NULL, now())`,
+		s.newID(), professor.ID.String(), professor.FullName, institutionName,
+	); err != nil {
+		return nil, fmt.Errorf("registry: enqueue lattes identity: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
