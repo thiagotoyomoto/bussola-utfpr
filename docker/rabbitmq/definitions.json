@@ -23,7 +23,9 @@
   ],
   "queues": [
     { "name": "cdc.all", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "cdc.ids", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+    { "name": "cdc.outbox.registry", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "cdc.outbox.tcc", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "cdc.outbox.lattes", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
   ],
   "bindings": [
     {
@@ -37,9 +39,65 @@
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "cdc.ids",
+      "destination": "cdc.outbox.registry",
       "destination_type": "queue",
-      "routing_key": "bussola.ids.#",
+      "routing_key": "bussola.organization",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry",
+      "destination_type": "queue",
+      "routing_key": "bussola.organizational_unit",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry",
+      "destination_type": "queue",
+      "routing_key": "bussola.academic_term",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.tcc",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor_availability",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.tcc",
+      "destination_type": "queue",
+      "routing_key": "bussola.tcc_theme",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.lattes",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor_lattes_identity",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "cdc.outbox.lattes",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor_lattes_curriculum",
       "arguments": {}
     }
   ]

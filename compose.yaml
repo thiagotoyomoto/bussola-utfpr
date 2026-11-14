@@ -171,6 +171,80 @@ services:
       retries: 10
       start_period: 40s
 
+  conduit:
+    # CDC alternativo (Go, sem JVM): Postgres outbox -> RabbitMQ cdc.
+    # Roda lado a lado com o Debezium (slot/publication proprios); a topologia
+    # de filas e a mesma, sem mudancas no definitions.json.
+    build:
+      context: .
+      dockerfile: docker/conduit/Dockerfile
+    hostname: conduit
+    mem_limit: 256m
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command:
+      - "run"
+      - "--connectors.path=/connectors"
+      - "--pipelines.path=/pipelines"
+      - "--db.type=badger"
+      - "--db.badger.path=/data"
+      - "--api.http.address=127.0.0.1:8080"
+      - "--api.grpc.address=127.0.0.1:8084"
+      - "--log.level=info"
+    volumes:
+      - ./docker/conduit/pipelines:/pipelines:ro
+      - conduit-data:/data:z
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    healthcheck:
+      # Sem token (bind em loopback). Se a imagem base nao tiver wget, remover.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  cdc-heartbeat:
+    # Ticker de UPDATE em conduit.heartbeat: mantem o replication slot do CDC
+    # avancando no idle (ver cmd/cdc-heartbeat e pipeline outbox.yaml).
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile.cdc-heartbeat
+    hostname: cdc-heartbeat
+    mem_limit: 64m
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    ports:
+      - "${HEARTBEAT_HTTP_PORT:-8083}:${HEARTBEAT_HTTP_PORT:-8083}"
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgresql:5432/${POSTGRES_DB:-postgres}?sslmode=disable
+      HEARTBEAT_INTERVAL: ${HEARTBEAT_INTERVAL:-30s}
+      HEARTBEAT_HTTP_PORT: ${HEARTBEAT_HTTP_PORT:-8083}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${HEARTBEAT_HTTP_PORT:-8083}/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
   grafana:
     image: docker.io/grafana/grafana
     hostname: grafana
@@ -236,6 +310,7 @@ volumes:
   fuseki-data:
   fuseki-run:
   rabbitmq-data:
+  conduit-data:
   grafana-data:
   victoria-metrics-data:
   victoria-logs-data:
