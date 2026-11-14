@@ -1,10 +1,12 @@
 # Imagem do servico cdc-heartbeat (ticker de UPDATE em conduit.heartbeat).
 #
-# O contexto de build e services/api (mesmo modulo Go da API).
+# Modulo Go proprio (br.edu.utfpr.bussola/cdc-heartbeat); o contexto de build
+# e services/cdc-heartbeat.
 FROM docker.io/library/golang:1.27-alpine AS build
 
 WORKDIR /src
 COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" \
     -o /out/cdc-heartbeat ./cmd/cdc-heartbeat

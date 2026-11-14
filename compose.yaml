@@ -215,10 +215,10 @@ services:
 
   cdc-heartbeat:
     # Ticker de UPDATE em conduit.heartbeat: mantem o replication slot do CDC
-    # avancando no idle (ver cmd/cdc-heartbeat e pipeline outbox.yaml).
+    # avancando no idle (ver services/cdc-heartbeat).
     build:
-      context: ./services/api
-      dockerfile: Dockerfile.cdc-heartbeat
+      context: ./services/cdc-heartbeat
+      dockerfile: Dockerfile
     hostname: cdc-heartbeat
     mem_limit: 64m
     depends_on:
