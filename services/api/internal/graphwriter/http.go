@@ -1,149 +1,118 @@
 package graphwriter
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 )
 
-// statsStore é o subconjunto de Store usado pelos endpoints operacionais.
-type statsStore interface {
-	Stats(ctx context.Context) (Stats, error)
-	Ping(ctx context.Context) error
-}
-
 type healthResponse struct {
-	Status       string  `json:"status"`
-	Database     string  `json:"database"`
-	LagSeconds   float64 `json:"lag_seconds"`
-	Pending      int64   `json:"pending"`
-	Processing   int64   `json:"processing"`
-	Failed       int64   `json:"failed"`
-	ClaimedTotal uint64  `json:"claimed_total"`
-	AppliedTotal uint64  `json:"applied_total"`
-	FailureTotal uint64  `json:"failure_total"`
-	PollErrors   uint64  `json:"poll_errors_total"`
-	LastPoll     string  `json:"last_poll_at,omitempty"`
-	LastApplied  string  `json:"last_applied_at,omitempty"`
+	Status        string `json:"status"`
+	Broker        string `json:"broker"`
+	AppliedTotal  uint64 `json:"applied_total"`
+	FailureTotal  uint64 `json:"failure_total"`
+	RejectedTotal uint64 `json:"rejected_total"`
+	BrokerErrors  uint64 `json:"broker_errors_total"`
+	LastApplied   string `json:"last_applied_at,omitempty"`
+	LastDelivery  string `json:"last_delivery_at,omitempty"`
 }
 
-// NewHandler expõe GET /healthz (liveness + estado da fila) e GET /metrics
-// (formato de texto do Prometheus).
-func NewHandler(store statsStore, metrics *Metrics) http.Handler {
+// NewHandler expõe GET /healthz (liveness + estado do consumo) e GET /metrics
+// (formato de texto do Prometheus). connected informa se há conexão AMQP
+// aberta; sem broker, o /healthz responde 503.
+func NewHandler(metrics *Metrics, connected func() bool) http.Handler {
 	if metrics == nil {
 		metrics = NewMetrics()
+	}
+	if connected == nil {
+		connected = func() bool { return true }
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
-
-		if err := store.Ping(ctx); err != nil {
-			writeHealthError(w)
-			return
-		}
-		stats, err := store.Stats(ctx)
-		if err != nil {
-			writeHealthError(w)
-			return
-		}
-
 		snapshot := metrics.Snapshot()
+		up := connected()
+
 		response := healthResponse{
-			Status:       "ok",
-			Database:     "ok",
-			LagSeconds:   stats.Lag.Seconds(),
-			Pending:      stats.Pending,
-			Processing:   stats.Processing,
-			Failed:       stats.Failed,
-			ClaimedTotal: snapshot.Claimed,
-			AppliedTotal: snapshot.Applied,
-			FailureTotal: snapshot.Failed,
-			PollErrors:   snapshot.PollErrors,
-			LastPoll:     formatTime(snapshot.LastPoll),
-			LastApplied:  formatTime(snapshot.LastApplied),
+			Status:        "ok",
+			Broker:        "connected",
+			AppliedTotal:  snapshot.Applied,
+			FailureTotal:  snapshot.Failed,
+			RejectedTotal: snapshot.Rejected,
+			BrokerErrors:  snapshot.BrokerErrors,
+			LastApplied:   formatTime(snapshot.LastApplied),
+			LastDelivery:  formatTime(snapshot.LastDelivery),
 		}
+		if !up {
+			response.Status = "unavailable"
+			response.Broker = "disconnected"
+		}
+
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
+		if up {
+			w.WriteHeader(http.StatusOK)
+		} else {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
 		_ = json.NewEncoder(w).Encode(response)
 	})
 
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
-
-		stats, statsErr := store.Stats(ctx)
 		snapshot := metrics.Snapshot()
+		up := 0
+		if connected() {
+			up = 1
+		}
 
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 
-		fmt.Fprintln(w, "# HELP graph_writer_events_claimed_total Eventos reservados pelo processo.")
-		fmt.Fprintln(w, "# TYPE graph_writer_events_claimed_total counter")
-		fmt.Fprintf(w, "graph_writer_events_claimed_total %d\n", snapshot.Claimed)
+		fmt.Fprintln(w, "# HELP graph_writer_events_delivered_total Entregas recebidas do broker (inclui redeliveries).")
+		fmt.Fprintln(w, "# TYPE graph_writer_events_delivered_total counter")
+		fmt.Fprintf(w, "graph_writer_events_delivered_total %d\n", snapshot.Delivered)
 
-		fmt.Fprintln(w, "# HELP graph_writer_events_applied_total Eventos aplicados e marcados done.")
+		fmt.Fprintln(w, "# HELP graph_writer_events_redelivered_total Entregas marcadas como redelivery pelo broker.")
+		fmt.Fprintln(w, "# TYPE graph_writer_events_redelivered_total counter")
+		fmt.Fprintf(w, "graph_writer_events_redelivered_total %d\n", snapshot.Redelivered)
+
+		fmt.Fprintln(w, "# HELP graph_writer_events_applied_total Eventos aplicados no grafo com ack.")
 		fmt.Fprintln(w, "# TYPE graph_writer_events_applied_total counter")
 		fmt.Fprintf(w, "graph_writer_events_applied_total %d\n", snapshot.Applied)
 
-		fmt.Fprintln(w, "# HELP graph_writer_events_failed_total Tentativas de evento que falharam.")
+		fmt.Fprintln(w, "# HELP graph_writer_events_failed_total Eventos descartados para a DLQ.")
 		fmt.Fprintln(w, "# TYPE graph_writer_events_failed_total counter")
 		fmt.Fprintf(w, "graph_writer_events_failed_total %d\n", snapshot.Failed)
 
-		fmt.Fprintln(w, "# HELP graph_writer_poll_errors_total Falhas de claim/marcação/consulta de métricas.")
-		fmt.Fprintln(w, "# TYPE graph_writer_poll_errors_total counter")
-		fmt.Fprintf(w, "graph_writer_poll_errors_total %d\n", snapshot.PollErrors)
+		fmt.Fprintln(w, "# HELP graph_writer_events_requeued_total Devoluções com requeue (falha transitória).")
+		fmt.Fprintln(w, "# TYPE graph_writer_events_requeued_total counter")
+		fmt.Fprintf(w, "graph_writer_events_requeued_total %d\n", snapshot.Requeued)
 
-		fmt.Fprintln(w, "# HELP graph_writer_last_poll_timestamp_seconds Instante da última rodada de polling.")
-		fmt.Fprintln(w, "# TYPE graph_writer_last_poll_timestamp_seconds gauge")
-		fmt.Fprintf(w, "graph_writer_last_poll_timestamp_seconds %d\n", unixSeconds(snapshot.LastPoll))
+		fmt.Fprintln(w, "# HELP graph_writer_events_rejected_total Rejeições sem requeue (vão para a DLQ).")
+		fmt.Fprintln(w, "# TYPE graph_writer_events_rejected_total counter")
+		fmt.Fprintf(w, "graph_writer_events_rejected_total %d\n", snapshot.Rejected)
+
+		fmt.Fprintln(w, "# HELP graph_writer_broker_errors_total Falhas de conexão/canal com o broker e de ack/nack.")
+		fmt.Fprintln(w, "# TYPE graph_writer_broker_errors_total counter")
+		fmt.Fprintf(w, "graph_writer_broker_errors_total %d\n", snapshot.BrokerErrors)
 
 		fmt.Fprintln(w, "# HELP graph_writer_last_applied_timestamp_seconds Instante do último evento aplicado.")
 		fmt.Fprintln(w, "# TYPE graph_writer_last_applied_timestamp_seconds gauge")
 		fmt.Fprintf(w, "graph_writer_last_applied_timestamp_seconds %d\n", unixSeconds(snapshot.LastApplied))
 
-		statsError := 0
-		if statsErr != nil {
-			statsError = 1
-		}
-		fmt.Fprintln(w, "# HELP graph_writer_stats_error Indica falha ao consultar o estado no Postgres.")
-		fmt.Fprintln(w, "# TYPE graph_writer_stats_error gauge")
-		fmt.Fprintf(w, "graph_writer_stats_error %d\n", statsError)
+		fmt.Fprintln(w, "# HELP graph_writer_last_delivery_timestamp_seconds Instante da última entrega recebida.")
+		fmt.Fprintln(w, "# TYPE graph_writer_last_delivery_timestamp_seconds gauge")
+		fmt.Fprintf(w, "graph_writer_last_delivery_timestamp_seconds %d\n", unixSeconds(snapshot.LastDelivery))
 
-		if statsErr != nil {
-			return
-		}
+		fmt.Fprintln(w, "# HELP graph_writer_broker_connected Indica conexão AMQP aberta (1) ou não (0).")
+		fmt.Fprintln(w, "# TYPE graph_writer_broker_connected gauge")
+		fmt.Fprintf(w, "graph_writer_broker_connected %d\n", up)
 
-		fmt.Fprintln(w, "# HELP graph_writer_event_lag_seconds now()-occurred_at do evento mais antigo não concluído.")
-		fmt.Fprintln(w, "# TYPE graph_writer_event_lag_seconds gauge")
-		fmt.Fprintf(w, "graph_writer_event_lag_seconds %s\n", formatFloat(stats.Lag.Seconds()))
-
-		fmt.Fprintln(w, "# HELP graph_writer_pending_events Eventos com status pending.")
-		fmt.Fprintln(w, "# TYPE graph_writer_pending_events gauge")
-		fmt.Fprintf(w, "graph_writer_pending_events %d\n", stats.Pending)
-
-		fmt.Fprintln(w, "# HELP graph_writer_processing_events Eventos com status processing.")
-		fmt.Fprintln(w, "# TYPE graph_writer_processing_events gauge")
-		fmt.Fprintf(w, "graph_writer_processing_events %d\n", stats.Processing)
-
-		fmt.Fprintln(w, "# HELP graph_writer_failed_events Eventos com status failed (inclui DLQ manual).")
-		fmt.Fprintln(w, "# TYPE graph_writer_failed_events gauge")
-		fmt.Fprintf(w, "graph_writer_failed_events %d\n", stats.Failed)
+		// A profundidade das filas e DLQs vive no broker; o lag operacional é
+		// coberto pela reconcile periódica (eventos ausentes/desatualizados).
 	})
 
 	return mux
-}
-
-func writeHealthError(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusServiceUnavailable)
-	_ = json.NewEncoder(w).Encode(healthResponse{
-		Status:   "unavailable",
-		Database: "unavailable",
-	})
 }
 
 func formatTime(t time.Time) string {

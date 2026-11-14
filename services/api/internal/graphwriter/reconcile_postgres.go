@@ -11,9 +11,9 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// ReconcileStore grava os eventos de reparo em graph_events. O reconciliador
-// nunca escreve no Fuseki: os eventos entram como pending e são consumidos
-// pelo Worker normal, com o mesmo tradutor e a mesma idempotência.
+// ReconcileStore grava os eventos de reparo em outbox. O reconciliador
+// nunca escreve no Fuseki: os eventos entram na fila do CDC e o consumidor
+// AMQP os aplica com o mesmo tradutor e a mesma idempotência.
 type ReconcileStore struct {
 	pool *pgxpool.Pool
 }
@@ -51,10 +51,11 @@ func (s *ReconcileStore) Enqueue(
 
 	inserted := 0
 	for _, event := range events {
+		aggregateType, aggregateID, eventType := event.Outbox()
 		_, err := tx.Exec(ctx, `
-			INSERT INTO graph_events (id, event_type, payload, occurred_at)
-			VALUES ($1, $2, $3, $4)`,
-			event.ID, string(event.EventType), event.Payload, event.OccurredAt,
+			INSERT INTO outbox (id, aggregate_type, aggregate_id, type, payload)
+			VALUES ($1, $2, $3, $4, $5)`,
+			event.ID, aggregateType, aggregateID, eventType, event.Payload,
 		)
 		if err != nil {
 			return 0, fmt.Errorf(

@@ -33,7 +33,7 @@ func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID, leaseTime time.Dura
 	if newID == nil {
 		newID = func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 	}
-	return &Postgres{pool: pool, newID: newID, leaseTime: leaseTime, publish: insertGraphEvent}
+	return &Postgres{pool: pool, newID: newID, leaseTime: leaseTime, publish: insertOutboxEvent}
 }
 
 // Enqueue grava uma requisição pendente e devolve o ID gerado.

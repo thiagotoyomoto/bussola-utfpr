@@ -252,7 +252,7 @@ func newTestBackfill(t *testing.T, source BackfillSource, translator Translator,
 
 func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 	source := newFakeBackfillSource()
-	graph := &fakeGraph{}
+	graph := &fakeGraphUpdater{}
 
 	stats, err := newTestBackfill(t, source, fakeBackfillTranslator{}, graph).Run(context.Background())
 	if err != nil {
@@ -300,7 +300,7 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 }
 
 func TestBackfillRunSkipsEmptyTranslations(t *testing.T) {
-	graph := &fakeGraph{}
+	graph := &fakeGraphUpdater{}
 	translator := fakeBackfillTranslator{emptyFor: graph_events.TccThemeCreated}
 
 	stats, err := newTestBackfill(t, newFakeBackfillSource(), translator, graph).
@@ -319,7 +319,7 @@ func TestBackfillRunSkipsEmptyTranslations(t *testing.T) {
 func TestBackfillRunStopsOnSourceError(t *testing.T) {
 	source := newFakeBackfillSource()
 	source.errs[backfillStepUnit] = errors.New("postgres indisponível")
-	graph := &fakeGraph{}
+	graph := &fakeGraphUpdater{}
 
 	stats, err := newTestBackfill(t, source, fakeBackfillTranslator{}, graph).
 		Run(context.Background())
@@ -340,7 +340,7 @@ func TestBackfillRunStopsOnSourceError(t *testing.T) {
 }
 
 func TestBackfillRunStopsOnTranslationError(t *testing.T) {
-	graph := &fakeGraph{}
+	graph := &fakeGraphUpdater{}
 	translator := fakeBackfillTranslator{errFor: graph_events.ProfessorCreated}
 
 	stats, err := newTestBackfill(t, newFakeBackfillSource(), translator, graph).
@@ -360,7 +360,7 @@ func TestBackfillRunStopsOnContextCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	stats, err := newTestBackfill(t, newFakeBackfillSource(), fakeBackfillTranslator{}, &fakeGraph{}).
+	stats, err := newTestBackfill(t, newFakeBackfillSource(), fakeBackfillTranslator{}, &fakeGraphUpdater{}).
 		Run(ctx)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("erro = %v; esperava context.Canceled", err)
@@ -372,7 +372,7 @@ func TestBackfillRunStopsOnContextCancel(t *testing.T) {
 
 func TestNewBackfillValidation(t *testing.T) {
 	source := newFakeBackfillSource()
-	graph := &fakeGraph{}
+	graph := &fakeGraphUpdater{}
 	translator := NewSPARQLTranslator()
 
 	tests := []struct {

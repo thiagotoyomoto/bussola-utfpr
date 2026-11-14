@@ -213,7 +213,7 @@ func (r ReconcileReport) WriteMetrics(w io.Writer) error {
 	}
 
 	lines = append(lines,
-		"# HELP graph_writer_reconcile_repaired_events Eventos reemitidos em graph_events nesta execução.",
+		"# HELP graph_writer_reconcile_repaired_events Eventos reemitidos no outbox nesta execução.",
 		"# TYPE graph_writer_reconcile_repaired_events gauge",
 		fmt.Sprintf("graph_writer_reconcile_repaired_events %d", r.Repaired),
 	)
@@ -231,7 +231,7 @@ type ReconcileGraphSource interface {
 	Subjects(ctx context.Context, graph, entity, pattern string) (map[uuid.UUID]time.Time, error)
 }
 
-// ReconcileEventQueue grava eventos de reparo em graph_events. A reparação
+// ReconcileEventQueue grava eventos de reparo no outbox. A reparação
 // nunca escreve direto no Fuseki: o Worker consome os eventos e aplica as
 // triplas pelo mesmo tradutor da sincronização contínua.
 type ReconcileEventQueue interface {
@@ -255,7 +255,7 @@ type ReconcileOptions struct {
 //	    sujeitos do grafo sem entidade ativa no Postgres;
 //	(b) nos IDs em comum, updated_at do Postgres × dcterms:modified no grafo.
 //
-// A reparação (opcional) só enfileira eventos em graph_events. O Reconciler
+// A reparação (opcional) só enfileira eventos no outbox. O Reconciler
 // não monta triplas nem acessa o endpoint de update do Fuseki.
 type Reconciler struct {
 	source BackfillSource
@@ -278,7 +278,7 @@ func NewReconciler(
 		return nil, errors.New("graph-writer: reconciler sem leitor do grafo")
 	}
 	if queue == nil {
-		return nil, errors.New("graph-writer: reconciler sem fila de graph_events")
+		return nil, errors.New("graph-writer: reconciler sem fila de outbox")
 	}
 	if logger == nil {
 		logger = log.Default()

@@ -1,10 +1,10 @@
 // Package graph_events define o envelope e os contratos dos eventos de domínio
 // usados para sincronizar o Postgres com o grafo de conhecimento (Fuseki/Jena).
 //
-// Cada evento é gravado na tabela graph_events dentro da mesma transação da
-// escrita de domínio. A tabela guarda o event_type na coluna homônima e o
-// envelope completo em payload (JSONB): o agregado (tipo e id) fica dentro do
-// envelope, não em colunas próprias. O consumidor lê o payload e traduz os
+// Cada evento é gravado na tabela outbox dentro da mesma transação da
+// escrita de domínio. As colunas aggregate_type/aggregate_id/type espelham o
+// envelope e servem ao roteamento do CDC (Debezium/Conduit); o envelope
+// completo vai em payload (JSONB). O consumidor lê o payload e traduz os
 // dados para triplas no grafo urn:bussola:search.
 //
 // O envelope é versionado e tem o formato:
@@ -12,6 +12,7 @@
 //	{
 //	  "event_id": "<uuid v7>",
 //	  "event_version": "v1",
+//	  "event_type": "<Aggregate><Created|Updated|Deleted|Upserted>",
 //	  "occurred_at": "<RFC3339>",
 //	  "producer": "bussola-api",
 //	  "aggregate": {"type": "<aggregate_type>", "id": "<uuid>"},
@@ -35,7 +36,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"br.edu.utfpr.bussola/api/internal/search/app"
 	idgen "br.edu.utfpr.bussola/api/internal/shared/id"
 )
 
@@ -286,19 +286,22 @@ type Aggregate struct {
 
 // Envelope é a representação serializada do evento. Data permanece como JSON
 // bruto para que o consumidor decodifique apenas o contrato do agregado que
-// conhece.
+// conhece. event_type é redundante com a coluna `type` do outbox de propósito:
+// o consumidor AMQP reconstrói o Event só do corpo, sem depender de headers
+// do broker.
 type Envelope struct {
 	EventID      uuid.UUID       `json:"event_id"`
 	EventVersion string          `json:"event_version"`
+	EventType    EventType       `json:"event_type"`
 	OccurredAt   time.Time       `json:"occurred_at"`
 	Producer     string          `json:"producer"`
 	Aggregate    Aggregate       `json:"aggregate"`
 	Data         json.RawMessage `json:"data"`
 }
 
-// Event é o evento pronto para ser gravado na tabela graph_events. Payload
+// Event é o evento pronto para ser gravado na tabela outbox. Payload
 // contém o Envelope completo (JSON), enquanto os demais campos são atalhos
-// para as colunas id, event_type e occurred_at.
+// para as colunas id, aggregate_type, aggregate_id, type e occurred_at.
 type Event struct {
 	ID            uuid.UUID
 	AggregateType AggregateType
@@ -339,7 +342,7 @@ func NewAcademicTermEvent(eventType EventType, data AcademicTermData, occurredAt
 // recalculado a partir de FullName para garantir a mesma chave sem acento da
 // busca.
 func NewProfessorEvent(eventType EventType, data ProfessorData, occurredAt time.Time) (Event, error) {
-	data.NormalizedName = app.NormalizePersonName(data.FullName)
+	data.NormalizedName = NormalizePersonName(data.FullName)
 	return newEvent(AggregateProfessor, data.ID, eventType, data, occurredAt)
 }
 
@@ -396,6 +399,7 @@ func newEvent(aggregateType AggregateType, aggregateID uuid.UUID, eventType Even
 	envelope := Envelope{
 		EventID:      eventID,
 		EventVersion: EventVersion,
+		EventType:    eventType,
 		OccurredAt:   occurredAt,
 		Producer:     Producer,
 		Aggregate: Aggregate{
@@ -433,6 +437,14 @@ func (t EventType) validateFor(aggregateType AggregateType) error {
 		return fmt.Errorf("graph_events: event type %q não pertence ao agregado %q", t, aggregateType)
 	}
 	return nil
+}
+
+// Outbox devolve os valores das colunas da tabela outbox correspondentes ao
+// evento. O roteamento do CDC usa aggregate_type, a chave é o aggregate_id e
+// type é o event_type. Centraliza a regra para produtores (stores) e reparo
+// (reconcile) nunca divergirem.
+func (e Event) Outbox() (aggregateType string, aggregateID string, eventType string) {
+	return string(e.AggregateType), e.AggregateID.String(), string(e.EventType)
 }
 
 // Envelope devolve o envelope decodificado a partir do payload.
@@ -479,6 +491,12 @@ func (e Event) Validate() error {
 	}
 	if envelope.Producer != Producer {
 		return fmt.Errorf("graph_events: producer %q inválido; esperava %q", envelope.Producer, Producer)
+	}
+	// event_type é preenchido pelos construtores; payloads antigos ou de
+	// terceiros podem não tê-lo (o consumidor preenche pelo header `type`).
+	// Quando presente, precisa coincidir com o evento.
+	if envelope.EventType != "" && envelope.EventType != e.EventType {
+		return fmt.Errorf("graph_events: event_type do envelope (%q) não coincide com o evento (%q)", envelope.EventType, e.EventType)
 	}
 	if !envelope.OccurredAt.Equal(e.OccurredAt) {
 		return fmt.Errorf("graph_events: occurred_at do envelope não coincide com o evento")

@@ -5,27 +5,35 @@ import (
 	"time"
 )
 
-// Metrics mantém os contadores do processo. Eles são incrementados apenas pelo
-// worker; o /metrics também consulta o Postgres para o lag e os contadores de
-// estado atuais.
+// Metrics mantém os contadores do processo. São incrementados apenas pelo
+// consumidor; /metrics os expõe em texto Prometheus. Não há consulta ao
+// banco: o estado da fila vive no broker (profundidade das filas e DLQs no
+// RabbitMQ + reconcile periódica).
 type Metrics struct {
-	claimed    atomic.Uint64
-	applied    atomic.Uint64
-	failed     atomic.Uint64
-	pollErrors atomic.Uint64
+	delivered    atomic.Uint64
+	redelivered  atomic.Uint64
+	applied      atomic.Uint64
+	failed       atomic.Uint64
+	requeued     atomic.Uint64
+	rejected     atomic.Uint64
+	brokerErrors atomic.Uint64
 
-	lastPollUnix    atomic.Int64
-	lastAppliedUnix atomic.Int64
+	lastDeliveryUnix atomic.Int64
+	lastAppliedUnix  atomic.Int64
 }
 
 // MetricsSnapshot é uma leitura consistente dos contadores em memória.
 type MetricsSnapshot struct {
-	Claimed     uint64
-	Applied     uint64
-	Failed      uint64
-	PollErrors  uint64
-	LastPoll    time.Time
-	LastApplied time.Time
+	Delivered    uint64
+	Redelivered  uint64
+	Applied      uint64
+	Failed       uint64
+	Requeued     uint64
+	Rejected     uint64
+	BrokerErrors uint64
+
+	LastDelivery time.Time
+	LastApplied  time.Time
 }
 
 // NewMetrics cria o conjunto de contadores.
@@ -33,11 +41,12 @@ func NewMetrics() *Metrics {
 	return &Metrics{}
 }
 
-func (m *Metrics) recordClaim(count int) {
-	if count <= 0 {
-		return
+func (m *Metrics) recordDelivery(redelivered bool) {
+	m.delivered.Add(1)
+	if redelivered {
+		m.redelivered.Add(1)
 	}
-	m.claimed.Add(uint64(count))
+	m.lastDeliveryUnix.Store(time.Now().Unix())
 }
 
 func (m *Metrics) recordApplied() {
@@ -45,27 +54,36 @@ func (m *Metrics) recordApplied() {
 	m.lastAppliedUnix.Store(time.Now().Unix())
 }
 
+// recordFailure conta eventos descartados para a DLQ (falha determinística
+// ou disjuntor de transitórias).
 func (m *Metrics) recordFailure() {
 	m.failed.Add(1)
 }
 
-func (m *Metrics) recordPollError() {
-	m.pollErrors.Add(1)
+func (m *Metrics) recordRequeue() {
+	m.requeued.Add(1)
 }
 
-func (m *Metrics) recordPoll() {
-	m.lastPollUnix.Store(time.Now().Unix())
+func (m *Metrics) recordRejected() {
+	m.rejected.Add(1)
 }
 
-// Snapshot devolve os contadores e os instantes da última rodada/aplicação.
+func (m *Metrics) recordBrokerError() {
+	m.brokerErrors.Add(1)
+}
+
+// Snapshot devolve os contadores e os instantes da última entrega/aplicação.
 func (m *Metrics) Snapshot() MetricsSnapshot {
 	return MetricsSnapshot{
-		Claimed:     m.claimed.Load(),
-		Applied:     m.applied.Load(),
-		Failed:      m.failed.Load(),
-		PollErrors:  m.pollErrors.Load(),
-		LastPoll:    unixTime(m.lastPollUnix.Load()),
-		LastApplied: unixTime(m.lastAppliedUnix.Load()),
+		Delivered:    m.delivered.Load(),
+		Redelivered:  m.redelivered.Load(),
+		Applied:      m.applied.Load(),
+		Failed:       m.failed.Load(),
+		Requeued:     m.requeued.Load(),
+		Rejected:     m.rejected.Load(),
+		BrokerErrors: m.brokerErrors.Load(),
+		LastDelivery: unixTime(m.lastDeliveryUnix.Load()),
+		LastApplied:  unixTime(m.lastAppliedUnix.Load()),
 	}
 }
 

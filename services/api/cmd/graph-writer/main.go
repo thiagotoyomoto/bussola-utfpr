@@ -1,12 +1,13 @@
-// Comando graph-writer consome a tabela graph_events por polling e aplica os
-// eventos no grafo do Fuseki.
+// Comando graph-writer consome o outbox via RabbitMQ e aplica os eventos no
+// grafo do Fuseki.
 //
-// O claim usa lease, a marcação done/failed grava retry_count e
-// graph_event_errors, o /healthz e as métricas são operacionais e o tradutor
-// converte cada evento em SPARQL Update idempotente.
+// O consumo é sequencial com prefetch baixo e ack só após aplicar no Fuseki
+// (at-least-once; o tradutor é idempotente). Falhas de decodificação/tradução
+// descartam para a DLQ sem requeue; falhas do Fuseki devolvem com requeue e
+// backoff. O /healthz e as métricas são operacionais.
 //
 // Com --backfill, o comando faz uma carga inicial única a partir das tabelas
-// de domínio (sem iniciar o polling), usando o mesmo tradutor. O alvo padrão é
+// de domínio (sem iniciar o consumo), usando o mesmo tradutor. O alvo padrão é
 // urn:bussola:test-search; urn:bussola:search só deve ser informado depois de
 // validar o resultado no grafo temporário.
 package main
@@ -38,7 +39,7 @@ func run(args []string) error {
 	flags := flag.NewFlagSet("graph-writer", flag.ContinueOnError)
 	backfill := flags.Bool(
 		"backfill", false,
-		"hidrata um grafo a partir do Postgres e encerra (não inicia o polling)",
+		"hidrata um grafo a partir do Postgres e encerra (não inicia o consumo)",
 	)
 	backfillGraph := flags.String(
 		"backfill-graph", graphwriter.BackfillTestGraph,
@@ -83,17 +84,22 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
+	// O pool serve ao backfill, ao reconcile pontual e ao scheduler embutido.
+	// O consumo contínuo (AMQP) não toca no Postgres.
+	var pool *pgxpool.Pool
+	if *backfill || *reconcile || cfg.ReconcileEnabled {
+		pool, err = pgxpool.New(ctx, cfg.DatabaseURL)
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
 
-	pingCtx, cancelPing := context.WithTimeout(ctx, 10*time.Second)
-	err = pool.Ping(pingCtx)
-	cancelPing()
-	if err != nil {
-		return err
+		pingCtx, cancelPing := context.WithTimeout(ctx, 10*time.Second)
+		err = pool.Ping(pingCtx)
+		cancelPing()
+		if err != nil {
+			return err
+		}
 	}
 
 	graphClient, err := graphwriter.NewFusekiClient(graphwriter.FusekiConfig{
@@ -122,21 +128,24 @@ func run(args []string) error {
 		})
 	}
 
-	store := graphwriter.NewStore(pool)
 	metrics := graphwriter.NewMetrics()
-
-	worker := graphwriter.NewWorker(
-		store,
+	consumer := graphwriter.NewConsumer(
 		graphwriter.NewSPARQLTranslator(),
 		graphClient,
 		metrics,
 		log.Default(),
-		cfg.WorkerConfig(),
+		graphwriter.ConsumerConfig{
+			URL:         cfg.RabbitMQURL,
+			Queues:      cfg.Queues,
+			Prefetch:    cfg.Prefetch,
+			MaxAttempts: cfg.MaxAttempts,
+			Graph:       cfg.Graph,
+		},
 	)
 
 	server := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
-		Handler:           graphwriter.NewHandler(store, metrics),
+		Handler:           graphwriter.NewHandler(metrics, consumer.Connected),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -153,15 +162,15 @@ func run(args []string) error {
 		serverErr <- server.ListenAndServe()
 	}()
 
-	workerDone := make(chan struct{})
+	consumerDone := make(chan struct{})
 	go func() {
-		defer close(workerDone)
-		_ = worker.Run(ctx)
+		defer close(consumerDone)
+		_ = consumer.Run(ctx)
 	}()
 
 	log.Printf(
-		"graph-writer: ativo (poll=%s, batch=%d, lease=%s, max_attempts=%d, graph=%s, health=:%s, reconcile=%t)",
-		cfg.PollInterval, cfg.BatchSize, cfg.Lease, cfg.MaxAttempts, cfg.Graph, cfg.HTTPPort, cfg.ReconcileEnabled,
+		"graph-writer: ativo (filas=%v, prefetch=%d, max_attempts=%d, grafo=%s, health=:%s, reconcile=%t)",
+		cfg.Queues, cfg.Prefetch, cfg.MaxAttempts, cfg.Graph, cfg.HTTPPort, cfg.ReconcileEnabled,
 	)
 
 	select {
@@ -180,6 +189,6 @@ func run(args []string) error {
 	if scheduler != nil {
 		_ = scheduler.Shutdown()
 	}
-	<-workerDone
+	<-consumerDone
 	return nil
 }

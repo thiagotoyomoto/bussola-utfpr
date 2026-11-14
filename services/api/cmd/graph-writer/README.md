@@ -1,50 +1,50 @@
 # graph-writer — operação
 
-Consumidor da tabela `graph_events` que aplica os eventos de domínio no grafo
+Consumidor do outbox via RabbitMQ que aplica os eventos de domínio no grafo
 `urn:bussola:search` do Fuseki. Este README é o runbook operacional do serviço:
-backfill, reconciliação, retenção, DLQ, rotação de senha e lag.
+consumo AMQP, DLQ, reconciliação, retenção, rotação de senha e lag.
 
 O código fica no mesmo módulo da API:
 
 ```text
-services/api/cmd/graph-writer/       # binário (polling, --backfill, --reconcile)
-services/api/internal/graphwriter/   # worker, claim, tradutor e reconciliador
-services/api/internal/graph_events/  # envelope v1 dos eventos
+services/api/cmd/graph-writer/       # binário (consume, --backfill, --reconcile)
+services/api/internal/graphwriter/   # consumidor AMQP, tradutor e reconciliador
+services/api/internal/graph_events/  # envelope v1 dos eventos (contrato)
 ```
 
 ## Arquitetura em uma frase
 
-A API grava a linha de domínio e o evento na **mesma transação** do Postgres;
-o `graph-writer` faz polling em `graph_events`, reserva lotes com
-`FOR UPDATE SKIP LOCKED` + lease e aplica SPARQL Update idempotente no Fuseki.
+A API grava a linha de domínio e o evento na **mesma transação** do Postgres (tabela `outbox`);
+o CDC (Debezium/Conduit) publica no exchange `cdc` do RabbitMQ e o `graph-writer`
+consome as filas por agregado, dando ack só após aplicar SPARQL Update idempotente no Fuseki.
 O reconciliador só reemite eventos — ele nunca escreve direto no Fuseki.
 
 ```text
-Postgres (domínio + graph_events) ──polling──▶ graph-writer ──SPARQL Update──▶ Fuseki
-                                              │
-                                              └─ tradutor (translator.go)
+Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/outbox.*) ──AMQP/ack──▶ graph-writer ──SPARQL Update──▶ Fuseki
+                                                                              │
+                                                                              └─ tradutor (translator.go)
 ```
 
 ## Configuração
 
 | Variável | Default | Uso |
 |---|---|---|
-| `DATABASE_URL` | montada de `DATABASE_DEFAULT_*` | conexão com o Postgres |
+| `DATABASE_URL` | montada de `DATABASE_DEFAULT_*` | conexão com o Postgres (backfill, reconcile e scheduler; o consumo contínuo usa o RabbitMQ) |
+| `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | conexão AMQP (compose usa o usuário `graph-writer`, só leitura nas filas `cdc.outbox.*`) |
+| `GRAPH_WRITER_QUEUES` | `cdc.outbox.registry,cdc.outbox.tcc,cdc.outbox.lattes` | filas consumidas (uma por contexto de agregados) |
+| `GRAPH_WRITER_PREFETCH` | `1` | mensagens não confirmadas por vez; 1 preserva a ordem estrita (global e por agregado) |
+| `GRAPH_WRITER_MAX_ATTEMPTS` | `10` | falhas transitórias consecutivas toleradas antes de descartar para a DLQ |
 | `FUSEKI_UPDATE_URL` | `http://localhost:3030/bussola/update` | endpoint de escrita; a URL de `/query` é derivada |
 | `FUSEKI_USERNAME` | `service` | Basic Auth do Fuseki |
 | `FUSEKI_SERVICE_PASSWORD` | — | obrigatória quando o usuário está definido |
 | `FUSEKI_UPDATE_TIMEOUT` | `10s` | timeout de escrita/consulta |
-| `SEARCH_GRAPH` | `urn:bussola:search` | grafo alvo do worker e default da reconciliação |
-| `GRAPH_EVENTS_POLL_INTERVAL` | `2s` | intervalo de polling (define o lag fim a fim) |
-| `GRAPH_EVENTS_BATCH_SIZE` | `50` | eventos reservados por rodada |
-| `GRAPH_EVENTS_LEASE` | `60s` | validade do claim; vencido, outro worker reprocessa |
-| `GRAPH_EVENTS_MAX_ATTEMPTS` | `10` | falhas antes de reter o evento como DLQ manual |
+| `SEARCH_GRAPH` | `urn:bussola:search` | grafo alvo do consumidor e default da reconciliação |
 | `GRAPH_WRITER_HTTP_PORT` | `8082` | `/healthz` e `/metrics` |
 
-O lag fim a fim percebido pelo `GET /search` é, na prática,
-`GRAPH_EVENTS_POLL_INTERVAL` + tempo de aplicação no Fuseki. O default de `2s`
-mantém o grafo próximo do Postgres; aumentar reduz o custo de polling à custa
-de atraso em updates e soft-deletes.
+O lag fim a fim percebido pelo `GET /search` é, na prática, o tempo de
+propagação Postgres → CDC → fila + tempo de aplicação no Fuseki (milissegundos
+em operação normal, sem polling). O prefetch 1 serializa o consumo: throughput
+menor em troca de ordem garantida.
 
 ## Operação normal
 
@@ -64,25 +64,28 @@ curl -s localhost:8082/healthz | jq
 curl -s localhost:8082/metrics
 ```
 
-`/healthz` devolve `pending`, `processing`, `failed`, `lag_seconds` e os
-contadores do processo. `/metrics` expõe, entre outras:
+`/healthz` devolve `status`, `broker` (`connected`/`disconnected`), contadores
+e `last_applied_at`; responde 503 com o broker fora. `/metrics` expõe, entre
+outras:
 
-- `graph_writer_event_lag_seconds` — `now() - occurred_at` do evento mais
-  antigo não concluído;
-- `graph_writer_pending_events`, `graph_writer_processing_events`,
-  `graph_writer_failed_events`;
-- `graph_writer_events_applied_total`, `graph_writer_events_failed_total`,
-  `graph_writer_poll_errors_total`.
+- `graph_writer_events_delivered_total` (+ `redelivered_total`) — entregas
+  recebidas do broker;
+- `graph_writer_events_applied_total` — eventos aplicados no Fuseki com ack;
+- `graph_writer_events_failed_total` (+ `rejected_total`) — descartes para
+  a DLQ (falha determinística ou disjuntor de transitórias);
+- `graph_writer_events_requeued_total` — devoluções com requeue;
+- `graph_writer_broker_errors_total`, `graph_writer_broker_connected`;
+- `graph_writer_last_applied_timestamp_seconds`.
 
-Alertas sugeridos: `graph_writer_event_lag_seconds` acima de 2× o intervalo
-de polling por mais de 5 minutos; `graph_writer_failed_events > 0`; crescimento
-contínuo de `processing` (lease preso ou processo morto).
+Alertas sugeridos: `graph_writer_broker_connected == 0`; crescimento de
+`rejected_total` (veneno chegando na DLQ); `last_applied` parado com filas
+crescendo no RabbitMQ (consumidor lento ou Fuseki fora).
 
 ## Backfill inicial
 
 O backfill hidrata um grafo a partir das tabelas ativas do Postgres. Ele não
-grava em `graph_events` e não propaga remoções lógicas; depois do cutover,
-quem cuida disso é o worker + reconciliação.
+grava no `outbox` e não propaga remoções lógicas; depois do cutover,
+quem cuida disso é o consumidor + reconciliação.
 
 ```bash
 cd services/api
@@ -113,10 +116,10 @@ curl -u "service:$FUSEKI_SERVICE_PASSWORD" -X DELETE \
 
 ## Reconciliação em 2 níveis
 
-O reconciliador detecta divergências silenciosas (evento perdido, `failed` não
-reprocessado, update não aplicado, soft-delete não propagado) e, por padrão,
-**reemite** eventos de reparo em `graph_events`. Ele nunca escreve no Fuseki
-fora do tradutor e nunca apaga órfãos automaticamente.
+O reconciliador detecta divergências silenciosas (evento perdido, update não
+aplicado, soft-delete não propagado) e, por padrão, **reemite** eventos de
+reparo no `outbox`. Ele nunca escreve no Fuseki fora do tradutor e nunca
+apaga órfãos automaticamente.
 
 | Nível | O que compara | Ação |
 |---|---|---|
@@ -149,7 +152,7 @@ cd services/api
 # Relatório + reparo não destrutivo (default)
 go run ./cmd/graph-writer --reconcile
 
-# Somente leitura (não grava em graph_events)
+# Somente leitura (não grava no outbox)
 go run ./cmd/graph-writer --reconcile --reconcile-repair=false
 
 # Validar no grafo temporário antes do cutover
@@ -171,9 +174,9 @@ graph-writer: reconcile faltantes: 018f4f2a-...
 graph-writer: reconcile grafo=urn:bussola:search concluido em 2026-11-09T12:00:00Z: agregados_divergentes=1 reparados=1
 ```
 
-Depois de reparar, o evento entra como `pending` e será aplicado no próximo
-ciclo do worker. Rode a reconciliação de novo após `GRAPH_EVENTS_POLL_INTERVAL`
-para confirmar que o diff zerou. Com `--reconcile-metrics`, o relatório também
+Depois de reparar, o evento entra no `outbox` e o consumidor AMQP o aplica
+em segundos. Rode a reconciliação de novo após alguns segundos para confirmar
+que o diff zerou. Com `--reconcile-metrics`, o relatório também
 sai no formato Prometheus (`graph_writer_reconcile_*`), adequado ao textfile
 collector do `node_exporter`.
 
@@ -197,94 +200,75 @@ reconciliador **apenas reporta**; apagar triplas é destrutivo e exige decisão
 humana. Procedimento seguro:
 
 1. Confirme no Postgres que a entidade foi realmente removida (soft-delete) e
-   que o evento `Deleted` correspondente existe/não está `failed`.
-2. Se o evento existe, reprocesse-o (ver DLQ abaixo) — o tradutor remove as
-   triplas.
+   que o evento `Deleted` correspondente passou pelo outbox (busque o
+   `aggregate_id` na fila `cdc.all` de auditoria ou no log do consumidor).
+2. Se o evento existe, reprocesse-o a partir da DLQ (ver DLQ abaixo) — o
+   tradutor remove as triplas.
 3. Se não existe, reemita um `Deleted` pela API/reconciliação (ou use o backfill
    para os tipos sem `Deleted`, como identidade/currículo) e valide no grafo
    temporário.
 4. Só em último caso remova as triplas manualmente no Fuseki, com o grafo e os
    IRIs anotados no chamado.
 
-## Retenção e purga de `graph_events`
+## Retenção e purga do `outbox`
 
-O MVP mantém todo o histórico. A tabela cresce com o volume de escritas; a
-purga é operacional e deve ser feita em lotes, fora do horário de pico.
+O outbox é append-only e o Debezium/Conduit nunca apagam o que já publicaram:
+a tabela cresce com o volume de escritas. A purga é operacional e deve ser
+feita em lotes, fora do horário de pico. Só purgue o que já foi aplicado no
+grafo (confira o reconcile antes) — linhas purgadas não têm replay pelo CDC.
 
 ```sql
--- Quanto há por status
-SELECT status, count(*), min(occurred_at), max(occurred_at)
-  FROM graph_events
- GROUP BY status;
+-- Quanto há (mais antigo ainda não aplicado, se houver)
+SELECT count(*), min(created_at), max(created_at)
+  FROM outbox;
 
--- Purga de done com mais de 30 dias, em lotes de 10 mil
-DELETE FROM graph_events
+-- Purga de eventos com mais de 30 dias, em lotes de 10 mil
+DELETE FROM outbox
  WHERE id IN (
    SELECT id
-     FROM graph_events
-    WHERE status = 'done'
-      AND occurred_at < now() - interval '30 days'
+     FROM outbox
+    WHERE created_at < now() - interval '30 days'
     LIMIT 10000
  );
 ```
 
-Repita até `DELETE 0` e rode `VACUUM (ANALYZE) graph_events;`. Os erros
-associados caem junto por `ON DELETE CASCADE` em `graph_event_errors`.
+Repita até `DELETE 0` e rode `VACUUM (ANALYZE) outbox;`.
 
 Regras:
 
-- `done` pode ser purgado após N dias (sugestão: 30 a 90).
-- `pending`/`processing` **nunca** são purgados: podem representar trabalho
-  ainda não aplicado.
-- `failed` é DLQ manual: revise antes de apagar. Retenção sugerida de 90 dias
-  após a última investigação.
-- `graph_event_errors` não precisa de purga própria enquanto acompanhar a
-  retenção de `graph_events`.
+- Nunca purgue o que ainda não foi aplicado: rode `--reconcile
+  --reconcile-repair=false` antes e confirme diff zerado.
+- Retenção sugerida de 30 a 90 dias (janela de replay/auditoria).
+- DLQs (`cdc.outbox.*.dlq`) têm retenção própria: revise antes de purgar;
+  sugestão de 90 dias após a última investigação.
 
-## Reprocessamento de `failed` (DLQ)
+## Reprocessamento da DLQ
 
-Inspecione o erro mais recente de cada evento retido:
+Falhas determinísticas (envelope inválido, tradução) e o disjuntor de
+transitórias descartam a mensagem sem requeue: o broker a roteia pela
+`x-dead-letter-exchange` para a DLQ do contexto
+(`cdc.outbox.registry|tcc|lattes.dlq`), preservando routing key, headers
+(`x-death` conta as tentativas) e corpo originais.
 
-```sql
-SELECT e.id,
-       e.event_type,
-       e.retry_count,
-       e.lease_until,
-       e.updated_at,
-       err.error
-  FROM graph_events e
-  LEFT JOIN LATERAL (
-    SELECT error
-      FROM graph_event_errors
-     WHERE graph_event_id = e.id
-     ORDER BY created_at DESC
-     LIMIT 1
-  ) err ON true
- WHERE e.status = 'failed'
- ORDER BY e.updated_at DESC;
+Inspecione a DLQ pelo management UI (`http://localhost:15672`) ou:
+
+```bash
+rabbitmqadmin get queue=cdc.outbox.registry.dlq ackmode=ack_requeue_false count=10
 ```
 
-Se a causa foi transitória (Fuseki fora, timeout, senha errada), devolva o
-evento para a fila zerando tentativas/lease:
+- Causa transitória real (Fuseki fora, timeout, senha errada): republicar o
+  corpo na exchange `cdc` com a mesma routing key recoloca o evento no fluxo
+  (Get com requeue ou shovel da DLQ para `cdc` resolve).
+- Payload inválido ou bug de tradutor: corrija o dado no Postgres (a API
+  emite um evento novo na próxima escrita) ou o código, e só então
+  republicue/descarte a mensagem da DLQ. Não edite o payload à mão.
+- Disjuntor (`descartando para DLQ` no log com `N vezes consecutivas`): indica
+  veneno que falhava pelo caminho transitório — investigue o Fuseki antes de
+  republicar em massa.
 
-```sql
-UPDATE graph_events
-   SET status = 'pending',
-       lease_until = NULL,
-       retry_count = 0,
-       updated_at = now()
- WHERE id = '<uuid-do-evento>'
-   AND status = 'failed';
-```
-
-Se o payload é inválido (erro de validação/tradução), corrigir o evento
-original não resolve: corrija o dado no Postgres, deixe a API emitir o novo
-evento e marque o antigo como descartado (por exemplo, `status = 'done'` com
-uma nota no chamado) ou remova a linha após auditoria. Não edite o payload à
-mão em produção.
-
-Após o reprocessamento, acompanhe `/metrics` (`failed`, `applied_total`,
-`event_lag_seconds`) e rode `--reconcile` para confirmar que o diff zerou.
+Após o reprocessamento, acompanhe `/metrics` (`rejected_total` parado,
+`applied_total` avançando) e rode `--reconcile` para confirmar que o diff
+zerou.
 
 ## Rotação de senha do Fuseki
 
@@ -302,12 +286,12 @@ Procedimento:
    `docker compose up -d --force-recreate graph-writer api`.
 4. Valide: `curl -u service:"$NOVA_SENHA" .../bussola/query` e
    `curl -s localhost:8082/healthz`.
-5. Confirme no `/metrics` que `graph_writer_poll_errors_total` parou de
-   crescer e que o lag voltou ao normal.
+5. Confirme no `/metrics` que `graph_writer_broker_errors_total` parou de
+   crescer e que `applied_total` voltou a avançar.
 
-Durante a janela entre os passos 2 e 3, as escritas no grafo falham e ficam
-como `failed`/retry na `graph_events` — nenhum evento é perdido, mas o lag
-aumenta. Faça a rotação em janela curta e monitore `failed`.
+Durante a janela entre os passos 2 e 3, as escritas no grafo falham e voltam
+para a fila com requeue — nenhum evento é perdido, mas o lag aumenta. Faça
+a rotação em janela curta e monitore `requeued_total`.
 
 ## Validação fim a fim (round-trip)
 
@@ -355,7 +339,7 @@ curl --get 'http://localhost:8080/search' \
 ```
 
 4. Faça update (renomear, trocar `available`/`max_students`) e confirme que o
-   grafo muda em até `GRAPH_EVENTS_POLL_INTERVAL` (mais o tempo de aplicação).
+   grafo muda em segundos (propagação CDC + aplicação).
 5. Faça soft-delete e confirme que o professor some de `available=true` e
    continua retornando em `available=false` pelo `FILTER NOT EXISTS` de
    `internal/search/graph/query.go`.
@@ -372,10 +356,10 @@ FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
 
 | Sintoma | Verificação |
 |---|---|
-| `/search` vazio ou desatualizado | `/healthz`: `pending`/`failed`/`lag`; depois `--reconcile --reconcile-repair=false` |
-| `failed_events` crescendo | último erro em `graph_event_errors`; credenciais do Fuseki; payload inválido |
-| `processing` preso | lease de processo morto vence em `GRAPH_EVENTS_LEASE`; confirme o relógio do host |
-| `poll_errors_total` subindo | `DATABASE_URL`, disponibilidade do Postgres, permissões em `graph_events` |
+| `/search` vazio ou desatualizado | `/healthz`: `broker`, `last_applied_at`; profundidade das filas no RabbitMQ; depois `--reconcile --reconcile-repair=false` |
+| `rejected_total` crescendo | DLQ do contexto (`cdc.outbox.*.dlq`); credenciais do Fuseki; payload inválido |
+| consumo parado com filas crescendo | `broker_connected` no `/metrics`; conectividade com o RabbitMQ; credenciais do usuário `graph-writer` |
+| `broker_errors_total` subindo | `RABBITMQ_URL`, disponibilidade do RabbitMQ, permissões do usuário `graph-writer` |
 | Reconciliação acusa muitos órfãos | soft-deletes não propagados ou backfill de outro ambiente; **não apague automaticamente** |
-| Reconciliação acusa muitos desatualizados | worker parado/atrasado; verifique `GRAPH_EVENTS_POLL_INTERVAL` e `pending` |
+| Reconciliação acusa muitos desatualizados | consumidor parado/atrasado; verifique `broker_connected` e a profundidade das filas |
 | Senha do Fuseki rejeitada | `FUSEKI_SERVICE_PASSWORD` divergente entre os containers; recrie Fuseki + consumidores |

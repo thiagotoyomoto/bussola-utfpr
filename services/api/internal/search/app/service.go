@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"br.edu.utfpr.bussola/api/internal/graph_events"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
@@ -96,7 +97,7 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) {
 	filters := domain.Filters{
 		// Nome vazio ou só com espaços é ignorado pela normalização.
-		Name: normalizePersonName(input.Name),
+		Name: graph_events.NormalizePersonName(input.Name),
 	}
 
 	if len(input.KnowledgeAreas) > maxKnowledgeAreas {

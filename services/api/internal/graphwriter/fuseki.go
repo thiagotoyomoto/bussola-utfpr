@@ -10,7 +10,7 @@ import (
 )
 
 // maxFusekiErrorBytes limita quanto do corpo de erro do Fuseki é lido para
-// montar a mensagem gravada em graph_event_errors.
+// montar a mensagem de erro do log/métricas.
 const maxFusekiErrorBytes = 4096
 
 // FusekiConfig reúne os parâmetros do cliente de SPARQL Update.

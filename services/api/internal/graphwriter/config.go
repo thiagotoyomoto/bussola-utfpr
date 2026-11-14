@@ -1,10 +1,11 @@
-// Package graphwriter implementa o consumidor da tabela graph_events.
+// Package graphwriter implementa o consumidor do outbox via RabbitMQ e aplica
+// os eventos no grafo do Fuseki via SPARQL Update.
 //
-// O serviço faz polling direto no Postgres (sem mensageria e sem endpoint HTTP
-// long-polling), reserva lotes com FOR UPDATE SKIP LOCKED + lease_until e
-// aplica cada evento no grafo do Fuseki via SPARQL Update. A tradução de
-// evento para triplas fica em translator.go (SPARQLTranslator); aqui ficam o
-// claim, a marcação done/failed, o healthcheck e as métricas.
+// O serviço consome as filas do exchange `cdc` (routing key
+// bussola.<aggregate_type>) com prefetch baixo e confirma (ack) só após
+// aplicar no Fuseki. A tradução de evento para triplas fica em
+// translator.go (SPARQLTranslator, idempotente); aqui ficam o consumo AMQP
+// com DLQ, o healthcheck e as métricas.
 package graphwriter
 
 import (
@@ -20,14 +21,16 @@ import (
 )
 
 const (
-	// DefaultPollInterval é o intervalo entre rodadas de claim.
-	DefaultPollInterval = 2 * time.Second
-	// DefaultBatchSize é o número máximo de eventos reservados por rodada.
-	DefaultBatchSize = 50
-	// DefaultLease é o tempo que um evento fica reservado para uma instância.
-	DefaultLease = 60 * time.Second
-	// DefaultMaxAttempts é o número de falhas antes do evento ficar retido para
-	// DLQ manual (status failed, lease_until nulo).
+	// DefaultRabbitMQURL é o default local; no compose vem RABBITMQ_URL com
+	// o usuário dedicado graph-writer.
+	DefaultRabbitMQURL = "amqp://guest:guest@localhost:5672/"
+
+	// DefaultPrefetch limita mensagens não confirmadas no canal. 1 preserva
+	// a ordem estrita (global e por agregado).
+	DefaultPrefetch = 1
+	// DefaultMaxAttempts é o número de falhas transitórias consecutivas
+	// toleradas antes de descartar o evento para a DLQ (disjuntor contra
+	// poison que falhe pelo caminho transitório).
 	DefaultMaxAttempts = 10
 
 	DefaultFusekiUpdateURL = "http://localhost:3030/bussola/update"
@@ -38,7 +41,7 @@ const (
 
 	// Defaults do job agendado de reconciliação embutido no graph-writer.
 	// Desabilitado por padrão para preservar o comportamento atual; quando
-	// habilitado, o scheduler roda junto do Worker na mesma instância única.
+	// habilitado, o scheduler roda junto do consumidor na mesma instância única.
 	DefaultReconcileEnabled  = false
 	DefaultReconcileInterval = 24 * time.Hour
 	DefaultReconcileRepair   = true
@@ -47,9 +50,18 @@ const (
 	graphIRIPrefix = "urn:bussola:"
 )
 
+// DefaultConsumerQueues são as filas lidas no exchange `cdc` (mesmos
+// bindings do definitions.json: uma por contexto de agregados).
+var DefaultConsumerQueues = []string{
+	"cdc.outbox.registry",
+	"cdc.outbox.tcc",
+	"cdc.outbox.lattes",
+}
+
 // Config reúne os parâmetros do graph-writer. DatabaseURL tem prioridade; se
 // vazio, o serviço monta a URL a partir das variáveis DATABASE_DEFAULT_*,
-// reutilizando o mesmo padrão do cmd/api.
+// reutilizando o mesmo padrão do cmd/api. O pool é usado pelo backfill, pelo
+// reconcile e pelo scheduler embutido; o consumo contínuo usa o RabbitMQ.
 type Config struct {
 	DatabaseURL string
 
@@ -59,10 +71,10 @@ type Config struct {
 	FusekiTimeout   time.Duration
 	Graph           string
 
-	PollInterval time.Duration
-	BatchSize    int
-	Lease        time.Duration
-	MaxAttempts  int
+	RabbitMQURL string
+	Queues      []string
+	Prefetch    int
+	MaxAttempts int
 
 	HTTPPort string
 
@@ -78,20 +90,20 @@ type Config struct {
 // DefaultConfig devolve os valores usados quando a variável não existe.
 func DefaultConfig() Config {
 	return Config{
-		FusekiUpdateURL:    DefaultFusekiUpdateURL,
-		FusekiUsername:     DefaultFusekiUsername,
-		FusekiTimeout:      DefaultFusekiTimeout,
-		Graph:              DefaultGraph,
-		PollInterval:       DefaultPollInterval,
-		BatchSize:          DefaultBatchSize,
-		Lease:              DefaultLease,
-		MaxAttempts:        DefaultMaxAttempts,
-		HTTPPort:           DefaultHTTPPort,
-		ReconcileEnabled:   DefaultReconcileEnabled,
-		ReconcileInterval:  DefaultReconcileInterval,
-		ReconcileRepair:    DefaultReconcileRepair,
-		ReconcileTimeout:   DefaultReconcileTimeout,
-		ReconcileGraph:     "",
+		FusekiUpdateURL:   DefaultFusekiUpdateURL,
+		FusekiUsername:    DefaultFusekiUsername,
+		FusekiTimeout:     DefaultFusekiTimeout,
+		Graph:             DefaultGraph,
+		RabbitMQURL:       DefaultRabbitMQURL,
+		Queues:            append([]string(nil), DefaultConsumerQueues...),
+		Prefetch:          DefaultPrefetch,
+		MaxAttempts:       DefaultMaxAttempts,
+		HTTPPort:          DefaultHTTPPort,
+		ReconcileEnabled:  DefaultReconcileEnabled,
+		ReconcileInterval: DefaultReconcileInterval,
+		ReconcileRepair:   DefaultReconcileRepair,
+		ReconcileTimeout:  DefaultReconcileTimeout,
+		ReconcileGraph:    "",
 	}
 }
 
@@ -105,21 +117,17 @@ func ConfigFromEnv() (Config, error) {
 	cfg.FusekiPassword = strings.TrimSpace(os.Getenv("FUSEKI_SERVICE_PASSWORD"))
 	cfg.Graph = env("SEARCH_GRAPH", cfg.Graph)
 	cfg.HTTPPort = env("GRAPH_WRITER_HTTP_PORT", cfg.HTTPPort)
+	cfg.RabbitMQURL = env("RABBITMQ_URL", cfg.RabbitMQURL)
+	cfg.Queues = envStringSlice("GRAPH_WRITER_QUEUES", cfg.Queues)
 
 	var err error
 	if cfg.FusekiTimeout, err = envDuration("FUSEKI_UPDATE_TIMEOUT", cfg.FusekiTimeout); err != nil {
 		return Config{}, err
 	}
-	if cfg.PollInterval, err = envDuration("GRAPH_EVENTS_POLL_INTERVAL", cfg.PollInterval); err != nil {
+	if cfg.Prefetch, err = envInt("GRAPH_WRITER_PREFETCH", cfg.Prefetch); err != nil {
 		return Config{}, err
 	}
-	if cfg.Lease, err = envDuration("GRAPH_EVENTS_LEASE", cfg.Lease); err != nil {
-		return Config{}, err
-	}
-	if cfg.BatchSize, err = envInt("GRAPH_EVENTS_BATCH_SIZE", cfg.BatchSize); err != nil {
-		return Config{}, err
-	}
-	if cfg.MaxAttempts, err = envInt("GRAPH_EVENTS_MAX_ATTEMPTS", cfg.MaxAttempts); err != nil {
+	if cfg.MaxAttempts, err = envInt("GRAPH_WRITER_MAX_ATTEMPTS", cfg.MaxAttempts); err != nil {
 		return Config{}, err
 	}
 	if cfg.ReconcileEnabled, err = envBool("RECONCILE_ENABLED", cfg.ReconcileEnabled); err != nil {
@@ -161,17 +169,17 @@ func (c Config) Validate() error {
 	if err := validateGraphIRI(c.Graph); err != nil {
 		return fmt.Errorf("SEARCH_GRAPH inválido: %w", err)
 	}
-	if c.PollInterval <= 0 {
-		return errors.New("GRAPH_EVENTS_POLL_INTERVAL deve ser maior que zero")
+	if err := validateAMQPURL(c.RabbitMQURL); err != nil {
+		return fmt.Errorf("RABBITMQ_URL inválida: %w", err)
 	}
-	if c.Lease <= 0 {
-		return errors.New("GRAPH_EVENTS_LEASE deve ser maior que zero")
+	if len(c.Queues) == 0 {
+		return errors.New("GRAPH_WRITER_QUEUES deve ter ao menos uma fila")
 	}
-	if c.BatchSize < 1 {
-		return errors.New("GRAPH_EVENTS_BATCH_SIZE deve ser maior ou igual a 1")
+	if c.Prefetch < 1 {
+		return errors.New("GRAPH_WRITER_PREFETCH deve ser maior ou igual a 1")
 	}
 	if c.MaxAttempts < 1 {
-		return errors.New("GRAPH_EVENTS_MAX_ATTEMPTS deve ser maior ou igual a 1")
+		return errors.New("GRAPH_WRITER_MAX_ATTEMPTS deve ser maior ou igual a 1")
 	}
 	port, err := strconv.Atoi(c.HTTPPort)
 	if err != nil || port < 1 || port > 65535 {
@@ -191,17 +199,6 @@ func (c Config) Validate() error {
 		}
 	}
 	return nil
-}
-
-// WorkerConfig isola os parâmetros usados pelo loop de polling.
-func (c Config) WorkerConfig() WorkerConfig {
-	return WorkerConfig{
-		PollInterval: c.PollInterval,
-		BatchSize:    c.BatchSize,
-		Lease:        c.Lease,
-		MaxAttempts:  c.MaxAttempts,
-		Graph:        c.Graph,
-	}
 }
 
 // ReconcileGraphResolved devolve o grafo alvo da reconciliação: RECONCILE_GRAPH
@@ -331,4 +328,40 @@ func envDuration(key string, fallback time.Duration) (time.Duration, error) {
 		return 0, fmt.Errorf("%s deve ser maior que zero", key)
 	}
 	return value, nil
+}
+
+// envStringSlice lê lista separada por vírgula (espaços ignorados, vazios
+// descartados); sem variável, mantém o fallback.
+func envStringSlice(key string, fallback []string) []string {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	values := make([]string, 0)
+	for _, part := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			values = append(values, trimmed)
+		}
+	}
+	if len(values) == 0 {
+		return fallback
+	}
+	return values
+}
+
+func validateAMQPURL(raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return errors.New("é obrigatória")
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return err
+	}
+	if parsed.Scheme != "amqp" && parsed.Scheme != "amqps" {
+		return errors.New("deve usar amqp ou amqps")
+	}
+	if parsed.Host == "" {
+		return errors.New("deve conter host")
+	}
+	return nil
 }

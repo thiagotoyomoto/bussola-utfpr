@@ -14,7 +14,7 @@ import (
 // newScheduledReconciler monta o Reconciler para o job agendado embutido.
 // A construção é a mesma do modo CLI --reconcile: snapshots do Postgres via
 // BackfillStore, leitura do grafo via FusekiGraphSource e reparo via
-// ReconcileStore (graph_events). O job nunca escreve direto no Fuseki.
+// ReconcileStore (outbox). O job nunca escreve direto no Fuseki.
 func newScheduledReconciler(
 	cfg graphwriter.Config,
 	pool *pgxpool.Pool,
@@ -52,7 +52,7 @@ func logScheduledReport(report graphwriter.ReconcileReport) {
 	}
 	if report.Repaired > 0 {
 		log.Printf(
-			"graph-writer: reconcile agendado reemitiu %d evento(s) em graph_events",
+			"graph-writer: reconcile agendado reemitiu %d evento(s) no outbox",
 			report.Repaired,
 		)
 	}

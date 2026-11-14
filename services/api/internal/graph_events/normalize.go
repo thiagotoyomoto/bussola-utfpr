@@ -1,4 +1,4 @@
-package app
+package graph_events
 
 import (
 	"strings"
@@ -11,8 +11,10 @@ import (
 // valor já normalizado, em runas, para não cortar caracteres multibyte.
 const maxPersonNameLength = 200
 
-// NormalizePersonName expõe a normalização de nomes de pessoa para pacotes que
-// precisam gerar a mesma chave de busca, como o contrato de eventos do grafo.
+// NormalizePersonName e a normalizacao canonica de nomes de pessoa do grafo
+// (minusculas, sem acentos, espacos colapsados). Vive neste pacote para que
+// produtores (API) e consumidor (graph-writer) gerem a mesma chave
+// bussola:normalizedName a partir de uma unica implementacao.
 func NormalizePersonName(value string) string {
 	return normalizePersonName(value)
 }

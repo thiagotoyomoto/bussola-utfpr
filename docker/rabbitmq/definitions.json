@@ -4,11 +4,13 @@
   ],
   "users": [
     { "name": "guest", "password": "guest", "tags": "administrator" },
-    { "name": "debezium", "password": "change-me-debezium", "tags": "management" }
+    { "name": "debezium", "password": "change-me-debezium", "tags": "management" },
+    { "name": "graph-writer", "password": "change-me-graph-writer", "tags": "management" }
   ],
   "permissions": [
     { "user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
-    { "user": "debezium", "vhost": "/", "configure": "^$", "write": ".*", "read": "^$" }
+    { "user": "debezium", "vhost": "/", "configure": "^$", "write": ".*", "read": "^$" },
+    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^cdc\\.outbox\\..*" }
   ],
   "exchanges": [
     {
@@ -19,13 +21,25 @@
       "auto_delete": false,
       "internal": false,
       "arguments": {}
+    },
+    {
+      "name": "cdc.dlx",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
     }
   ],
   "queues": [
     { "name": "cdc.all", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "cdc.outbox.registry", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "cdc.outbox.tcc", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "cdc.outbox.lattes", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+    { "name": "cdc.outbox.registry", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "cdc.outbox.tcc", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "cdc.outbox.lattes", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "cdc.outbox.registry.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "cdc.outbox.tcc.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "cdc.outbox.lattes.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
   ],
   "bindings": [
     {
@@ -96,6 +110,70 @@
       "source": "cdc",
       "vhost": "/",
       "destination": "cdc.outbox.lattes",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor_lattes_curriculum",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.organization",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.organizational_unit",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.academic_term",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.registry.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.tcc.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor_availability",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.tcc.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.tcc_theme",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.lattes.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.professor_lattes_identity",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "cdc.outbox.lattes.dlq",
       "destination_type": "queue",
       "routing_key": "bussola.professor_lattes_curriculum",
       "arguments": {}

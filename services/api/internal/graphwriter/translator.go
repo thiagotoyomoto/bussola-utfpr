@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/graph_events"
-	"br.edu.utfpr.bussola/api/internal/search/app"
 )
 
 // Translator converte um evento de domínio em uma operação SPARQL Update
@@ -337,7 +336,7 @@ func translateProfessor(graph string, data graph_events.ProfessorData, deleted b
 
 	normalized := data.NormalizedName
 	if normalized == "" {
-		normalized = app.NormalizePersonName(data.FullName)
+		normalized = graph_events.NormalizePersonName(data.FullName)
 	}
 
 	builder.deletePredicates(iri, []string{

@@ -35,9 +35,7 @@ func backfillIntegrationPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("ping Postgres: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(), `
-		TRUNCATE "graph_event_errors",
-		         "graph_events",
-		         "professor_lattes_curriculum_knowledge_areas",
+		TRUNCATE "professor_lattes_curriculum_knowledge_areas",
 		         "lattes_knowledge_areas",
 		         "professor_lattes_curriculum",
 		         "professor_lattes_identity",

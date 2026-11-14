@@ -15,20 +15,21 @@ import (
 // comprovem o rollback atômico.
 type eventPublisher func(ctx context.Context, tx pgx.Tx, event graph_events.Event) error
 
-// insertGraphEvent grava o envelope completo em graph_events. O agregado e o
-// contrato ficam dentro do payload JSONB; event_type é apenas um atalho para
-// consulta/monitoramento do consumidor.
-func insertGraphEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
+// insertOutboxEvent grava o envelope em outbox na mesma transação da escrita.
+// As colunas aggregate_type/aggregate_id/type espelham o envelope e servem ao
+// roteamento do CDC; o contrato completo fica em payload.
+func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 	if err := event.Validate(); err != nil {
-		return fmt.Errorf("lattes: validar graph event: %w", err)
+		return fmt.Errorf("lattes: validar outbox event: %w", err)
 	}
 
+	aggregateType, aggregateID, eventType := event.Outbox()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO graph_events (id, event_type, payload, occurred_at)
-		VALUES ($1, $2, $3, $4)`,
-		event.ID, string(event.EventType), event.Payload, event.OccurredAt,
+		INSERT INTO outbox (id, aggregate_type, aggregate_id, type, payload)
+		VALUES ($1, $2, $3, $4, $5)`,
+		event.ID, aggregateType, aggregateID, eventType, event.Payload,
 	); err != nil {
-		return fmt.Errorf("lattes: publicar graph event %s: %w", event.EventType, err)
+		return fmt.Errorf("lattes: publicar outbox event %s: %w", event.EventType, err)
 	}
 	return nil
 }
@@ -37,7 +38,7 @@ func insertGraphEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) 
 // chamador antes do Commit, abortando a transação da escrita.
 func (s *Postgres) publishEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 	if s.publish == nil {
-		return insertGraphEvent(ctx, tx, event)
+		return insertOutboxEvent(ctx, tx, event)
 	}
 	return s.publish(ctx, tx, event)
 }

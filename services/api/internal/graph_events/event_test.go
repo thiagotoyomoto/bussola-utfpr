@@ -92,6 +92,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "OrganizationUpdated",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -126,6 +127,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "OrganizationalUnitUpdated",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -162,6 +164,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "AcademicTermCreated",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -192,6 +195,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "ProfessorUpdated",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -222,6 +226,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "ProfessorAvailabilityUpdated",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -253,6 +258,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "TccThemeCreated",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -282,6 +288,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "ProfessorLattesIdentityUpserted",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {
@@ -325,6 +332,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 {
   "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
   "event_version": "v1",
+  "event_type": "ProfessorLattesCurriculumUpserted",
   "occurred_at": "2026-11-08T12:00:00Z",
   "producer": "bussola-api",
   "aggregate": {

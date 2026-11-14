@@ -21,6 +21,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
 	"br.edu.utfpr.bussola/api/internal/lattes"
+	"br.edu.utfpr.bussola/api/internal/reconcile"
 	"br.edu.utfpr.bussola/api/internal/registry"
 	"br.edu.utfpr.bussola/api/internal/search"
 )
@@ -172,6 +173,12 @@ func run() error {
 		return err
 	}
 	searchModule.Register(mux)
+
+	reconcileModule, err := reconcile.New(pool)
+	if err != nil {
+		return err
+	}
+	reconcileModule.Register(mux, authModule.RequireRole(rbac.RoleAdmin))
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

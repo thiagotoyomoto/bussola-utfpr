@@ -18,13 +18,13 @@ import (
 )
 
 // Os testes abaixo precisam de um Postgres com as migrations aplicadas (até a
-// 0024_create_graph_events). Eles ficam desligados por padrão; para rodá-los:
+// 0025_create_outbox). Eles ficam desligados por padrão; para rodá-los:
 //
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/lattes/store -run TestPostgres -count=1
 //
 // O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes e pela
-// tabela graph_events.
+// tabela outbox.
 func newLattesTestStore(pool *pgxpool.Pool) *Postgres {
 	return NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) }, time.Minute)
 }
@@ -41,33 +41,34 @@ func insertProcessingRequest(t *testing.T, pool *pgxpool.Pool, requestType domai
 	return id
 }
 
-type storedGraphEvent struct {
-	eventType  string
-	payload    []byte
-	occurredAt time.Time
+type storedOutboxEvent struct {
+	aggregateType string
+	aggregateID   string
+	eventType     string
+	payload       []byte
 }
 
-func loadGraphEvents(t *testing.T, pool *pgxpool.Pool) []storedGraphEvent {
+func loadOutboxEvents(t *testing.T, pool *pgxpool.Pool) []storedOutboxEvent {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
-		SELECT event_type, payload, occurred_at
-		  FROM graph_events
-		 ORDER BY occurred_at, id`)
+		SELECT aggregate_type, aggregate_id, type, payload
+		  FROM outbox
+		 ORDER BY created_at, id`)
 	if err != nil {
-		t.Fatalf("listar graph_events: %v", err)
+		t.Fatalf("listar outbox: %v", err)
 	}
 	defer rows.Close()
 
-	events := make([]storedGraphEvent, 0)
+	events := make([]storedOutboxEvent, 0)
 	for rows.Next() {
-		var event storedGraphEvent
-		if err := rows.Scan(&event.eventType, &event.payload, &event.occurredAt); err != nil {
-			t.Fatalf("scan graph_event: %v", err)
+		var event storedOutboxEvent
+		if err := rows.Scan(&event.aggregateType, &event.aggregateID, &event.eventType, &event.payload); err != nil {
+			t.Fatalf("scan outbox event: %v", err)
 		}
 		events = append(events, event)
 	}
 	if err := rows.Err(); err != nil {
-		t.Fatalf("iterar graph_events: %v", err)
+		t.Fatalf("iterar outbox: %v", err)
 	}
 	return events
 }
@@ -109,9 +110,9 @@ func TestPostgresCompleteIdentityPublishesGraphEvent(t *testing.T) {
 		t.Fatalf("CompleteIdentityAndEnqueueCurriculum: %v", err)
 	}
 
-	events := loadGraphEvents(t, pool)
+	events := loadOutboxEvents(t, pool)
 	if len(events) != 1 {
-		t.Fatalf("graph_events = %d; esperava 1 (ProfessorLattesIdentityUpserted)", len(events))
+		t.Fatalf("outbox = %d; esperava 1 (ProfessorLattesIdentityUpserted)", len(events))
 	}
 	if events[0].eventType != string(graph_events.ProfessorLattesIdentityUpserted) {
 		t.Fatalf("event_type = %q; esperava %q", events[0].eventType, graph_events.ProfessorLattesIdentityUpserted)
@@ -170,9 +171,9 @@ func TestPostgresCompleteCurriculumPublishesGraphEvent(t *testing.T) {
 		t.Fatalf("CompleteCurriculum: %v", err)
 	}
 
-	events := loadGraphEvents(t, pool)
+	events := loadOutboxEvents(t, pool)
 	if len(events) != 1 {
-		t.Fatalf("graph_events = %d; esperava 1 (ProfessorLattesCurriculumUpserted)", len(events))
+		t.Fatalf("outbox = %d; esperava 1 (ProfessorLattesCurriculumUpserted)", len(events))
 	}
 	if events[0].eventType != string(graph_events.ProfessorLattesCurriculumUpserted) {
 		t.Fatalf("event_type = %q; esperava %q", events[0].eventType, graph_events.ProfessorLattesCurriculumUpserted)

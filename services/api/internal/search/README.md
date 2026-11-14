@@ -14,8 +14,7 @@ domain/
   errors.go            # ErrInvalidInput, ErrUnavailable, ErrTimeout
   ports.go             # Graph (interface de consulta)
 app/
-  normalize.go         # normalizePersonName (minúsculas, sem acentos, espaços colapsados)
-  service.go           # validação, normalização e orquestração da porta Graph
+  service.go           # validação e orquestração da porta Graph (normalização em internal/graph_events)
 graph/
   fuseki.go            # cliente HTTP SPARQL (POST, Basic Auth, timeout, limite de corpo)
   query.go             # builder das consultas (período, total, página, detalhes)

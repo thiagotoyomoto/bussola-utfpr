@@ -17,13 +17,13 @@ import (
 )
 
 // Os testes abaixo precisam de um Postgres com as migrations aplicadas (até a
-// 0024_create_graph_events). Eles ficam desligados por padrão; para rodá-los:
+// 0025_create_outbox). Eles ficam desligados por padrão; para rodá-los:
 //
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/registry/store -run TestPostgres -count=1
 //
 // O banco informado é limpo (TRUNCATE) pelas tabelas do módulo registry e pela
-// tabela graph_events.
+// tabela outbox.
 func registryTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -41,8 +41,7 @@ func registryTestPool(t *testing.T) *pgxpool.Pool {
 func truncateRegistryTables(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
-		TRUNCATE "graph_event_errors",
-		         "graph_events",
+		TRUNCATE "outbox",
 		         "lattes_request",
 		         "professor_tcc_themes",
 		         "professor_tcc_availability",
@@ -106,39 +105,41 @@ func createRegistryFixtures(t *testing.T, store *Postgres) (domain.Organization,
 	return *organization, *unit, *term
 }
 
-func truncateGraphEvents(t *testing.T, pool *pgxpool.Pool) {
+func truncateOutbox(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `TRUNCATE "graph_event_errors", "graph_events" CASCADE`); err != nil {
-		t.Fatalf("limpar graph_events: %v", err)
+	if _, err := pool.Exec(context.Background(), `TRUNCATE "outbox" CASCADE`); err != nil {
+		t.Fatalf("limpar outbox: %v", err)
 	}
 }
 
-type storedGraphEvent struct {
-	eventType string
-	payload   []byte
+type storedOutboxEvent struct {
+	aggregateType string
+	aggregateID   string
+	eventType     string
+	payload       []byte
 }
 
-func loadGraphEvents(t *testing.T, pool *pgxpool.Pool) []storedGraphEvent {
+func loadOutboxEvents(t *testing.T, pool *pgxpool.Pool) []storedOutboxEvent {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
-		SELECT event_type, payload
-		  FROM graph_events
-		 ORDER BY occurred_at, id`)
+		SELECT aggregate_type, aggregate_id, type, payload
+		  FROM outbox
+		 ORDER BY created_at, id`)
 	if err != nil {
-		t.Fatalf("listar graph_events: %v", err)
+		t.Fatalf("listar outbox: %v", err)
 	}
 	defer rows.Close()
 
-	events := make([]storedGraphEvent, 0)
+	events := make([]storedOutboxEvent, 0)
 	for rows.Next() {
-		var event storedGraphEvent
-		if err := rows.Scan(&event.eventType, &event.payload); err != nil {
-			t.Fatalf("scan graph_event: %v", err)
+		var event storedOutboxEvent
+		if err := rows.Scan(&event.aggregateType, &event.aggregateID, &event.eventType, &event.payload); err != nil {
+			t.Fatalf("scan outbox event: %v", err)
 		}
 		events = append(events, event)
 	}
 	if err := rows.Err(); err != nil {
-		t.Fatalf("iterar graph_events: %v", err)
+		t.Fatalf("iterar outbox: %v", err)
 	}
 	return events
 }
@@ -177,7 +178,7 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 	store := newRegistryTestStore(pool)
 	_, unit, _ := createRegistryFixtures(t, store)
 	// Isola os eventos do cenário dos writes de fixture.
-	truncateGraphEvents(t, pool)
+	truncateOutbox(t, pool)
 
 	professor, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unit.ID,
@@ -187,9 +188,9 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 		t.Fatalf("CreateProfessor: %v", err)
 	}
 
-	events := loadGraphEvents(t, pool)
+	events := loadOutboxEvents(t, pool)
 	if len(events) != 1 {
-		t.Fatalf("graph_events = %d; esperava 1 (ProfessorCreated)", len(events))
+		t.Fatalf("outbox = %d; esperava 1 (ProfessorCreated)", len(events))
 	}
 	if events[0].eventType != string(graph_events.ProfessorCreated) {
 		t.Fatalf("primeiro evento = %q; esperava %q", events[0].eventType, graph_events.ProfessorCreated)
@@ -257,7 +258,7 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 
 	store := newRegistryTestStore(pool)
 	_, unit, _ := createRegistryFixtures(t, store)
-	truncateGraphEvents(t, pool)
+	truncateOutbox(t, pool)
 
 	original := store.publish
 	calls := 0
@@ -286,15 +287,15 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 	if got := countRows(t, pool, `SELECT count(*) FROM "professor_tcc_availability"`); got != 0 {
 		t.Fatalf("disponibilidades após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "graph_events"`); got != 0 {
-		t.Fatalf("graph_events após rollback = %d; esperava 0", got)
+	if got := countRows(t, pool, `SELECT count(*) FROM "outbox"`); got != 0 {
+		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}
 	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_request"`); got != 0 {
 		t.Fatalf("lattes_request após rollback = %d; esperava 0", got)
 	}
 }
 
-func TestPostgresCRUDWritesPublishGraphEvents(t *testing.T) {
+func TestPostgresCRUDWritesPublishOutboxEvents(t *testing.T) {
 	pool := registryTestPool(t)
 	truncateRegistryTables(t, pool)
 
@@ -355,11 +356,11 @@ func TestPostgresCRUDWritesPublishGraphEvents(t *testing.T) {
 	}
 
 	rows, err := pool.Query(context.Background(), `
-		SELECT event_type, count(*)
-		  FROM graph_events
-		 GROUP BY event_type`)
+		SELECT type, count(*)
+		  FROM outbox
+		 GROUP BY type`)
 	if err != nil {
-		t.Fatalf("agrupar graph_events: %v", err)
+		t.Fatalf("agrupar outbox: %v", err)
 	}
 	defer rows.Close()
 
@@ -398,7 +399,7 @@ func TestPostgresCRUDWritesPublishGraphEvents(t *testing.T) {
 	// agregado não pode ser confundido com uma unidade organizacional.
 	var payload []byte
 	if err := pool.QueryRow(context.Background(), `
-		SELECT payload FROM graph_events WHERE event_type = $1`,
+		SELECT payload FROM outbox WHERE type = $1`,
 		string(graph_events.OrganizationalUnitTypeDeleted),
 	).Scan(&payload); err != nil {
 		t.Fatalf("consultar evento de tipo removido: %v", err)
@@ -430,7 +431,7 @@ func TestPostgresUpdateProfessorPublishesPostWriteSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateProfessor: %v", err)
 	}
-	truncateGraphEvents(t, pool)
+	truncateOutbox(t, pool)
 
 	newName := "Ana Beatriz Conceição Silva"
 	updated, err := store.UpdateProfessor(context.Background(), professor.ID, domain.ProfessorPatch{
@@ -440,9 +441,9 @@ func TestPostgresUpdateProfessorPublishesPostWriteSnapshot(t *testing.T) {
 		t.Fatalf("UpdateProfessor: %v", err)
 	}
 
-	events := loadGraphEvents(t, pool)
+	events := loadOutboxEvents(t, pool)
 	if len(events) != 1 {
-		t.Fatalf("graph_events após PATCH parcial = %d; esperava 1 (ProfessorUpdated)", len(events))
+		t.Fatalf("outbox após PATCH parcial = %d; esperava 1 (ProfessorUpdated)", len(events))
 	}
 	if events[0].eventType != string(graph_events.ProfessorUpdated) {
 		t.Fatalf("evento = %q; esperava %q", events[0].eventType, graph_events.ProfessorUpdated)

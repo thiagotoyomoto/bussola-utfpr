@@ -180,6 +180,13 @@ func (m *Module) Authorizer() rbac.Authorizer {
 	return m.authorizer
 }
 
+// RequireRole expõe o middleware de autenticação+autorização para que outros
+// módulos protejam rotas internas (ex.: /internal/*) com a mesma política
+// Bearer-antes-de-sessão e 401/403 do módulo auth.
+func (m *Module) RequireRole(role string) func(http.Handler) http.Handler {
+	return m.handler.RequireRole(role)
+}
+
 func (m *Module) Routes() http.Handler {
 	mux := http.NewServeMux()
 	m.Register(mux)

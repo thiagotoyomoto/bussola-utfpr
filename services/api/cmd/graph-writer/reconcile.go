@@ -14,7 +14,7 @@ import (
 // reconcileCLIOptions controla a execução do reconciliador em 2 níveis.
 //
 // O comando é de uso manual e agendado (cron/systemd 1x/dia). A reparação
-// reemite eventos em graph_events e depende do Worker para aplicar; órfãos do
+// reemite eventos no outbox e depende do consumidor AMQP para aplicar; órfãos do
 // grafo são reportados, nunca apagados automaticamente.
 type reconcileCLIOptions struct {
 	Graph    string
@@ -33,7 +33,7 @@ type reconcileCLIOptions struct {
 //	    uma execução com reparo não destrutivo (Created/Updated) e log por tipo.
 //
 //	graph-writer --reconcile --reconcile-repair=false
-//	    somente leitura: reporta divergências sem gravar em graph_events.
+//	    somente leitura: reporta divergências sem gravar no outbox.
 //
 //	graph-writer --reconcile --reconcile-graph urn:bussola:test-search
 //	    valida o reconciliador no grafo temporário antes do cutover.
@@ -105,8 +105,8 @@ func runReconcile(
 		}
 		if report.Repaired > 0 {
 			log.Printf(
-				"graph-writer: reconcile reemitiu %d evento(s) em graph_events; "+
-					"aguarde o polling (GRAPH_EVENTS_POLL_INTERVAL) aplicar no grafo",
+				"graph-writer: reconcile reemitiu %d evento(s) no outbox; "+
+					"aguarde o consumidor AMQP aplicar no grafo",
 				report.Repaired,
 			)
 		}

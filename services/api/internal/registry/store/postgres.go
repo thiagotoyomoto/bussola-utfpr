@@ -35,7 +35,7 @@ func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID) *Postgres {
 		generator := idgen.Generator{}
 		newID = generator.New
 	}
-	return &Postgres{pool: pool, newID: newID, publish: insertGraphEvent}
+	return &Postgres{pool: pool, newID: newID, publish: insertOutboxEvent}
 }
 
 type queryRower interface {

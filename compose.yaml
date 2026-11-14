@@ -66,8 +66,9 @@ services:
       - fuseki-run:/fuseki/run
 
   graph-writer:
-    # Consumidor da tabela graph_events (Postgres -> Fuseki) por polling +
-    # job agendado de reconciliação embutido (gocron, instância única).
+    # Consumidor do outbox via RabbitMQ (exchange cdc -> Fuseki) com ack
+    # após aplicar + DLQ no broker. Scheduler de reconciliação embutido
+    # (gocron, instância única).
     build:
       context: ./services/api
       dockerfile: Dockerfile.graph-writer
@@ -76,6 +77,8 @@ services:
       postgresql:
         condition: service_healthy
       fuseki:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     ports:
       - "${GRAPH_WRITER_HTTP_PORT:-8082}:${GRAPH_WRITER_HTTP_PORT:-8082}"
@@ -86,10 +89,10 @@ services:
       FUSEKI_SERVICE_PASSWORD: ${FUSEKI_SERVICE_PASSWORD:-change-me-service}
       FUSEKI_UPDATE_TIMEOUT: ${FUSEKI_UPDATE_TIMEOUT:-10s}
       SEARCH_GRAPH: ${SEARCH_GRAPH:-urn:bussola:search}
-      GRAPH_EVENTS_POLL_INTERVAL: ${GRAPH_EVENTS_POLL_INTERVAL:-2s}
-      GRAPH_EVENTS_BATCH_SIZE: ${GRAPH_EVENTS_BATCH_SIZE:-50}
-      GRAPH_EVENTS_LEASE: ${GRAPH_EVENTS_LEASE:-60s}
-      GRAPH_EVENTS_MAX_ATTEMPTS: ${GRAPH_EVENTS_MAX_ATTEMPTS:-10}
+      RABBITMQ_URL: amqp://${RABBITMQ_GRAPH_WRITER_USER:-graph-writer}:${RABBITMQ_GRAPH_WRITER_PASSWORD:-change-me-graph-writer}@rabbitmq:5672/
+      GRAPH_WRITER_QUEUES: ${GRAPH_WRITER_QUEUES:-cdc.outbox.registry,cdc.outbox.tcc,cdc.outbox.lattes}
+      GRAPH_WRITER_PREFETCH: ${GRAPH_WRITER_PREFETCH:-1}
+      GRAPH_WRITER_MAX_ATTEMPTS: ${GRAPH_WRITER_MAX_ATTEMPTS:-10}
       GRAPH_WRITER_HTTP_PORT: ${GRAPH_WRITER_HTTP_PORT:-8082}
       RECONCILE_ENABLED: ${RECONCILE_ENABLED:-true}
       RECONCILE_INTERVAL: ${RECONCILE_INTERVAL:-24h}
@@ -215,10 +218,10 @@ services:
 
   cdc-heartbeat:
     # Ticker de UPDATE em conduit.heartbeat: mantem o replication slot do CDC
-    # avancando no idle (ver services/cdc-heartbeat).
+    # avancando no idle (ver services/api/cmd/cdc-heartbeat).
     build:
-      context: ./services/cdc-heartbeat
-      dockerfile: Dockerfile
+      context: ./services/api
+      dockerfile: Dockerfile.cdc-heartbeat
     hostname: cdc-heartbeat
     mem_limit: 64m
     depends_on:

@@ -21,8 +21,8 @@ type backfillOptions struct {
 }
 
 // runBackfill lê o Postgres, traduz cada snapshot com o mesmo tradutor do
-// worker e escreve no grafo alvo via SPARQL Update. Eventos não são gravados em
-// graph_events: esta é a carga inicial, anterior ao cutover do polling.
+// consumidor e escreve no grafo alvo via SPARQL Update. É a carga inicial,
+// anterior ao consumo contínuo via RabbitMQ; eventos não passam pelo outbox.
 //
 // Uso:
 //
