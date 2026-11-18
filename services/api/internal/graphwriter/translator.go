@@ -110,6 +110,9 @@ const (
 	bussolaLattesURL            = "<https://bussola.utfpr.edu.br/ontology/lattesURL>"
 
 	xsdDateTime = "<http://www.w3.org/2001/XMLSchema#dateTime>"
+	xsdInteger  = "<http://www.w3.org/2001/XMLSchema#integer>"
+	xsdBoolean  = "<http://www.w3.org/2001/XMLSchema#boolean>"
+	xsdAnyURI   = "<http://www.w3.org/2001/XMLSchema#anyURI>"
 )
 
 // Translate escolhe o tradutor do agregado. Eventos do catálogo interno
@@ -301,8 +304,8 @@ func translateAcademicTerm(graph string, data graph_events.AcademicTermData, del
 	builder.insert([]string{
 		triple(iri, rdfType, vivoAcademicTerm),
 		triple(iri, rdfsLabel, literal(data.Name)),
-		triple(iri, bussolaAcademicYear, strconv.Itoa(data.Year)),
-		triple(iri, bussolaTermNumber, strconv.Itoa(data.Term)),
+		triple(iri, bussolaAcademicYear, integerLiteral(data.Year)),
+		triple(iri, bussolaTermNumber, integerLiteral(data.Term)),
 		triple(iri, bussolaAcademicTermIn, entityIRI(entityOrganization, data.OrganizationID)),
 		triple(iri, vivoStart, dateTimeNode(start)),
 		triple(iri, vivoEnd, dateTimeNode(end)),
@@ -389,8 +392,8 @@ func translateProfessorAvailability(graph string, data graph_events.ProfessorAva
 	triples := []string{
 		triple(iri, rdfType, bussolaAdvisingAvailability),
 		triple(iri, vivoRelates, professor),
-		triple(iri, bussolaIsAvailable, strconv.FormatBool(data.Available)),
-		triple(iri, bussolaMaxStudents, strconv.Itoa(data.MaxStudents)),
+		triple(iri, bussolaIsAvailable, booleanLiteral(data.Available)),
+		triple(iri, bussolaMaxStudents, integerLiteral(data.MaxStudents)),
 		triple(iri, dctermsModified, modified),
 		triple(professor, vivoRelatedBy, iri),
 	}
@@ -433,7 +436,7 @@ func translateTccTheme(graph string, data graph_events.TccThemeData, deleted boo
 		triple(iri, rdfType, skosConcept),
 		triple(iri, rdfsLabel, languageLiteral(data.Title, "pt-BR")),
 		triple(iri, skosPrefLabel, languageLiteral(data.Title, "pt-BR")),
-		triple(iri, bussolaIsActive, strconv.FormatBool(data.Active)),
+		triple(iri, bussolaIsActive, booleanLiteral(data.Active)),
 		triple(iri, dctermsModified, modified),
 		triple(professor, dctermsSubject, iri),
 	}
@@ -478,7 +481,7 @@ func translateProfessorLattesIdentity(graph string, data graph_events.ProfessorL
 		triples = append(triples, triple(iri, brcrisLattesIdentifier, literal(lattesID)))
 	}
 	if url := strings.TrimSpace(data.LattesURL); url != "" {
-		triples = append(triples, triple(iri, bussolaLattesURL, literal(url)))
+		triples = append(triples, triple(iri, bussolaLattesURL, anyURILiteral(url)))
 	}
 	builder.insert(triples)
 	return builder.String(), nil
@@ -658,6 +661,25 @@ func dateTimeLiteral(value time.Time) (string, error) {
 // literal escapa um literal simples conforme a gramática SPARQL.
 func literal(value string) string {
 	return `"` + escapeSPARQLLiteral(value) + `"`
+}
+
+// integerLiteral serializa um inteiro no formato canônico do xsd:integer,
+// conforme o range de bussola:academicYear, bussola:termNumber e
+// bussola:maxStudents em ontology.rdf.
+func integerLiteral(value int) string {
+	return `"` + strconv.Itoa(value) + `"^^` + xsdInteger
+}
+
+// booleanLiteral serializa um booleano no formato canônico do xsd:boolean,
+// conforme o range de bussola:isAvailable e bussola:isActive em ontology.rdf.
+func booleanLiteral(value bool) string {
+	return `"` + strconv.FormatBool(value) + `"^^` + xsdBoolean
+}
+
+// anyURILiteral serializa uma URI no formato xsd:anyURI, conforme o range de
+// bussola:lattesURL em ontology.rdf. O valor é escapado como literal.
+func anyURILiteral(value string) string {
+	return literal(value) + "^^" + xsdAnyURI
 }
 
 // languageLiteral escapa um literal e aplica a etiqueta de idioma.

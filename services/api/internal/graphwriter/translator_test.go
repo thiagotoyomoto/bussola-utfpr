@@ -269,8 +269,8 @@ func TestSPARQLTranslatorAcademicTermMapping(t *testing.T) {
 	requireContains(t, update,
 		triple(iri, rdfType, vivoAcademicTerm),
 		triple(iri, rdfsLabel, literal("2026/1")),
-		triple(iri, bussolaAcademicYear, "2026"),
-		triple(iri, bussolaTermNumber, "1"),
+		triple(iri, bussolaAcademicYear, integerLiteral(2026)),
+		triple(iri, bussolaTermNumber, integerLiteral(1)),
 		triple(iri, bussolaAcademicTermIn, "<urn:bussola:organization:"+translatorOrgID.String()+">"),
 		triple(iri, vivoStart, dateTimeNode(`"2026-03-02T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`)),
 		triple(iri, vivoEnd, dateTimeNode(`"2026-07-10T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`)),
@@ -340,8 +340,8 @@ func TestSPARQLTranslatorAvailabilityMapping(t *testing.T) {
 		triple(iri, rdfType, bussolaAdvisingAvailability),
 		triple(iri, vivoRelates, professorIRI()),
 		triple(iri, bussolaForAcademicTerm, "<urn:bussola:academic-term:"+translatorTermID.String()+">"),
-		triple(iri, bussolaIsAvailable, "false"),
-		triple(iri, bussolaMaxStudents, "0"),
+		triple(iri, bussolaIsAvailable, booleanLiteral(false)),
+		triple(iri, bussolaMaxStudents, integerLiteral(0)),
 		triple(professorIRI(), vivoRelatedBy, iri),
 		triple(iri, dctermsModified, `"2026-11-08T12:34:56Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`),
 	)
@@ -366,7 +366,7 @@ func TestSPARQLTranslatorLattesIdentityMapping(t *testing.T) {
 		"DELETE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+professorIRI()+" ?p ?o .",
 		"VALUES ?p { "+brcrisLattesIdentifier+" "+bussolaLattesURL,
 		triple(professorIRI(), brcrisLattesIdentifier, literal("1234567890123456")),
-		triple(professorIRI(), bussolaLattesURL, literal("http://lattes.cnpq.br/1234567890123456")),
+		triple(professorIRI(), bussolaLattesURL, anyURILiteral("http://lattes.cnpq.br/1234567890123456")),
 	)
 	requireNotContains(t, update, "DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+professorIRI()+" ?p ?o .")
 }
@@ -435,7 +435,7 @@ func TestSPARQLTranslatorTccThemeMapping(t *testing.T) {
 		triple(iri, rdfType, skosConcept),
 		triple(iri, skosPrefLabel, languageLiteral("Computação em nuvem", "pt-BR")),
 		triple(iri, skosDefinition, languageLiteral("Estudo de ambientes de nuvem", "pt-BR")),
-		triple(iri, bussolaIsActive, "true"),
+		triple(iri, bussolaIsActive, booleanLiteral(true)),
 		triple(professorIRI(), dctermsSubject, iri),
 	)
 }
