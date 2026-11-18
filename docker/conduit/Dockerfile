@@ -19,8 +19,8 @@ ARG RABBITMQ_CONNECTOR_VERSION
 RUN set -eux; \
   apk add --no-cache curl tar; \
   case "${TARGETARCH}" in \
-    amd64) SUFFIX="x86_64"; SHA="65318519e7c3bb3eac9d93fd8016afb26f6122199809ac0cffb2d150a398e7cd" ;; \
-    arm64) SUFFIX="arm64"; SHA="8f5f2942dde3570c33ec9d4ffbd8b8c7dddaadfc9e6dd8f75609e06ae44104c45" ;; \
+    amd64) SUFFIX="x86_64"; SHA="f2550385974618f7be0703afc5db32fc58ab7ecd55544e348b8d1c0976d2e11c" ;; \
+    arm64) SUFFIX="arm64"; SHA="e596efbd415813687a65434a359e08de50c9dd5f776e9b97a6e5d409db5c1979" ;; \
     *) echo "arch nao suportada: ${TARGETARCH}"; exit 1 ;; \
   esac; \
   VER="$(echo "${RABBITMQ_CONNECTOR_VERSION}" | sed 's/^v//')"; \

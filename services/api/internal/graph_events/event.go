@@ -3,7 +3,7 @@
 //
 // Cada evento é gravado na tabela outbox dentro da mesma transação da
 // escrita de domínio. As colunas aggregate_type/aggregate_id/type espelham o
-// envelope e servem ao roteamento do CDC (Debezium/Conduit); o envelope
+// envelope e servem ao roteamento do CDC (Conduit); o envelope
 // completo vai em payload (JSONB). O consumidor lê o payload e traduz os
 // dados para triplas no grafo urn:bussola:search.
 //

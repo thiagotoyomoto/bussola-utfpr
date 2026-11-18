@@ -32,11 +32,6 @@ receivers:
           metrics_path: /$/metrics
           static_configs:
             - targets: ["fuseki:3030"]
-        - job_name: debezium
-          scrape_interval: 15s
-          metrics_path: /metrics
-          static_configs:
-            - targets: ["debezium:8778"]
 
 exporters:
   otlphttp/victoriametrics:

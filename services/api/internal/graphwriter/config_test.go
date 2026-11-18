@@ -43,7 +43,7 @@ func validConfig() Config {
 		FusekiTimeout:   10 * time.Second,
 		Graph:           "urn:bussola:search",
 		RabbitMQURL:     "amqp://graph-writer:secret@rabbitmq:5672/",
-		Queues:          []string{"cdc.outbox.registry", "cdc.outbox.tcc", "cdc.outbox.lattes"},
+		Queues:          []string{"bussola.organization", "bussola.organizational_unit", "bussola.organizational_unit_type", "bussola.academic_term", "bussola.professor", "bussola.professor_availability", "bussola.tcc_theme", "bussola.professor_lattes_identity", "bussola.professor_lattes_curriculum"},
 		Prefetch:        1,
 		MaxAttempts:     10,
 		HTTPPort:        "8082",
@@ -83,7 +83,7 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	t.Setenv("FUSEKI_SERVICE_PASSWORD", "secret")
 	t.Setenv("DATABASE_URL", "postgres://user:pass@db:5432/bussola")
 	t.Setenv("RABBITMQ_URL", "amqp://u:p@mq:5672/")
-	t.Setenv("GRAPH_WRITER_QUEUES", "cdc.outbox.registry, cdc.outbox.tcc")
+	t.Setenv("GRAPH_WRITER_QUEUES", "bussola.organization, bussola.professor")
 	t.Setenv("GRAPH_WRITER_PREFETCH", "1")
 	t.Setenv("GRAPH_WRITER_MAX_ATTEMPTS", "3")
 	t.Setenv("FUSEKI_UPDATE_TIMEOUT", "15s")
@@ -98,7 +98,7 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	if cfg.RabbitMQURL != "amqp://u:p@mq:5672/" {
 		t.Fatalf("rabbitmq url = %q", cfg.RabbitMQURL)
 	}
-	if len(cfg.Queues) != 2 || cfg.Queues[0] != "cdc.outbox.registry" || cfg.Queues[1] != "cdc.outbox.tcc" {
+	if len(cfg.Queues) != 2 || cfg.Queues[0] != "bussola.organization" || cfg.Queues[1] != "bussola.professor" {
 		t.Fatalf("queues = %v", cfg.Queues)
 	}
 	if cfg.Prefetch != 1 || cfg.MaxAttempts != 3 {

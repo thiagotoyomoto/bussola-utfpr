@@ -20,6 +20,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
+	"br.edu.utfpr.bussola/api/internal/graphwriter"
 	"br.edu.utfpr.bussola/api/internal/lattes"
 	"br.edu.utfpr.bussola/api/internal/reconcile"
 	"br.edu.utfpr.bussola/api/internal/registry"
@@ -179,6 +180,46 @@ func run() error {
 		return err
 	}
 	reconcileModule.Register(mux, authModule.RequireRole(rbac.RoleAdmin))
+
+	// Consumidores do graph-writer: consomem as filas bussola.<topic> via
+	// RabbitMQ e aplicam os eventos no grafo do Fuseki. O consumo é
+	// sequencial com reconexão automática; falhas de boot aqui derrubam o
+	// processo como nos demais módulos.
+	gwCfg, err := graphwriter.ConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	gwClient, err := graphwriter.NewFusekiClient(graphwriter.FusekiConfig{
+		UpdateURL: gwCfg.FusekiUpdateURL,
+		Username:  gwCfg.FusekiUsername,
+		Password:  gwCfg.FusekiPassword,
+		Timeout:   gwCfg.FusekiTimeout,
+	})
+	if err != nil {
+		return err
+	}
+	gwConsumer := graphwriter.NewConsumer(
+		graphwriter.NewSPARQLTranslator(),
+		gwClient,
+		nil,
+		log.Default(),
+		graphwriter.ConsumerConfig{
+			URL:         gwCfg.RabbitMQURL,
+			Queues:      gwCfg.Queues,
+			Prefetch:    gwCfg.Prefetch,
+			MaxAttempts: gwCfg.MaxAttempts,
+			Graph:       gwCfg.Graph,
+		},
+	)
+	gwCtx, gwCancel := context.WithCancel(ctx)
+	defer gwCancel()
+	go func() {
+		_ = gwConsumer.Run(gwCtx)
+	}()
+	log.Printf(
+		"graph-writer: consumidores ativos (filas=%v, prefetch=%d, max_attempts=%d, grafo=%s)",
+		gwCfg.Queues, gwCfg.Prefetch, gwCfg.MaxAttempts, gwCfg.Graph,
+	)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

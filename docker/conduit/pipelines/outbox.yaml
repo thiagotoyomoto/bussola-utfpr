@@ -1,28 +1,38 @@
 # Pipeline bussola-outbox: Postgres (outbox + heartbeat) -> RabbitMQ (cdc).
 #
-# Topologia resultante (igual a do Debezium, sem tocar no definitions.json):
+# Le SOMENTE `public.outbox` + `conduit.heartbeat`, nada mais.
+# Topologia resultante:
 #   routing key bussola.<aggregate_type> no exchange `cdc` (topic),
-#   ex.: bussola.professor -> cdc.outbox.registry + cdc.all.
+#   ex.: bussola.professor -> bussola.professor.
 #
 # Notas de mapeamento (validadas contra o código-fonte dos conectores):
-# - `tables` sem espaços; a publication do conector passa a cobrir as tabelas
-#   listadas. Slot e publication dedicados (prefixo conduit_*) para nao colidir
-#   com o slot do Debezium (bussola_outbox_slot).
+# - `tables` sem espaços e SEMPRE sem schema (`outbox,heartbeat`): o conector
+#   trata cada entrada como um identificador simples resolvido via `search_path`
+#   da url (conduit,public) — `public.outbox` seria procurado como tabela
+#   literal chamada "public.outbox" e o source recusaria o boot. Com
+#   search_path=conduit,public, `outbox` resolve para public.outbox e
+#   `heartbeat` para conduit.heartbeat. Nao inclua outras tabelas aqui: a
+#   publication do conector passa a cobrir exatamente as listadas.
+# - Slot e publication dedicados (conduit_outbox_*).
 # - `snapshotMode: never`: tabela nova/append-only; nao republica historico.
 #   Se um dia precisar re-hidratar filas, trocar para `initial` numa subida
 #   isolada e voltar (consumidores precisam ser idempotentes).
-# - Corpo = só o envelope: a coluna payload (jsonb) chega como string, e o
-#   formato `template` a renderiza direto no body. Sem isso o body seria o
-#   JSON OpenCDC completo ({after: {...}}) e quebraria o contrato atual.
+# - Corpo = só o envelope: a coluna payload (jsonb) chega como bytes, e o
+#   `printf "%s"` a renderiza direto no body como texto. Sem o printf o
+#   template formataria o []byte na sintaxe Go ([123 34 ...]) e quebraria o
+#   contrato; sem o formato `template` o body seria o JSON OpenCDC completo
+#   ({after: {...}}) e quebraria o contrato atual.
 # - `queue.name` e obrigatorio no schema do destination, mas com
 #   skipDeclare NAO e declarado nem usado no publish (o publish vai para
 #   exchange.name + routingKey; auto-bind so ocorre com routingKey estatica).
 # - Headers AMQP = record metadata (automatico). O header `type` customizado
 #   ficou para a fase 2 (exige custom.javascript p/ copiar a coluna p/
-#   metadata); roteamento e corpo nao dependem dele.
-# - O filtro `drop-heartbeat` descarta (MAS confirma) os records do pg_cron:
-#   e o consumo+ack deles que move o restart_lsn no idle. Sem esse filtro os
-#   heartbeats cairiam na fila cdc.all via bussola.#.
+#   metadata); roteamento e corpo nao dependem dele. O consumidor mantém
+#   fallback para o header `type` por compatibilidade com mensagens antigas.
+# - O filtro `drop-heartbeat` descarta (MAS confirma) os records de
+#   conduit.heartbeat (UPDATE periódico do cdc-heartbeat): e o consumo+ack
+#   deles que move o restart_lsn no idle. Sem esse filtro os heartbeats
+#   seriam publicados no exchange `cdc`.
 #
 # Valores de credenciais = defaults do compose (dev). Em prod, alinhar com o
 # .env (ou migrar para env.allow + ${VAR} no pipeline).
@@ -49,13 +59,13 @@ pipelines:
             plugin: "filter"
             condition: '{{ eq (index .Metadata "opencdc.collection") "heartbeat" }}'
         settings:
-          url: "amqp://debezium:change-me-debezium@rabbitmq:5672/"
+          url: "amqp://conduit:change-me-conduit@rabbitmq:5672/"
           exchange.name: "cdc"
           exchange.skipDeclare: "true"
-          queue.name: "cdc.all"
+          queue.name: "unused"
           queue.skipDeclare: "true"
           routingKey: "bussola.{{ .Payload.After.aggregate_type }}"
           sdk.record.format: "template"
-          sdk.record.format.options: "{{ .Payload.After.payload }}"
+          sdk.record.format.options: '{{ printf "%s" .Payload.After.payload }}'
           delivery.contentType: "application/json"
           delivery.deliveryMode: "2"

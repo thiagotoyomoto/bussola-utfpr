@@ -69,7 +69,7 @@ func TestDecodeDeliveryTipoViaHeader(t *testing.T) {
 	body := testEnvelope(t, graph_events.ProfessorUpdated)
 
 	// Remove o event_type do envelope: o fallback usa o header `type`
-	// (compatibilidade com o sink Debezium).
+	// (legado do sink antigo).
 	var raw map[string]any
 	if err := json.Unmarshal(body, &raw); err != nil {
 		t.Fatalf("decodificar: %v", err)
@@ -175,7 +175,7 @@ func testConsumer(translator *fakeTranslator, graph *fakeGraphUpdater) (*Consume
 	metrics := NewMetrics()
 	consumer := NewConsumer(translator, graph, metrics, log.Default(), ConsumerConfig{
 		URL:         "amqp://test/",
-		Queues:      []string{"cdc.outbox.registry"},
+		Queues:      []string{"bussola.professor"},
 		Prefetch:    1,
 		MaxAttempts: 3,
 		Graph:       "urn:bussola:search",

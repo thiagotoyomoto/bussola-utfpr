@@ -1,4 +1,13 @@
 services:
+  dbx:
+    image: t8y2/dbx:latest
+    environment:
+      DBX_DISABLE_PASSWORD: "true"
+    ports:
+      - "4224:4224"
+    volumes:
+      - dbx-data:/app/data
+
   postgresql:
     image: postgres:18-alpine
     hostname: postgresql
@@ -65,55 +74,6 @@ services:
       - fuseki-data:/fuseki/databases
       - fuseki-run:/fuseki/run
 
-  graph-writer:
-    # Consumidor do outbox via RabbitMQ (exchange cdc -> Fuseki) com ack
-    # após aplicar + DLQ no broker. Scheduler de reconciliação embutido
-    # (gocron, instância única).
-    build:
-      context: ./services/api
-      dockerfile: Dockerfile.graph-writer
-    hostname: graph-writer
-    depends_on:
-      postgresql:
-        condition: service_healthy
-      fuseki:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    ports:
-      - "${GRAPH_WRITER_HTTP_PORT:-8082}:${GRAPH_WRITER_HTTP_PORT:-8082}"
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgresql:5432/${POSTGRES_DB:-postgres}?sslmode=disable
-      FUSEKI_UPDATE_URL: http://fuseki:3030/bussola/update
-      FUSEKI_USERNAME: service
-      FUSEKI_SERVICE_PASSWORD: ${FUSEKI_SERVICE_PASSWORD:-change-me-service}
-      FUSEKI_UPDATE_TIMEOUT: ${FUSEKI_UPDATE_TIMEOUT:-10s}
-      SEARCH_GRAPH: ${SEARCH_GRAPH:-urn:bussola:search}
-      RABBITMQ_URL: amqp://${RABBITMQ_GRAPH_WRITER_USER:-graph-writer}:${RABBITMQ_GRAPH_WRITER_PASSWORD:-change-me-graph-writer}@rabbitmq:5672/
-      GRAPH_WRITER_QUEUES: ${GRAPH_WRITER_QUEUES:-cdc.outbox.registry,cdc.outbox.tcc,cdc.outbox.lattes}
-      GRAPH_WRITER_PREFETCH: ${GRAPH_WRITER_PREFETCH:-1}
-      GRAPH_WRITER_MAX_ATTEMPTS: ${GRAPH_WRITER_MAX_ATTEMPTS:-10}
-      GRAPH_WRITER_HTTP_PORT: ${GRAPH_WRITER_HTTP_PORT:-8082}
-      RECONCILE_ENABLED: ${RECONCILE_ENABLED:-true}
-      RECONCILE_INTERVAL: ${RECONCILE_INTERVAL:-24h}
-      RECONCILE_REPAIR: ${RECONCILE_REPAIR:-true}
-      RECONCILE_GRAPH: ${RECONCILE_GRAPH:-}
-      RECONCILE_TIMEOUT: ${RECONCILE_TIMEOUT:-10m}
-    read_only: true
-    tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=16m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 64
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${GRAPH_WRITER_HTTP_PORT}/healthz"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 10s
-
   rabbitmq:
     image: rabbitmq:4.3.6-management
     hostname: rabbitmq
@@ -135,118 +95,47 @@ services:
       start_period: 30s
       start_interval: 10s
 
-  debezium:
-    image: quay.io/debezium/server:3.0.0.Final
-    hostname: debezium
-    mem_limit: 800m
-    depends_on:
-      postgresql:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-    ports:
-      - "8081:8080"
-    environment:
-      # Credenciais do banco iguais as do servico postgresql.
-      DEBEZIUM_SOURCE_DATABASE_USER: ${POSTGRES_USER:-postgres}
-      DEBEZIUM_SOURCE_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      DEBEZIUM_SOURCE_DATABASE_DBNAME: ${POSTGRES_DB:-postgres}
-      # HOME e tmp gravaveis no container (read_only: true).
-      HOME: /tmp
-      JAVA_TOOL_OPTIONS: "-Djava.io.tmpdir=/tmp"
-      # Habilita o JMX exporter (config/metrics.yml) em /metrics para o otel-collector.
-      JMX_EXPORTER_PORT: 8778
-    volumes:
-      - ./docker/debezium/application.properties:/debezium/config/application.properties:ro
-      - debezium-data:/debezium/data:z
-    read_only: true
-    tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=64m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 512
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/q/health/live"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 40s
-
   conduit:
-    # CDC alternativo (Go, sem JVM): Postgres outbox -> RabbitMQ cdc.
-    # Roda lado a lado com o Debezium (slot/publication proprios); a topologia
-    # de filas e a mesma, sem mudancas no definitions.json.
+    # Formato segue o quickstart oficial (deploy/docker-compose/compose.yaml),
+    # mas com build local: o conector RabbitMQ e standalone (labs) e nao vem
+    # na imagem oficial, entao e embutido via docker/conduit/Dockerfile.
+    # A imagem escuta em 0.0.0.0, por isso exige CONDUIT_API_TOKEN e publica
+    # so no loopback do host.
+    #   export CONDUIT_API_TOKEN="$(openssl rand -hex 32)"
+    # Pin v0.21.2 (nao v0.21.0 do exemplo): v0.21.0 recusa pipelines sem
+    # bloco DLQ, e o nosso outbox.yaml nao tem um.
     build:
       context: .
       dockerfile: docker/conduit/Dockerfile
-    hostname: conduit
-    mem_limit: 256m
+      args:
+        CONDUIT_VERSION: ${CONDUIT_VERSION:-v0.21.2}
+        RABBITMQ_CONNECTOR_VERSION: ${RABBITMQ_CONNECTOR_VERSION:-v0.4.1}
     depends_on:
       postgresql:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-    command:
-      - "run"
-      - "--connectors.path=/connectors"
-      - "--pipelines.path=/pipelines"
-      - "--db.type=badger"
-      - "--db.badger.path=/data"
-      - "--api.http.address=127.0.0.1:8080"
-      - "--api.grpc.address=127.0.0.1:8084"
-      - "--log.level=info"
-    volumes:
-      - ./docker/conduit/pipelines:/pipelines:ro
-      - conduit-data:/data:z
-    read_only: true
-    tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=64m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 128
-    healthcheck:
-      # Sem token (bind em loopback). Se a imagem base nao tiver wget, remover.
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 20s
-
-  cdc-heartbeat:
-    # Ticker de UPDATE em conduit.heartbeat: mantem o replication slot do CDC
-    # avancando no idle (ver services/api/cmd/cdc-heartbeat).
-    build:
-      context: ./services/api
-      dockerfile: Dockerfile.cdc-heartbeat
-    hostname: cdc-heartbeat
-    mem_limit: 64m
-    depends_on:
-      postgresql:
-        condition: service_healthy
     ports:
-      - "${HEARTBEAT_HTTP_PORT:-8083}:${HEARTBEAT_HTTP_PORT:-8083}"
+      - "127.0.0.1:${CONDUIT_HTTP_PORT:-8081}:8080"
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgresql:5432/${POSTGRES_DB:-postgres}?sslmode=disable
-      HEARTBEAT_INTERVAL: ${HEARTBEAT_INTERVAL:-30s}
-      HEARTBEAT_HTTP_PORT: ${HEARTBEAT_HTTP_PORT:-8083}
-    read_only: true
-    tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,size=16m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 64
+      CONDUIT_DB_TYPE: badger
+      CONDUIT_DB_BADGER_PATH: /data/conduit.db
+      CONDUIT_LOG_FORMAT: json
+      CONDUIT_CONNECTORS_PATH: /connectors
+      CONDUIT_PIPELINES_PATH: /pipelines
+      CONDUIT_API_TOKEN: 9f048cca19adf97e531ba59032d777fec27ac3fc47f257c6a5db4941ce41910b
+    volumes:
+      - conduit-data:/data:z
+      - ./docker/conduit/pipelines:/pipelines:ro
+    stop_grace_period: 45s
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${HEARTBEAT_HTTP_PORT:-8083}/healthz || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
+      # /readyz: engine iniciou e atende (aberto sem token, por design).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
 
   grafana:
     image: docker.io/grafana/grafana
@@ -308,6 +197,7 @@ services:
         condition: service_healthy
 
 volumes:
+  dbx-data:
   postgresql-data:
   solr-data:
   fuseki-data:
@@ -318,4 +208,3 @@ volumes:
   victoria-metrics-data:
   victoria-logs-data:
   victoria-traces-data:
-  debezium-data:

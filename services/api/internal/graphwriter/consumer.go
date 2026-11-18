@@ -139,7 +139,9 @@ func (c amqp091Channel) setQoS(prefetch int) error {
 }
 
 func (c amqp091Channel) consume(queue string) (<-chan amqp091.Delivery, error) {
-	return c.channel.Consume(queue, "graph-writer", false, false, false, false, nil)
+	// A tag precisa ser única por canal; reutilizar a mesma tag em filas
+	// diferentes no mesmo canal derruba o canal com 530 NOT_ALLOWED.
+	return c.channel.Consume(queue, "graph-writer-"+queue, false, false, false, false, nil)
 }
 
 func (c amqp091Channel) notifyClose() <-chan *amqp091.Error {
@@ -163,6 +165,19 @@ func (s *amqpSource) deliveries(ctx context.Context) (<-chan delivery, error) {
 		return nil, fmt.Errorf("graph-writer: abrir canal AMQP: %w", err)
 	}
 
+	// Um consumidor por fila, declarado de forma síncrona: falha aqui (fila
+	// inexistente, sem permissão) retorna o erro com o nome da fila em vez
+	// de apenas encerrar o canal de entregas.
+	subs := make([]<-chan amqp091.Delivery, 0, len(s.queues))
+	for _, queue := range s.queues {
+		deliveries, err := channel.consume(queue)
+		if err != nil {
+			_ = channel.close()
+			return nil, fmt.Errorf("graph-writer: consumir fila %q: %w", queue, err)
+		}
+		subs = append(subs, deliveries)
+	}
+
 	out := make(chan delivery)
 	closed := channel.notifyClose()
 
@@ -170,17 +185,12 @@ func (s *amqpSource) deliveries(ctx context.Context) (<-chan delivery, error) {
 		defer channel.close()
 		defer close(out)
 
-		// Um consumidor por fila; o fan-in abaixo preserva a ordem de cada
-		// fila (canais Go são FIFO) enquanto o loop único processa tudo em
-		// sequência. Com prefetch 1, há no máximo uma mensagem não
-		// confirmada por vez no canal AMQP.
+		// O fan-in abaixo preserva a ordem de cada fila (canais Go são FIFO)
+		// enquanto o loop único processa tudo em sequência. Com prefetch 1,
+		// há no máximo uma mensagem não confirmada por vez no canal AMQP.
 		merged := make(chan delivery)
-		for _, queue := range s.queues {
-			deliveries, err := channel.consume(queue)
-			if err != nil {
-				return
-			}
-			go func(q string, in <-chan amqp091.Delivery) {
+		for _, deliveries := range subs {
+			go func(in <-chan amqp091.Delivery) {
 				for {
 					select {
 					case <-ctx.Done():
@@ -209,7 +219,7 @@ func (s *amqpSource) deliveries(ctx context.Context) (<-chan delivery, error) {
 						}
 					}
 				}
-			}(queue, deliveries)
+			}(deliveries)
 		}
 
 		for {
@@ -353,7 +363,10 @@ func (c *Consumer) process(ctx context.Context, d delivery) {
 
 	event, err := decodeDelivery(d.body, d.headers)
 	if err != nil {
-		c.reject(ctx, d, fmt.Errorf("decodificar evento: %w", err))
+		c.reject(ctx, d, fmt.Errorf(
+			"decodificar evento (routing_key=%q body=%q): %w",
+			d.routingKey, bodyPreview(d.body), err,
+		))
 		return
 	}
 
@@ -436,8 +449,8 @@ func (c *Consumer) consecFailsCount() uint64 {
 
 // decodeDelivery reconstrói o Event a partir da mensagem AMQP. O corpo é o
 // envelope JSON (payload do outbox); o event_type vem do próprio envelope,
-// com fallback para o header `type` (compatibilidade com o sink Debezium,
-// que propaga a coluna como header).
+// com fallback para o header `type` (legado: o sink antigo propagava a
+// coluna como header).
 func decodeDelivery(body []byte, headers map[string]any) (graph_events.Event, error) {
 	var envelope graph_events.Envelope
 	if err := json.Unmarshal(body, &envelope); err != nil {
@@ -465,6 +478,16 @@ func decodeDelivery(body []byte, headers map[string]any) (graph_events.Event, er
 		return graph_events.Event{}, err
 	}
 	return event, nil
+}
+
+// bodyPreview devolve até 200 bytes do corpo para diagnóstico no log de
+// rejeição. Evita despejar payloads inteiros no log.
+func bodyPreview(body []byte) string {
+	const max = 200
+	if len(body) > max {
+		return string(body[:max]) + "…"
+	}
+	return string(body)
 }
 
 // retryBaseBackoff é o intervalo antes da segunda tentativa. A cada falha

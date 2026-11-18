@@ -15,12 +15,12 @@ services/api/internal/graph_events/  # envelope v1 dos eventos (contrato)
 ## Arquitetura em uma frase
 
 A API grava a linha de domínio e o evento na **mesma transação** do Postgres (tabela `outbox`);
-o CDC (Debezium/Conduit) publica no exchange `cdc` do RabbitMQ e o `graph-writer`
+o CDC (Conduit) publica no exchange `cdc` do RabbitMQ e o `graph-writer`
 consome as filas por agregado, dando ack só após aplicar SPARQL Update idempotente no Fuseki.
 O reconciliador só reemite eventos — ele nunca escreve direto no Fuseki.
 
 ```text
-Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/outbox.*) ──AMQP/ack──▶ graph-writer ──SPARQL Update──▶ Fuseki
+Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/bussola.*) ──AMQP/ack──▶ graph-writer ──SPARQL Update──▶ Fuseki
                                                                               │
                                                                               └─ tradutor (translator.go)
 ```
@@ -30,8 +30,8 @@ Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/outbox.*) ──AM
 | Variável | Default | Uso |
 |---|---|---|
 | `DATABASE_URL` | montada de `DATABASE_DEFAULT_*` | conexão com o Postgres (backfill, reconcile e scheduler; o consumo contínuo usa o RabbitMQ) |
-| `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | conexão AMQP (compose usa o usuário `graph-writer`, só leitura nas filas `cdc.outbox.*`) |
-| `GRAPH_WRITER_QUEUES` | `cdc.outbox.registry,cdc.outbox.tcc,cdc.outbox.lattes` | filas consumidas (uma por contexto de agregados) |
+| `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | conexão AMQP (compose usa o usuário `graph-writer`, só leitura nas filas `bussola.*`) |
+| `GRAPH_WRITER_QUEUES` | `bussola.organization,bussola.organizational_unit,bussola.organizational_unit_type,bussola.academic_term,bussola.professor,bussola.professor_availability,bussola.tcc_theme,bussola.professor_lattes_identity,bussola.professor_lattes_curriculum` | filas consumidas (uma por agregado; o nome da fila é a routing key `bussola.<aggregate_type>`) |
 | `GRAPH_WRITER_PREFETCH` | `1` | mensagens não confirmadas por vez; 1 preserva a ordem estrita (global e por agregado) |
 | `GRAPH_WRITER_MAX_ATTEMPTS` | `10` | falhas transitórias consecutivas toleradas antes de descartar para a DLQ |
 | `FUSEKI_UPDATE_URL` | `http://localhost:3030/bussola/update` | endpoint de escrita; a URL de `/query` é derivada |
@@ -201,7 +201,7 @@ humana. Procedimento seguro:
 
 1. Confirme no Postgres que a entidade foi realmente removida (soft-delete) e
    que o evento `Deleted` correspondente passou pelo outbox (busque o
-   `aggregate_id` na fila `cdc.all` de auditoria ou no log do consumidor).
+   `aggregate_id` na tabela `outbox` ou no log do consumidor).
 2. Se o evento existe, reprocesse-o a partir da DLQ (ver DLQ abaixo) — o
    tradutor remove as triplas.
 3. Se não existe, reemita um `Deleted` pela API/reconciliação (ou use o backfill
@@ -212,7 +212,7 @@ humana. Procedimento seguro:
 
 ## Retenção e purga do `outbox`
 
-O outbox é append-only e o Debezium/Conduit nunca apagam o que já publicaram:
+O outbox é append-only e o Conduit nunca apaga o que já publicou:
 a tabela cresce com o volume de escritas. A purga é operacional e deve ser
 feita em lotes, fora do horário de pico. Só purgue o que já foi aplicado no
 grafo (confira o reconcile antes) — linhas purgadas não têm replay pelo CDC.
@@ -239,7 +239,7 @@ Regras:
 - Nunca purgue o que ainda não foi aplicado: rode `--reconcile
   --reconcile-repair=false` antes e confirme diff zerado.
 - Retenção sugerida de 30 a 90 dias (janela de replay/auditoria).
-- DLQs (`cdc.outbox.*.dlq`) têm retenção própria: revise antes de purgar;
+- DLQs (`bussola.*.dlq`) têm retenção própria: revise antes de purgar;
   sugestão de 90 dias após a última investigação.
 
 ## Reprocessamento da DLQ
@@ -247,13 +247,13 @@ Regras:
 Falhas determinísticas (envelope inválido, tradução) e o disjuntor de
 transitórias descartam a mensagem sem requeue: o broker a roteia pela
 `x-dead-letter-exchange` para a DLQ do contexto
-(`cdc.outbox.registry|tcc|lattes.dlq`), preservando routing key, headers
+(`bussola.*.dlq`), preservando routing key, headers
 (`x-death` conta as tentativas) e corpo originais.
 
 Inspecione a DLQ pelo management UI (`http://localhost:15672`) ou:
 
 ```bash
-rabbitmqadmin get queue=cdc.outbox.registry.dlq ackmode=ack_requeue_false count=10
+rabbitmqadmin get queue=bussola.professor.dlq ackmode=ack_requeue_false count=10
 ```
 
 - Causa transitória real (Fuseki fora, timeout, senha errada): republicar o
@@ -357,7 +357,7 @@ FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
 | Sintoma | Verificação |
 |---|---|
 | `/search` vazio ou desatualizado | `/healthz`: `broker`, `last_applied_at`; profundidade das filas no RabbitMQ; depois `--reconcile --reconcile-repair=false` |
-| `rejected_total` crescendo | DLQ do contexto (`cdc.outbox.*.dlq`); credenciais do Fuseki; payload inválido |
+| `rejected_total` crescendo | DLQ do agregado (`bussola.*.dlq`); credenciais do Fuseki; payload inválido |
 | consumo parado com filas crescendo | `broker_connected` no `/metrics`; conectividade com o RabbitMQ; credenciais do usuário `graph-writer` |
 | `broker_errors_total` subindo | `RABBITMQ_URL`, disponibilidade do RabbitMQ, permissões do usuário `graph-writer` |
 | Reconciliação acusa muitos órfãos | soft-deletes não propagados ou backfill de outro ambiente; **não apague automaticamente** |

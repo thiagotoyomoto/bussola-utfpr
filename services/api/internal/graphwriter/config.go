@@ -51,11 +51,18 @@ const (
 )
 
 // DefaultConsumerQueues são as filas lidas no exchange `cdc` (mesmos
-// bindings do definitions.json: uma por contexto de agregados).
+// bindings do definitions.json: uma por aggregate_type; o nome da fila é a
+// própria routing key bussola.<aggregate_type>).
 var DefaultConsumerQueues = []string{
-	"cdc.outbox.registry",
-	"cdc.outbox.tcc",
-	"cdc.outbox.lattes",
+	"bussola.organization",
+	"bussola.organizational_unit",
+	"bussola.organizational_unit_type",
+	"bussola.academic_term",
+	"bussola.professor",
+	"bussola.professor_availability",
+	"bussola.tcc_theme",
+	"bussola.professor_lattes_identity",
+	"bussola.professor_lattes_curriculum",
 }
 
 // Config reúne os parâmetros do graph-writer. DatabaseURL tem prioridade; se
