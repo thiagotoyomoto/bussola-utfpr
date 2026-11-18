@@ -1,5 +1,5 @@
-# Módulo `shared` — tabelas fora do `auth` + a `0028`, que move as tabelas
-# do `auth` para o schema próprio.
+# Módulo `shared` — tabelas fora do `auth`/`lattes` + a `0028` e a `0029`,
+# que movem as tabelas do `auth` e do `lattes` para os schemas próprios.
 #
 # As receitas deste arquivo rodam com o CWD neste diretório, por isso o
 # caminho das migrations é relativo (`./db/migrations`).

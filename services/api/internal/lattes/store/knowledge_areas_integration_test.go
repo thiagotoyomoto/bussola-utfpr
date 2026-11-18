@@ -18,7 +18,8 @@ import (
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/lattes/store -run TestPostgres
 //
-// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes.
+// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes
+// (schema `lattes`).
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -37,11 +38,11 @@ func truncateLattes(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
 		TRUNCATE "outbox",
-		         "lattes_request",
-		         "professor_lattes_identity",
-		         "professor_lattes_curriculum",
-		         "professor_lattes_curriculum_knowledge_areas",
-		         "lattes_knowledge_areas"
+		         lattes.lattes_request,
+		         lattes.professor_lattes_identity,
+		         lattes.professor_lattes_curriculum,
+		         lattes.professor_lattes_curriculum_knowledge_areas,
+		         lattes.lattes_knowledge_areas
 		CASCADE`)
 	if err != nil {
 		t.Fatalf("limpar tabelas: %v", err)
@@ -52,7 +53,7 @@ func insertProcessingCurriculumRequest(t *testing.T, pool *pgxpool.Pool) uuid.UU
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	_, err := pool.Exec(context.Background(), `
-		INSERT INTO "lattes_request" (id, type, payload, status, created_at)
+		INSERT INTO lattes.lattes_request (id, type, payload, status, created_at)
 		VALUES ($1, 'curriculum', '{}', 'processing', now())`, id)
 	if err != nil {
 		t.Fatalf("inserir requisição: %v", err)
@@ -85,10 +86,10 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 		t.Fatalf("CompleteCurriculum: %v", err)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_knowledge_areas"`); got != 6 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 6 {
 		t.Fatalf("áreas no catálogo = %d; esperava 6", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "professor_lattes_curriculum_knowledge_areas"`); got != 6 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_lattes_curriculum_knowledge_areas`); got != 6 {
 		t.Fatalf("vínculos do currículo = %d; esperava 6", got)
 	}
 
@@ -104,10 +105,10 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 		t.Fatalf("CompleteCurriculum (segundo professor): %v", err)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_knowledge_areas"`); got != 8 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 8 {
 		t.Fatalf("áreas no catálogo após reutilização = %d; esperava 8", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "professor_lattes_curriculum_knowledge_areas"`); got != 12 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_lattes_curriculum_knowledge_areas`); got != 12 {
 		t.Fatalf("vínculos após segundo currículo = %d; esperava 12", got)
 	}
 
@@ -121,16 +122,16 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 		t.Fatalf("CompleteCurriculum (atualização): %v", err)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_knowledge_areas"`); got != 8 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 8 {
 		t.Fatalf("áreas no catálogo após atualização = %d; esperava 8", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "professor_lattes_curriculum_knowledge_areas"`); got != 8 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_lattes_curriculum_knowledge_areas`); got != 8 {
 		t.Fatalf("vínculos após atualização = %d; esperava 8", got)
 	}
 	if got := countRows(t, pool, `
 		SELECT count(*) FROM (
 			SELECT parent_id, name_normalized
-			  FROM "lattes_knowledge_areas"
+			  FROM lattes.lattes_knowledge_areas
 			 GROUP BY parent_id, name_normalized
 			HAVING count(*) > 1
 		) duplicadas`); got != 0 {
@@ -177,10 +178,10 @@ func TestPostgresCompleteCurriculumConcurrentKnowledgeAreas(t *testing.T) {
 			}
 		}
 
-		if got := countRows(t, pool, `SELECT count(*) FROM "lattes_knowledge_areas"`); got != 4 {
+		if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 4 {
 			t.Fatalf("rodada %d: áreas no catálogo = %d; esperava 4", round, got)
 		}
-		if got := countRows(t, pool, `SELECT count(*) FROM "professor_lattes_curriculum_knowledge_areas"`); got != 4*workers {
+		if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_lattes_curriculum_knowledge_areas`); got != 4*workers {
 			t.Fatalf("rodada %d: vínculos = %d; esperava %d", round, got, 4*workers)
 		}
 	}

@@ -18,9 +18,11 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Postgres implementa domain.Store sobre as tabelas lattes_request,
-// professor_lattes_identity, professor_lattes_curriculum,
-// lattes_knowledge_areas e professor_lattes_curriculum_knowledge_areas.
+// Postgres implementa domain.Store sobre as tabelas lattes.lattes_request,
+// lattes.professor_lattes_identity, lattes.professor_lattes_curriculum,
+// lattes.lattes_knowledge_areas e
+// lattes.professor_lattes_curriculum_knowledge_areas. Sem FKs para fora do
+// schema `lattes`; professor_id é referência lógica, sem constraint.
 type Postgres struct {
 	pool      *pgxpool.Pool
 	newID     func() uuid.UUID
@@ -66,7 +68,7 @@ func insertRequest(
 	}
 
 	_, err = db.Exec(ctx, `
-		INSERT INTO "lattes_request" (id, type, payload, status, lease_until, created_at)
+		INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)
 		VALUES ($1, $2, $3, $4, NULL, now())`,
 		requestID, requestType, raw, domain.StatusPending,
 	)
@@ -88,7 +90,7 @@ func (s *Postgres) Claim(ctx context.Context) (*domain.Request, error) {
 	var request domain.Request
 	err = tx.QueryRow(ctx, `
 		SELECT id, type, payload, status, lease_until, created_at, updated_at
-		  FROM "lattes_request"
+		  FROM lattes.lattes_request
 		 WHERE status = $1
 		    OR (status = $2 AND (lease_until IS NULL OR lease_until < now()))
 		 ORDER BY created_at
@@ -111,7 +113,7 @@ func (s *Postgres) Claim(ctx context.Context) (*domain.Request, error) {
 		leaseSeconds = 1
 	}
 	_, err = tx.Exec(ctx, `
-		UPDATE "lattes_request"
+		UPDATE lattes.lattes_request
 		   SET status = $1,
 		       lease_until = now() + ($2 * interval '1 second'),
 		       updated_at = now()
@@ -149,7 +151,7 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 		identityUpdatedAt *time.Time
 	)
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "professor_lattes_identity"
+		INSERT INTO lattes.professor_lattes_identity
 			(id, professor_id, lattes_10_id, lattes_16_id, lattes_url, created_at)
 		VALUES ($1, $2, $3, $4, $5, now())
 		ON CONFLICT (professor_id) DO UPDATE
@@ -219,7 +221,7 @@ func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, 
 		curriculumUpdatedAt *time.Time
 	)
 	err = tx.QueryRow(ctx, `
-		INSERT INTO "professor_lattes_curriculum" (id, professor_id, content, created_at)
+		INSERT INTO lattes.professor_lattes_curriculum (id, professor_id, content, created_at)
 		VALUES ($1, $2, $3, now())
 		ON CONFLICT (professor_id) DO UPDATE
 		   SET content = EXCLUDED.content,
@@ -269,7 +271,7 @@ func (s *Postgres) Fail(ctx context.Context, requestID uuid.UUID, cause string) 
 		cause = cause[:2000]
 	}
 	_, err := s.pool.Exec(ctx, `
-		UPDATE "lattes_request"
+		UPDATE lattes.lattes_request
 		   SET status = $1,
 		       lease_until = NULL,
 		       payload = payload || jsonb_build_object('error', $2::text, 'failed_at', now()),
@@ -285,7 +287,7 @@ func (s *Postgres) Fail(ctx context.Context, requestID uuid.UUID, cause string) 
 
 func completeRequest(ctx context.Context, tx pgx.Tx, requestID uuid.UUID) error {
 	tag, err := tx.Exec(ctx, `
-		UPDATE "lattes_request"
+		UPDATE lattes.lattes_request
 		   SET status = $1,
 		       lease_until = NULL,
 		       updated_at = now()

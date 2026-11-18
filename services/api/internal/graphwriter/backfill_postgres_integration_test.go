@@ -35,10 +35,10 @@ func backfillIntegrationPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("ping Postgres: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(), `
-		TRUNCATE "professor_lattes_curriculum_knowledge_areas",
-		         "lattes_knowledge_areas",
-		         "professor_lattes_curriculum",
-		         "professor_lattes_identity",
+		TRUNCATE lattes.professor_lattes_curriculum_knowledge_areas,
+		         lattes.lattes_knowledge_areas,
+		         lattes.professor_lattes_curriculum,
+		         lattes.professor_lattes_identity,
 		         "professor_tcc_themes",
 		         "professor_tcc_availability",
 		         "professors",
@@ -108,21 +108,21 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		{`INSERT INTO "professor_tcc_themes" (id, professor_id, title, description, active)
 		  VALUES ($1, $2, 'Busca semântica', 'descrição', true)`,
 			[]any{fixture.theme, fixture.professor}},
-		{`INSERT INTO "professor_lattes_identity"
+		{`INSERT INTO lattes.professor_lattes_identity
 		    (id, professor_id, lattes_10_id, lattes_16_id, lattes_url)
 		  VALUES ($1, $2, '1234567890', '1234567890123456', 'http://lattes.cnpq.br/1234567890123456')`,
 			[]any{uuid.Must(uuid.NewV7()), fixture.professor}},
-		{`INSERT INTO "professor_lattes_curriculum" (id, professor_id, content)
+		{`INSERT INTO lattes.professor_lattes_curriculum (id, professor_id, content)
 		  VALUES ($1, $2, '{"research_areas":[]}'::jsonb)`,
 			[]any{fixture.curriculum, fixture.professor}},
-		{`INSERT INTO "lattes_knowledge_areas" (id, name, name_normalized, level, path)
+		{`INSERT INTO lattes.lattes_knowledge_areas (id, name, name_normalized, level, path)
 		  VALUES ($1, 'Ciência da Computação', 'ciencia-da-computacao', 1, 'ciencia-da-computacao')`,
 			[]any{fixture.parentArea}},
-		{`INSERT INTO "lattes_knowledge_areas" (id, name, name_normalized, parent_id, level, path)
+		{`INSERT INTO lattes.lattes_knowledge_areas (id, name, name_normalized, parent_id, level, path)
 		  VALUES ($1, 'Engenharia de Software', 'engenharia-de-software', $2, 2,
 		          'ciencia-da-computacao/engenharia-de-software')`,
 			[]any{fixture.childArea, fixture.parentArea}},
-		{`INSERT INTO "professor_lattes_curriculum_knowledge_areas"
+		{`INSERT INTO lattes.professor_lattes_curriculum_knowledge_areas
 		    (professor_lattes_curriculum_id, lattes_knowledge_area_id)
 		  VALUES ($1, $2), ($1, $3)`,
 			[]any{fixture.curriculum, fixture.parentArea, fixture.childArea}},

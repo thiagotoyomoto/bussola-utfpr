@@ -645,7 +645,7 @@ func (s *Store) lattesIdentityEvents(ctx context.Context) ([]graph_events.Event,
 	rows, err := s.pool.Query(ctx, `
 		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
 		       created_at, updated_at
-		  FROM "professor_lattes_identity"
+		  FROM lattes.professor_lattes_identity
 		 ORDER BY professor_id`)
 	if err != nil {
 		return nil, fmt.Errorf("consultar professor_lattes_identity: %w", err)
@@ -677,12 +677,12 @@ func (s *Store) lattesIdentityRow(ctx context.Context, professorID uuid.UUID) (g
 	data, err := scanLattesIdentity(s.pool.QueryRow(ctx, `
 		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
 		       created_at, updated_at
-		  FROM "professor_lattes_identity"
+		  FROM lattes.professor_lattes_identity
 		 WHERE professor_id = $1`,
 		professorID,
 	))
 	if err != nil {
-		return graph_events.ProfessorLattesIdentityData{}, notFoundOr("professor_lattes_identity", professorID, err)
+		return graph_events.ProfessorLattesIdentityData{}, notFoundOr("lattes.professor_lattes_identity", professorID, err)
 	}
 	return data, nil
 }
@@ -776,7 +776,7 @@ type curriculumHeader struct {
 func (s *Store) lattesCurriculumHeaders(ctx context.Context, professorID uuid.UUID) ([]curriculumHeader, error) {
 	query := `
 		SELECT id, professor_id, created_at, updated_at
-		  FROM "professor_lattes_curriculum"`
+		  FROM lattes.professor_lattes_curriculum`
 	var args []any
 	if professorID != uuid.Nil {
 		query += ` WHERE professor_id = $1`
@@ -819,8 +819,8 @@ func (s *Store) knowledgeAreasByCurriculum(
 		SELECT link.professor_lattes_curriculum_id,
 		       area.id, area.name, area.name_normalized, area.path, area.level,
 		       area.parent_id::text
-		  FROM "professor_lattes_curriculum_knowledge_areas" link
-		  JOIN "lattes_knowledge_areas" area ON area.id = link.lattes_knowledge_area_id
+		  FROM lattes.professor_lattes_curriculum_knowledge_areas link
+		  JOIN lattes.lattes_knowledge_areas area ON area.id = link.lattes_knowledge_area_id
 		 ORDER BY link.professor_lattes_curriculum_id, area.path`)
 	if err != nil {
 		return nil, fmt.Errorf("consultar áreas do currículo: %w", err)

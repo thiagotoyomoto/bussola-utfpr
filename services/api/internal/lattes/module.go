@@ -1,6 +1,6 @@
 // Package lattes é a raiz de composição do módulo de busca no Lattes.
 //
-// O módulo mantém uma fila em "lattes_request": qualquer outro módulo
+// O módulo mantém uma fila em "lattes.lattes_request": qualquer outro módulo
 // enfileira uma busca de identidade (nome + instituição) ou de currículo
 // (IDs Lattes). Ao concluir uma identidade, o próprio módulo enfileira o
 // currículo correspondente com os IDs resolvidos. Um único worker por processo

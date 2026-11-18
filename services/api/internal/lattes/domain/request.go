@@ -33,7 +33,7 @@ const (
 	StatusFailed     RequestStatus = "failed"
 )
 
-// Request é uma linha da fila "lattes_request".
+// Request é uma linha da fila "lattes.lattes_request".
 type Request struct {
 	ID         uuid.UUID
 	Type       RequestType

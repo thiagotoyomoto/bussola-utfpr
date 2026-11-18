@@ -6,7 +6,7 @@ fila no Postgres.
 ## Como funciona
 
 1. Outro módulo enfileira uma requisição (`identity` ou `curriculum`) chamando
-   `EnqueueIdentity`/`EnqueueCurriculum`. A linha nasce em `lattes_request` com
+   `EnqueueIdentity`/`EnqueueCurriculum`. A linha nasce em `lattes.lattes_request` com
    status `pending`.
 2. Um worker por processo dispara um claim a cada `LATTES_POLL_INTERVAL`,
    **sem esperar** a conclusão do processamento anterior. O processamento roda
@@ -21,30 +21,86 @@ fila no Postgres.
    identidade não é concluída.
 5. O resultado e a mudança para `done` são gravados na mesma transação. Ao
    concluir um currículo, as áreas de `research_areas` são normalizadas e
-   gravadas em `lattes_knowledge_areas`, reaproveitando as que já existem pela
+   gravadas em `lattes.lattes_knowledge_areas`, reaproveitando as que já existem pela
    chave (pai, nome normalizado), e o currículo é vinculado a todos os nós do
-   caminho em `professor_lattes_curriculum_knowledge_areas`. Falhas viram
+   caminho em `lattes.professor_lattes_curriculum_knowledge_areas`. Falhas viram
    `failed` e o erro é anexado ao `payload` (`error`, `failed_at`).
 
 Status: `pending` → `processing` → `done` | `failed`.
 
 ## Tabelas
 
-- `lattes_request`: fila (`id`, `type`, `payload`, `status`, `lease_until`
+As tabelas do módulo vivem no schema próprio `lattes`
+(`lattes.lattes_request`, `lattes.professor_lattes_identity`,
+`lattes.professor_lattes_curriculum`, `lattes.lattes_knowledge_areas`,
+`lattes.professor_lattes_curriculum_knowledge_areas`), sem FKs para fora do schema —
+todas as FKs internas apontam para `lattes.*`, e `professor_id` é referência
+lógica ao agregado de outro módulo (sem FK). Isso permite extrair o módulo
+para um microsserviço próprio.
+
+- `lattes.lattes_request`: fila (`id`, `type`, `payload`, `status`, `lease_until`
   nulo enquanto pendente, `created_at`, `updated_at`).
-- `professor_lattes_identity`: identidade resolvida, uma por professor
+- `lattes.professor_lattes_identity`: identidade resolvida, uma por professor
   (`lattes_10_id`, `lattes_16_id`, `lattes_url`).
-- `professor_lattes_curriculum`: currículo completo extraído em `content JSONB`,
+- `lattes.professor_lattes_curriculum`: currículo completo extraído em `content JSONB`,
   uma linha por professor (upsert).
-- `lattes_knowledge_areas`: catálogo hierárquico normalizado das áreas
+- `lattes.lattes_knowledge_areas`: catálogo hierárquico normalizado das áreas
   informadas nos currículos (`name`, `name_normalized`, `parent_id`, `level`,
   `path`).
-- `professor_lattes_curriculum_knowledge_areas`: vínculo do currículo com todos
+- `lattes.professor_lattes_curriculum_knowledge_areas`: vínculo do currículo com todos
   os nós do caminho de cada área (`professor_lattes_curriculum_id` e
   `lattes_knowledge_area_id`).
 
-Migrations: `0011`, `0012`, `0013` e `0015` em
-`internal/shared/db/migrations`.
+Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
+migrations no boot):
+
+- `internal/shared/db/migrations` (controle `schema_migrations`): chain
+  principal; `0029_move_lattes_to_lattes_schema` cria o schema `lattes` e move as
+  tabelas de `public` (dados preservados).
+- `internal/lattes/db/migrations` (controle `lattes.schema_migrations`, dentro do
+  schema do módulo):
+  baseline standalone do módulo (`0001` schema + `0002..0005` tabelas com
+  `CREATE TABLE IF NOT EXISTS lattes.*`). No monólito é idempotente (no-op
+  após a 0029); em um futuro microsserviço cria tudo do zero.
+
+> `just api migrate` sem argumentos lista as ações; com argumentos, executa o
+> CLI `golang-migrate`.
+
+```bash
+just api migrate              # lista as ações
+just api migrate up           # shared up + auth up + lattes up (ordem obrigatória)
+just api shared migrate up 1  # aplica 1 migration do shared
+just api lattes migrate up    # aplica pendências do lattes
+just api lattes migrate version  # versão do chain lattes
+just api migrate down         # desfaz 1 migration do shared
+just api migrate force 3      # limpa estado dirty marcando versão 3 (shared)
+```
+
+Para instalar o CLI:
+
+```bash
+go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1
+
+"$(go env GOPATH)/bin/migrate" \
+  -path internal/shared/db/migrations \
+  -database "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
+  up
+"$(go env GOPATH)/bin/migrate" \
+  -path internal/lattes/db/migrations \
+  -database "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable&x-migrations-table=\"lattes\".\"schema_migrations\"&x-migrations-table-quoted=1" \
+  up
+```
+
+- Tabelas de controle: `schema_migrations` (shared, no `public`) e
+  `lattes.schema_migrations` (lattes, dentro do schema do módulo — não compartilhada).
+- Antes de qualquer comando do chain lattes (exceto `create`), o bootstrap
+  `go run ./db/ensure` garante o schema e a tabela de versão.
+- Para uma migration nova do módulo, adicione `NNNN_nome.up.sql` e
+  `NNNN_nome.down.sql` em `internal/lattes/db/migrations/` (ou use
+  `just api lattes migrate create <nome>` dentro do módulo); para tabelas fora
+  do módulo, em `internal/shared/db/migrations/`.
+- Se uma migration falhar, a versão fica *dirty*; corrija e use
+  `migrate [shared|auth|lattes] force <versão>` se necessário.
 
 ## Payloads
 

@@ -318,7 +318,7 @@ func (s *BackfillStore) LattesIdentityEvents(ctx context.Context) ([]graph_event
 	rows, err := s.pool.Query(ctx, `
 		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
 		       created_at, updated_at
-		  FROM "professor_lattes_identity"
+		  FROM lattes.professor_lattes_identity
 		 ORDER BY professor_id`)
 	if err != nil {
 		return nil, fmt.Errorf("consultar professor_lattes_identity: %w", err)
@@ -360,7 +360,7 @@ func (s *BackfillStore) LattesIdentityEvents(ctx context.Context) ([]graph_event
 func (s *BackfillStore) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, created_at, updated_at
-		  FROM "professor_lattes_curriculum"
+		  FROM lattes.professor_lattes_curriculum
 		 ORDER BY professor_id, id`)
 	if err != nil {
 		return nil, fmt.Errorf("consultar professor_lattes_curriculum: %w", err)
@@ -423,8 +423,8 @@ func (s *BackfillStore) knowledgeAreasByCurriculum(
 		SELECT link.professor_lattes_curriculum_id,
 		       area.id, area.name, area.name_normalized, area.path, area.level,
 		       area.parent_id::text
-		  FROM "professor_lattes_curriculum_knowledge_areas" link
-		  JOIN "lattes_knowledge_areas" area ON area.id = link.lattes_knowledge_area_id
+		  FROM lattes.professor_lattes_curriculum_knowledge_areas link
+		  JOIN lattes.lattes_knowledge_areas area ON area.id = link.lattes_knowledge_area_id
 		 ORDER BY link.professor_lattes_curriculum_id, area.path`)
 	if err != nil {
 		return nil, fmt.Errorf("consultar áreas do currículo: %w", err)
@@ -493,13 +493,13 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		    (SELECT count(*) FROM "professor_tcc_availability" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM "professor_tcc_themes" WHERE deleted_at IS NULL),
 		    (SELECT count(DISTINCT lattes_knowledge_area_id)
-		       FROM "professor_lattes_curriculum_knowledge_areas"),
-		    (SELECT count(*) FROM "professor_lattes_identity"),
+		       FROM lattes.professor_lattes_curriculum_knowledge_areas),
+		    (SELECT count(*) FROM lattes.professor_lattes_identity),
 		    (SELECT count(*)
-		       FROM "professor_lattes_curriculum" curriculum
+		       FROM lattes.professor_lattes_curriculum curriculum
 		      WHERE EXISTS (
 		          SELECT 1
-		            FROM "professor_lattes_curriculum_knowledge_areas" link
+		            FROM lattes.professor_lattes_curriculum_knowledge_areas link
 		           WHERE link.professor_lattes_curriculum_id = curriculum.id
 		      ))`).Scan(
 		&counts.Organizations,

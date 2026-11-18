@@ -22,7 +22,7 @@
 
 BEGIN;
 
-INSERT INTO "lattes_request" (id, type, payload, status, lease_until, created_at)
+INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)
 SELECT gen_random_uuid(),
        'identity',
        jsonb_build_object(
@@ -41,12 +41,12 @@ SELECT gen_random_uuid(),
    AND i.deleted_at IS NULL
    AND NOT EXISTS (
        SELECT 1
-         FROM "professor_lattes_identity" pli
+         FROM lattes.professor_lattes_identity pli
         WHERE pli.professor_id = p.id
    )
    AND NOT EXISTS (
        SELECT 1
-         FROM "lattes_request" lr
+         FROM lattes.lattes_request lr
         WHERE lr.type = 'identity'
           AND lr.status IN ('pending', 'processing')
           AND lr.payload->>'professor_id' = p.id::text
@@ -55,6 +55,6 @@ SELECT gen_random_uuid(),
 COMMIT;
 
 SELECT count(*) AS pending_identity_requests
-  FROM "lattes_request"
+  FROM lattes.lattes_request
  WHERE type = 'identity'
    AND status = 'pending';

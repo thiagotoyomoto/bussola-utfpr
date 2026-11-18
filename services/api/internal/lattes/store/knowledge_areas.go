@@ -117,7 +117,7 @@ func normalizeAreaName(value string) string {
 // replaceKnowledgeAreas grava as áreas do currículo e as vincula a todos os
 // nós do caminho. A operação roda na mesma transação que grava o currículo e
 // conclui a requisição. Devolve os nós persistidos (já com os valores reais de
-// lattes_knowledge_areas) para o evento de currículo.
+// lattes.lattes_knowledge_areas) para o evento de currículo.
 func replaceKnowledgeAreas(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -126,7 +126,7 @@ func replaceKnowledgeAreas(
 	newID func() uuid.UUID,
 ) ([]storedArea, error) {
 	if _, err := tx.Exec(ctx, `
-		DELETE FROM "professor_lattes_curriculum_knowledge_areas"
+		DELETE FROM lattes.professor_lattes_curriculum_knowledge_areas
 		 WHERE "professor_lattes_curriculum_id" = $1
 	`, curriculumID); err != nil {
 		return nil, fmt.Errorf("limpar áreas do currículo: %w", err)
@@ -146,7 +146,7 @@ func replaceKnowledgeAreas(
 
 			if _, exists := linked[persisted.ID]; !exists {
 				if _, err := tx.Exec(ctx, `
-					INSERT INTO "professor_lattes_curriculum_knowledge_areas"
+					INSERT INTO lattes.professor_lattes_curriculum_knowledge_areas
 						(professor_lattes_curriculum_id, lattes_knowledge_area_id)
 					VALUES ($1, $2)
 					ON CONFLICT DO NOTHING
@@ -165,7 +165,7 @@ func replaceKnowledgeAreas(
 	return stored, nil
 }
 
-// storedArea é um nó de lattes_knowledge_areas como persistido. O payload do
+// storedArea é um nó de lattes.lattes_knowledge_areas como persistido. O payload do
 // evento de currículo espelha a linha real, e não o texto informado pelo
 // Lattes, que pode divergir em caixa e acentuação.
 type storedArea struct {
@@ -213,7 +213,7 @@ func upsertKnowledgeArea(
 	}
 
 	area, err := scanStoredArea(tx.QueryRow(ctx, `
-		INSERT INTO "lattes_knowledge_areas"
+		INSERT INTO lattes.lattes_knowledge_areas
 			(id, name, name_normalized, parent_id, level, path, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, now())
 		ON CONFLICT DO NOTHING
@@ -232,7 +232,7 @@ func upsertKnowledgeArea(
 	// linha que foi inserida enquanto ele esperava pelo índice único.
 	area, err = scanStoredArea(tx.QueryRow(ctx, `
 		SELECT id, name, name_normalized, parent_id, level, path
-		  FROM "lattes_knowledge_areas"
+		  FROM lattes.lattes_knowledge_areas
 		 WHERE parent_id IS NOT DISTINCT FROM $1
 		   AND name_normalized = $2
 	`, parentArg, normalized))
@@ -242,7 +242,7 @@ func upsertKnowledgeArea(
 	return area, nil
 }
 
-// scanStoredArea lê a linha de lattes_knowledge_areas, convertendo o parent_id
+// scanStoredArea lê a linha de lattes.lattes_knowledge_areas, convertendo o parent_id
 // anulável no ponteiro usado pelo contrato do evento.
 func scanStoredArea(row pgx.Row) (storedArea, error) {
 	var (

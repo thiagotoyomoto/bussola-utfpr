@@ -17,14 +17,15 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas (até a
-// 0025_create_outbox). Eles ficam desligados por padrão; para rodá-los:
+// Os testes abaixo precisam de um Postgres com as migrations aplicadas
+// (shared até a 0029 + chains auth/lattes, incluindo a 0025_create_outbox).
+// Eles ficam desligados por padrão; para rodá-los:
 //
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/lattes/store -run TestPostgres -count=1
 //
-// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes e pela
-// tabela outbox.
+// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes
+// (schema `lattes`) e pela tabela outbox (shared).
 func newLattesTestStore(pool *pgxpool.Pool) *Postgres {
 	return NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) }, time.Minute)
 }
@@ -33,7 +34,7 @@ func insertProcessingRequest(t *testing.T, pool *pgxpool.Pool, requestType domai
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	_, err := pool.Exec(context.Background(), `
-		INSERT INTO "lattes_request" (id, type, payload, status, created_at)
+		INSERT INTO lattes.lattes_request (id, type, payload, status, created_at)
 		VALUES ($1, $2, '{}', 'processing', now())`, id, requestType)
 	if err != nil {
 		t.Fatalf("inserir requisição %q: %v", requestType, err)
@@ -138,7 +139,7 @@ func TestPostgresCompleteIdentityPublishesGraphEvent(t *testing.T) {
 	)
 	if err := pool.QueryRow(context.Background(), `
 		SELECT created_at, updated_at
-		  FROM "professor_lattes_identity"
+		  FROM lattes.professor_lattes_identity
 		 WHERE professor_id = $1`, professorID).Scan(&createdAt, &updatedAt); err != nil {
 		t.Fatalf("consultar identidade persistida: %v", err)
 	}
@@ -151,7 +152,7 @@ func TestPostgresCompleteIdentityPublishesGraphEvent(t *testing.T) {
 
 	// A transação de identidade ainda enfileira o currículo.
 	if got := countRows(t, pool, `
-		SELECT count(*) FROM "lattes_request" WHERE type = 'curriculum' AND status = 'pending'`); got != 1 {
+		SELECT count(*) FROM lattes.lattes_request WHERE type = 'curriculum' AND status = 'pending'`); got != 1 {
 		t.Fatalf("requisições de currículo pendentes = %d; esperava 1", got)
 	}
 }
@@ -191,7 +192,7 @@ func TestPostgresCompleteCurriculumPublishesGraphEvent(t *testing.T) {
 	)
 	if err := pool.QueryRow(context.Background(), `
 		SELECT id, created_at, updated_at
-		  FROM "professor_lattes_curriculum"
+		  FROM lattes.professor_lattes_curriculum
 		 WHERE professor_id = $1`, professorID).Scan(&curriculumID, &createdAt, &updatedAt); err != nil {
 		t.Fatalf("consultar currículo persistido: %v", err)
 	}
@@ -271,11 +272,11 @@ func TestPostgresFailDoesNotPublishGraphEvent(t *testing.T) {
 		t.Fatalf("Fail: %v", err)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM graph_events`); got != 0 {
-		t.Fatalf("graph_events após Fail = %d; esperava 0", got)
+	if got := countRows(t, pool, `SELECT count(*) FROM outbox`); got != 0 {
+		t.Fatalf("outbox após Fail = %d; esperava 0", got)
 	}
 	if got := countRows(t, pool, `
-		SELECT count(*) FROM "lattes_request" WHERE id = $1 AND status = 'failed'`, requestID); got != 1 {
+		SELECT count(*) FROM lattes.lattes_request WHERE id = $1 AND status = 'failed'`, requestID); got != 1 {
 		t.Fatalf("requisição failed = %d; esperava 1", got)
 	}
 }
@@ -299,14 +300,14 @@ func TestPostgresCurriculumPublishFailureRollsBackWrite(t *testing.T) {
 		t.Fatal("CompleteCurriculum deveria falhar quando a publicação do evento falha")
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM "professor_lattes_curriculum"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_lattes_curriculum`); got != 0 {
 		t.Fatalf("currículos após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_knowledge_areas"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 0 {
 		t.Fatalf("áreas após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM graph_events`); got != 0 {
-		t.Fatalf("graph_events após rollback = %d; esperava 0", got)
+	if got := countRows(t, pool, `SELECT count(*) FROM outbox`); got != 0 {
+		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}
 
 	store.publish = original
@@ -318,8 +319,8 @@ func loadPersistedAreas(t *testing.T, pool *pgxpool.Pool, curriculumID uuid.UUID
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
 		SELECT a.id, a.name, a.name_normalized, a.parent_id::text, a.level, a.path
-		  FROM "professor_lattes_curriculum_knowledge_areas" link
-		  JOIN "lattes_knowledge_areas" a ON a.id = link.lattes_knowledge_area_id
+		  FROM lattes.professor_lattes_curriculum_knowledge_areas link
+		  JOIN lattes.lattes_knowledge_areas a ON a.id = link.lattes_knowledge_area_id
 		 WHERE link.professor_lattes_curriculum_id = $1
 		 ORDER BY a.path`, curriculumID)
 	if err != nil {

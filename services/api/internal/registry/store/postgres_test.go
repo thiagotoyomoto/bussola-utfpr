@@ -42,7 +42,7 @@ func truncateRegistryTables(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
 		TRUNCATE "outbox",
-		         "lattes_request",
+		         lattes.lattes_request,
 		         "professor_tcc_themes",
 		         "professor_tcc_availability",
 		         "professors",
@@ -232,7 +232,7 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 	if err := pool.QueryRow(context.Background(), `
 		SELECT type, status,
 		       payload->>'professor_id', payload->>'full_name', payload->>'institution'
-		  FROM "lattes_request"`).Scan(&requestType, &requestStatus, &professorID, &fullName, &institution); err != nil {
+		  FROM lattes.lattes_request`).Scan(&requestType, &requestStatus, &professorID, &fullName, &institution); err != nil {
 		t.Fatalf("consultar lattes_request: %v", err)
 	}
 	if requestType != "identity" {
@@ -290,7 +290,7 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 	if got := countRows(t, pool, `SELECT count(*) FROM "outbox"`); got != 0 {
 		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "lattes_request"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_request`); got != 0 {
 		t.Fatalf("lattes_request após rollback = %d; esperava 0", got)
 	}
 }

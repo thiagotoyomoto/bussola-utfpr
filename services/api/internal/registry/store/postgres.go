@@ -21,8 +21,9 @@ import (
 // Postgres implementa domain.Store sobre as tabelas organization,
 // organizational_unit, organizational_unit_type, professors,
 // professor_tcc_availability e professor_tcc_themes. A criação de professor
-// também enfileira uma requisição `identity` em lattes_request, na mesma
+// também enfileira uma requisição `identity` em lattes.lattes_request, na mesma
 // transação, para que o worker do Lattes resolva o currículo sem etapa manual.
+// O payload usa professor_id como referência lógica (sem FK entre schemas).
 type Postgres struct {
 	pool    *pgxpool.Pool
 	newID   func() uuid.UUID
@@ -906,7 +907,7 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 	// layout do script scripts/enqueue-lattes-identity.sql. Como o professor
 	// acabou de ser criado, não há risco de duplicata pendente.
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "lattes_request" (id, type, payload, status, lease_until, created_at)
+		INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)
 		VALUES ($1, 'identity', jsonb_build_object(
 		    'professor_id', $2::text,
 		    'full_name', $3::text,
