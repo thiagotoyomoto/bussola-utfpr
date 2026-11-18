@@ -1,6 +1,10 @@
 default:
     just --list
 
+# Submódulos com migrations próprias (`just auth migrate ...`, `just shared migrate ...`).
+mod auth 'internal/auth'
+mod shared 'internal/shared'
+
 # Sobe a API.
 run:
     go run ./cmd/api
@@ -13,7 +17,8 @@ dev:
 build:
     CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
 
-# Gerencia migrations. Sem argumento, lista as ações disponíveis.
+# Gerencia migrations de todos os chains (shared e depois auth, nesta ordem).
+# Para um chain específico: `just auth migrate ...` ou `just shared migrate ...`.
 migrate *args:
     @bash ./scripts/migrate.sh {{args}}
 

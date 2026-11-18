@@ -32,7 +32,7 @@ var (
 )
 
 // UserStore é a porta mínima de persistência do provisionamento. A
-// implementação Postgres grava users + user_passwords na mesma transação.
+// implementação Postgres grava auth.users + auth.user_passwords na mesma transação.
 type UserStore interface {
 	UpsertPasswordUser(
 		ctx context.Context,

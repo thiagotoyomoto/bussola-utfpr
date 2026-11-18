@@ -24,7 +24,7 @@ type SCSConfig struct {
 }
 
 // SCS implementa domain.SessionManager com scs + pgxstore.
-// Os dados da sessão ficam na tabela `sessions` no Postgres; o cookie carrega
+// Os dados da sessão ficam na tabela `auth.sessions` no Postgres; o cookie carrega
 // apenas o token (hasheado antes de ir para o banco).
 type SCS struct {
 	manager *scs.SessionManager
@@ -45,7 +45,10 @@ func NewSCS(pool *pgxpool.Pool, cfg SCSConfig) *SCS {
 		cfg.CookieSameSite = http.SameSiteLaxMode
 	}
 
-	store := pgxstore.New(pool)
+	store := pgxstore.NewWithConfig(pool, pgxstore.Config{
+		TableName:       "auth.sessions",
+		CleanUpInterval: 5 * time.Minute,
+	})
 
 	manager := scs.New()
 	manager.Store = store

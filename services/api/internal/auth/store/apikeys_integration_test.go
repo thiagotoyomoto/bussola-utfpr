@@ -37,7 +37,7 @@ func apiKeyTestPool(t *testing.T) *pgxpool.Pool {
 func truncateAuthTables(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
-		TRUNCATE "admin_api_keys", user_passwords, user_identities, "users" CASCADE`)
+		TRUNCATE auth."admin_api_keys", auth.user_passwords, auth.user_identities, auth."users" CASCADE`)
 	if err != nil {
 		t.Fatalf("limpar tabelas do auth: %v", err)
 	}
@@ -47,7 +47,7 @@ func insertAuthUser(t *testing.T, pool *pgxpool.Pool, email string) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	_, err := pool.Exec(context.Background(), `
-		INSERT INTO "users" (id, email, name, created_at, updated_at)
+		INSERT INTO auth."users" (id, email, name, created_at, updated_at)
 		VALUES ($1, $2, $3, now(), now())`, id, email, "Admin de Teste")
 	if err != nil {
 		t.Fatalf("inserir usuário: %v", err)
@@ -100,7 +100,7 @@ func TestPostgresApiKeyLifecycle(t *testing.T) {
 	var storedHash, storedPrefix string
 	if err := pool.QueryRow(ctx, `
 		SELECT token_hash, token_prefix
-		  FROM admin_api_keys
+		  FROM auth."admin_api_keys"
 		 WHERE id = $1`, created.ID).Scan(&storedHash, &storedPrefix); err != nil {
 		t.Fatalf("consultar key persistida: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestPostgresApiKeyLifecycle(t *testing.T) {
 	}
 	var storedLastUsed *time.Time
 	if err := pool.QueryRow(ctx, `
-		SELECT last_used_at FROM admin_api_keys WHERE id = $1`, created.ID,
+		SELECT last_used_at FROM auth."admin_api_keys" WHERE id = $1`, created.ID,
 	).Scan(&storedLastUsed); err != nil {
 		t.Fatalf("consultar last_used_at: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestPostgresApiKeyNullableFieldsAndRequiredName(t *testing.T) {
 	var descriptionIsNull, expiresIsNull bool
 	if err := pool.QueryRow(ctx, `
 		SELECT description IS NULL, expires_at IS NULL
-		  FROM admin_api_keys
+		  FROM auth."admin_api_keys"
 		 WHERE id = $1`, created.ID).Scan(&descriptionIsNull, &expiresIsNull); err != nil {
 		t.Fatalf("consultar campos opcionais: %v", err)
 	}
@@ -238,7 +238,7 @@ func TestPostgresApiKeyNullableFieldsAndRequiredName(t *testing.T) {
 		t.Fatalf("newAPIToken: %v", err)
 	}
 	_, err = pool.Exec(ctx, `
-		INSERT INTO "admin_api_keys"
+		INSERT INTO auth."admin_api_keys"
 			(id, user_id, name, token_hash, token_prefix, created_at)
 		VALUES ($1, $2, '   ', $3, $4, now())`,
 		uuid.Must(uuid.NewV7()), userID, tokenHash, tokenPrefix,

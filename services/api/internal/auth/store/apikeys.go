@@ -54,7 +54,7 @@ func (r *Postgres) Create(ctx context.Context, userID uuid.UUID, input domain.Ap
 	}
 
 	key, err := scanApiKey(r.pool.QueryRow(ctx, `
-		INSERT INTO "admin_api_keys"
+		INSERT INTO auth."admin_api_keys"
 			(id, user_id, name, description, token_hash, token_prefix, expires_at, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 		RETURNING id, user_id, name, description, token_prefix,
@@ -75,7 +75,7 @@ func (r *Postgres) ListByUser(ctx context.Context, userID uuid.UUID) ([]domain.A
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, user_id, name, description, token_prefix,
 		       expires_at, revoked_at, created_at, last_used_at
-		  FROM "admin_api_keys"
+		  FROM auth."admin_api_keys"
 		 WHERE user_id = $1
 		 ORDER BY created_at DESC, id DESC`, userID,
 	)
@@ -103,7 +103,7 @@ func (r *Postgres) ListByUser(ctx context.Context, userID uuid.UUID) ([]domain.A
 // ErrNotFound.
 func (r *Postgres) Revoke(ctx context.Context, userID, apiKeyID uuid.UUID) error {
 	tag, err := r.pool.Exec(ctx, `
-		UPDATE "admin_api_keys"
+		UPDATE auth."admin_api_keys"
 		   SET revoked_at = COALESCE(revoked_at, now())
 		 WHERE id = $1
 		   AND user_id = $2`, apiKeyID, userID,
@@ -118,7 +118,7 @@ func (r *Postgres) Revoke(ctx context.Context, userID, apiKeyID uuid.UUID) error
 }
 
 // ResolveByHash resolve um token já hasheado para o middleware Bearer. A
-// consulta faz JOIN com users, ignora keys revogadas e expiradas e atualiza
+// consulta faz JOIN com auth.users, ignora keys revogadas e expiradas e atualiza
 // last_used_at atomicamente no mesmo UPDATE. Qualquer falha retorna
 // ErrUnauthorized, sem distinguir o motivo (evita enumeração de tokens).
 func (r *Postgres) ResolveByHash(ctx context.Context, tokenHash string) (*domain.ResolvedApiKey, error) {
@@ -133,9 +133,9 @@ func (r *Postgres) ResolveByHash(ctx context.Context, tokenHash string) (*domain
 		updatedAt *time.Time
 	)
 	err := r.pool.QueryRow(ctx, `
-		UPDATE "admin_api_keys" AS k
+		UPDATE auth."admin_api_keys" AS k
 		   SET last_used_at = now()
-		  FROM "users" AS u
+		  FROM auth."users" AS u
 		 WHERE k.token_hash = $1
 		   AND u.id = k.user_id
 		   AND k.revoked_at IS NULL

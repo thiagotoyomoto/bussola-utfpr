@@ -36,7 +36,7 @@ var (
 )
 
 // User é a identidade local do Bússola. O vínculo com qualquer provedor
-// externo fica em user_identities, atrás de UserRepository.
+// externo fica em auth.user_identities, atrás de UserRepository.
 type User struct {
 	ID         uuid.UUID
 	Email      string

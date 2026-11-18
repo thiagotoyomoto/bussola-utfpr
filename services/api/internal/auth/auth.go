@@ -7,7 +7,7 @@
 //	provider/    adapters de provedores (OIDC genérico; Google = configuração)
 //	policy/      regra de domínio de e-mail
 //	session/     adapter de sessão em memória
-//	store/       adapter Postgres (users + user_identities)
+//	store/       adapter Postgres (auth.users + auth.user_identities)
 //	transport/   handlers HTTP e cookies
 //
 // Para adicionar outro provedor OIDC, basta incluir outro ProviderConfig.
@@ -52,7 +52,7 @@ type Config struct {
 	// Authorization: Bearer é recusado com 401.
 	ApiKeys domain.ApiKeyRepository
 
-	// Authorizer expõe as roles RBAC do usuário (subject = users.id.String()).
+	// Authorizer expõe as roles RBAC do usuário (subject = auth.users.id.String()).
 	// É opcional nesta etapa: quando nil, as rotas existentes continuam
 	// funcionando exatamente como antes, sem avaliação de roles.
 	Authorizer rbac.Authorizer

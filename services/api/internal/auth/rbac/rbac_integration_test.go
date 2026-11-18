@@ -17,7 +17,7 @@ import (
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/auth/rbac -run TestPostgres
 //
-// O teste trunca apenas a tabela casbin_rule.
+// O teste trunca apenas a tabela auth.casbin_rule.
 func rbacTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -34,8 +34,8 @@ func rbacTestPool(t *testing.T) *pgxpool.Pool {
 
 func truncateCasbinRules(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `TRUNCATE casbin_rule RESTART IDENTITY`); err != nil {
-		t.Fatalf("limpar casbin_rule: %v", err)
+	if _, err := pool.Exec(context.Background(), `TRUNCATE auth.casbin_rule RESTART IDENTITY`); err != nil {
+		t.Fatalf("limpar auth.casbin_rule: %v", err)
 	}
 }
 
@@ -43,7 +43,7 @@ func countGroupingRules(t *testing.T, pool *pgxpool.Pool, subject, role string) 
 	t.Helper()
 	var count int
 	err := pool.QueryRow(context.Background(), `
-		SELECT count(*) FROM casbin_rule
+		SELECT count(*) FROM auth.casbin_rule
 		WHERE ptype = 'g' AND v0 = $1 AND v1 = $2`, subject, role).Scan(&count)
 	if err != nil {
 		t.Fatalf("contar grouping policies: %v", err)

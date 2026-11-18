@@ -1,9 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Chains de migration:
+#   shared: internal/shared/db/migrations (tabelas fora do módulo auth +
+#           0028_move_auth_to_auth_schema). Tabela de versão padrão.
+#   auth:   internal/auth/db/migrations (baseline standalone do módulo auth,
+#           schema `auth`, sem FKs para fora). Tabela de versão
+#           auth.schema_migrations (dentro do schema do módulo; exige
+#           x-migrations-table-quoted), para versionamento independente e
+#           extração futura como microsserviço.
+SHARED_PATH="internal/shared/db/migrations"
+AUTH_PATH="internal/auth/db/migrations"
+
+scope=""
+
+if [[ "${1:-}" == "auth" || "${1:-}" == "shared" ]]; then
+  scope="$1"
+  shift
+fi
+
 if [[ "$#" -eq 0 ]]; then
   cat <<'EOF'
-Uso: just api migrate <ação> [argumentos]
+Uso: just api migrate [shared|auth] <ação> [argumentos]
+     just api migrate up  # aplica shared e depois auth (ordem obrigatória)
+
+Scopes:
+  shared  chain principal (default quando a ação não é `up`)
+  auth    baseline standalone do módulo `auth` (schema `auth`)
 
 Ações:
   up [N]         aplica todas ou N migrations
@@ -12,7 +35,16 @@ Ações:
   force <versão> marca a versão (limpa dirty)
   goto <versão>  vai para a versão
   drop [-f]      apaga os objetos do banco (destrutivo)
-  create <nome>  cria um par up/down
+  create <nome>  cria um par up/down no scope (default: shared)
+
+Exemplos:
+  just api migrate up            # shared up + auth up (ordens certa p/ fresh DB)
+  just api migrate version       # versão do shared
+  just api migrate auth version  # versão do auth (via scope; prefira abaixo)
+
+Cada chain tem justfile próprio (prefira para ações por chain):
+  just api auth migrate <ação>     (ou `just auth migrate ...` em services/api)
+  just api shared migrate <ação>
 
 Para a ajuda completa do CLI: just api migrate -help
 EOF
@@ -26,9 +58,61 @@ if [[ ! -x "$migrate_bin" ]]; then
   exit 1
 fi
 
-dsn="postgres://${DATABASE_DEFAULT_USERNAME:-postgres}:${DATABASE_DEFAULT_PASSWORD:-postgres}@${DATABASE_DEFAULT_HOST:-localhost}:${DATABASE_DEFAULT_PORT:-5432}/${DATABASE_DEFAULT_DATABASE:-postgres}?sslmode=disable"
+base_dsn="postgres://${DATABASE_DEFAULT_USERNAME:-postgres}:${DATABASE_DEFAULT_PASSWORD:-postgres}@${DATABASE_DEFAULT_HOST:-localhost}:${DATABASE_DEFAULT_PORT:-5432}/${DATABASE_DEFAULT_DATABASE:-postgres}?sslmode=disable"
 
-exec "$migrate_bin" \
-  -path internal/shared/db/migrations \
-  -database "$dsn" \
-  "$@"
+run_migrate() {
+  local path="$1"
+  local table_param="$2"
+  shift 2
+  local dsn="${base_dsn}${table_param}"
+  exec "$migrate_bin" \
+    -path "$path" \
+    -database "$dsn" \
+    "$@"
+}
+
+run_shared() {
+  run_migrate "$SHARED_PATH" "" "$@"
+}
+
+run_auth() {
+  ensure_auth
+  run_migrate "$AUTH_PATH" "&x-migrations-table=\"auth\".\"schema_migrations\"&x-migrations-table-quoted=1" "$@"
+}
+
+# Garante o schema `auth` e a tabela de versão do chain auth antes de qualquer
+# comando que toca o banco (o driver do migrate não cria schema), e move o
+# estado legado de public.auth_schema_migrations, uma única vez.
+# CWD esperado: services/api (como nas receitas `just ... migrate ...`).
+ensure_auth() {
+  go run ./internal/auth/db/ensure
+}
+
+# `migrate create` precisa de tratamento próprio: o CLI cria arquivos no
+# -dir informado (sequencial, .sql), sem tocar no banco — por isso não usa
+# -path/-database aqui. O scope define a pasta.
+if [[ "${1:-}" == "create" ]]; then
+  if [[ "$scope" == "auth" ]]; then
+    exec "$migrate_bin" create -seq -ext sql -dir "$AUTH_PATH" "${@:2}"
+  else
+    exec "$migrate_bin" create -seq -ext sql -dir "$SHARED_PATH" "${@:2}"
+  fi
+fi
+
+# `migrate up` sem scope aplica os dois chains na ordem obrigatória:
+# shared (0001..0028, move para auth.*) e depois auth (0001..0007, no-op
+# idempotente via IF NOT EXISTS em bancos do monólito; cria tudo em um
+# banco vazio do futuro microsserviço).
+if [[ -z "$scope" && "${1:-}" == "up" ]]; then
+  "$migrate_bin" \
+    -path "$SHARED_PATH" \
+    -database "$base_dsn" \
+    "$@"
+  run_auth "$@"
+fi
+
+if [[ "$scope" == "auth" ]]; then
+  run_auth "$@"
+else
+  run_shared "$@"
+fi

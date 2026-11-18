@@ -67,7 +67,8 @@ consideradas verificadas.
 
 As keys são destinadas a usuários de e-mail/senha, que por convenção de uso são
 `admin` e costumam ser acessados por outras interfaces, não pelo login do
-front-end. O vínculo é apenas `admin_api_keys.user_id -> users(id)`; **não há
+front-end. O vínculo é apenas `auth.admin_api_keys.user_id -> auth.users(id)`;
+**não há
 constraint de perfil no banco nem escopos por key** — a key herda o acesso do
 usuário dono.
 
@@ -105,9 +106,10 @@ cookie. `last_used_at` é atualizado no uso bem-sucedido.
 
 ## Roles e RBAC (Casbin)
 
-As roles do Bússola vivem no Casbin, persistidas na tabela `casbin_rule` do
-Postgres (migration `0023_create_casbin_rule`), e **não** na tabela `users`. O
-subject de toda grouping policy é sempre `users.id.String()` (UUID estável),
+As roles do Bússola vivem no Casbin, persistidas na tabela `auth.casbin_rule` do
+Postgres (baseline `internal/auth/db/migrations/0007_create_casbin_rule`,
+movida para o schema por `shared/0028`), e **não** na tabela `auth.users`. O
+subject de toda grouping policy é sempre `auth.users.id.String()` (UUID estável),
 nunca o e-mail.
 
 | Role | Origem | Persistida? |
@@ -129,7 +131,7 @@ No login (Google/OIDC ou senha local), o e-mail é normalizado com
   → `professor`.
 
 A base oposta é removida no mesmo login (`student` ↔ `professor`), enquanto
-roles manuais são preservadas. `guest` nunca é gravada em `casbin_rule`.
+roles manuais são preservadas. `guest` nunca é gravada em `auth.casbin_rule`.
 
 ### Contrato de `/auth/me` e `/auth/roles/me`
 
@@ -188,7 +190,7 @@ O primeiro `admin` em banco vazio vem de `AUTH_ADMIN_EMAILS` (seção
 [Bootstrap do primeiro `admin`](#bootstrap-do-primeiro-admin-auth_admin_emails)).
 `guest` não é atribuível.
 
-### `model.conf`, `casbin_rule` e auditoria
+### `model.conf`, `auth.casbin_rule` e auditoria
 
 O modelo RBAC é embutido no binário (`internal/auth/rbac/model.conf`) e usa
 estas definições:
@@ -210,20 +212,20 @@ e = some(where (p.eft == allow))
 m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act
 ```
 
-A tabela `casbin_rule` tem `ptype` e as colunas fixas `v0..v5` (todas `TEXT NOT
+A tabela `auth.casbin_rule` tem `ptype` e as colunas fixas `v0..v5` (todas `TEXT NOT
 NULL`):
 
 | Coluna | Conteúdo nesta etapa |
 |---|---|
 | `ptype` | `'g'` para grouping policy (roles); `'p'` para policy de recurso/ação (ainda vazia) |
-| `v0` | `users.id.String()` |
+| `v0` | `auth.users.id.String()` |
 | `v1` | role (`student`, `professor`, `tcc-professor`, `coordinator`, `admin`) |
 | `v2`..`v5` | string vazia (reservadas para `obj`/`act` do modelo `p`) |
 
 Para auditar as roles concedidas:
 
 ```bash
-psql "$DATABASE_URL" -c "SELECT * FROM casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
+psql "$DATABASE_URL" -c "SELECT * FROM auth.casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
 ```
 
 Exemplo de saída:
@@ -252,11 +254,11 @@ domain/      User, Identity, ApiKey, erros e portas (interfaces)
 app/         Service (login OIDC/senha) e ApiKeyService (Bearer/gestão)
 provider/    Registry + OIDC genérico (Google é configuração)
 policy/      EmailDomains (@utfpr.edu.br e subdomínios)
-rbac/        Enforcer Casbin + Authorizer (roles em casbin_rule)
+rbac/        Enforcer Casbin + Authorizer (roles em auth.casbin_rule)
 hash/        Argon2id (PHC) atrás de domain.PasswordHasher
 provision/   Provisionamento administrativo de contas locais
-session/     SessionManager com scs + pgxstore (tabela `sessions`)
-store/       Postgres: users, user_identities, user_passwords e admin_api_keys
+session/     SessionManager com scs + pgxstore (tabela `auth.sessions`)
+store/       Postgres: auth.users, auth.user_identities, auth.user_passwords e auth.admin_api_keys
 transport/   Handlers HTTP, middleware Bearer, cookies e redirects
 ```
 
@@ -291,14 +293,14 @@ module, err := auth.New(ctx, cfg, users, sessions, meuProvider)
 
 ## Identidade
 
-- `users` é a identidade local (`id`, `email`, `name`, `picture_url`).
-- `user_identities` guarda o vínculo `(provider, provider_user_id)` do OIDC.
-- `user_passwords` guarda o hash Argon2id de contas locais (1:1 com `users`).
+- `auth.users` é a identidade local (`id`, `email`, `name`, `picture_url`).
+- `auth.user_identities` guarda o vínculo `(provider, provider_user_id)` do OIDC.
+- `auth.user_passwords` guarda o hash Argon2id de contas locais (1:1 com `auth.users`).
   Contas Google simplesmente não têm linha nessa tabela.
 - No Google, `provider_user_id` é o claim **`sub`**; o e-mail é apenas um
   snapshot e não serve como chave de login.
-- `admin_api_keys` guarda as API Keys (`token_hash`, `token_prefix`,
-  `expires_at`, `revoked_at`, `last_used_at`), ligadas por FK a `users`.
+- `auth.admin_api_keys` guarda as API Keys (`token_hash`, `token_prefix`,
+  `expires_at`, `revoked_at`, `last_used_at`), ligadas por FK a `auth.users`.
 
 ## Senhas
 
@@ -315,7 +317,8 @@ module, err := auth.New(ctx, cfg, users, sessions, meuProvider)
 
 A sessão é server-side no Postgres, via `scs` + `pgxstore`:
 
-- tabela `sessions(token, data, expiry)` (migration `0003_create_sessions`);
+- tabela `auth.sessions(token, data, expiry)` (baseline `internal/auth/db/migrations/0004`,
+  movida por `shared/0028`);
 - `Lifetime` absoluto e `IdleTimeout` deslizante (default `8h`);
 - `HashTokenInStore=true`: o banco guarda o SHA-256 do token, não o token puro;
 - `Cookie.Persist=false`: cookie de navegador (sem `Expires`/`Max-Age`); o
@@ -426,14 +429,14 @@ AUTH_ADMIN_EMAILS='admin@utfpr.edu.br, coordenacao@utfpr.edu.br' just api run
 Para cada e-mail configurado o boot:
 
 1. recusa e-mails fora de `utfpr.edu.br`/subdomínios (mesma política do login);
-2. busca a conta existente em `users` por e-mail canônico;
-3. se existir, garante `g, <users.id>, admin` de forma idempotente e registra
+2. busca a conta existente em `auth.users` por e-mail canônico;
+3. se existir, garante `g, <auth.users.id>, admin` de forma idempotente e registra
    a concessão no log;
 4. se não existir, apenas registra no log — **nenhum usuário é criado**.
 
 O bootstrap não derruba a API por e-mail ausente ou falha de concessão; o
 problema fica visível no log com o e-mail afetado, sem hashes ou tokens. Rodar
-o boot novamente não duplica linhas em `casbin_rule`.
+o boot novamente não duplica linhas em `auth.casbin_rule`.
 
 ### Alternativa de emergência (`cmd/auth-passwd` + `psql`)
 
@@ -445,22 +448,22 @@ Se for necessário conceder `admin` sem reiniciar a API ou sem usar
 just api passwd admin@utfpr.edu.br
 
 # 2. lê o UUID canônico da conta
-psql "$DATABASE_URL" -c "SELECT id, email FROM users WHERE lower(email) = 'admin@utfpr.edu.br';"
+psql "$DATABASE_URL" -c "SELECT id, email FROM auth.\"users\" WHERE lower(email) = 'admin@utfpr.edu.br';"
 
 # 3. concede admin diretamente na grouping policy (idempotente)
 psql "$DATABASE_URL" -c "
-INSERT INTO casbin_rule (ptype, v0, v1, v2, v3, v4, v5)
+INSERT INTO auth.casbin_rule (ptype, v0, v1, v2, v3, v4, v5)
 VALUES ('g', '<uuid-do-usuario>', 'admin', '', '', '', '')
 ON CONFLICT DO NOTHING;
 "
 ```
 
-O `subject` do Casbin é sempre o UUID (`users.id`), nunca o e-mail. Depois de
+O `subject` do Casbin é sempre o UUID (`auth.users.id`), nunca o e-mail. Depois de
 um grant manual, reinicie a API (ou aguarde um novo `LoadPolicy`) para que o
 `Enforcer` em memória reflita a linha. Para auditar:
 
 ```bash
-psql "$DATABASE_URL" -c "SELECT * FROM casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
+psql "$DATABASE_URL" -c "SELECT * FROM auth.casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
 ```
 
 ## Verificação fim a fim (`curl`)
@@ -587,7 +590,7 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 | AC1 | login por senha `200` + `/auth/me` com cookie `200` |
 | AC2 | senha errada e e-mail inexistente retornam `401` idênticos e sem sessão |
 | AC3 | `/auth/google/login` continua redirecionando ao Google com pending cookie |
-| AC4 | banco guarda apenas hash Argon2id em `user_passwords`; respostas/logs sem senha |
+| AC4 | banco guarda apenas hash Argon2id em `auth.user_passwords`; respostas/logs sem senha |
 | AC5 | não há rota pública de criação de conta; só `cmd/auth-passwd` |
 | AC6 | `git status --porcelain services/web` vazio |
 | AC7 | `just api test` e `just api test-race` verdes |
@@ -595,7 +598,7 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 | AC9 | Bearer desconhecido/expirado/revogado retorna `401` |
 | AC10 | `POST /auth/admin/api-key` exige `name`, aceita `null`, devolve `token` uma vez |
 | AC11 | múltiplas keys por usuário; listagem sem hash/segredo |
-| AC12 | schema de `admin_api_keys` tem só FK `user_id -> users(id)`, sem constraint de `admin` |
+| AC12 | schema de `auth.admin_api_keys` tem só FK `user_id -> auth.users(id)`, sem constraint de `admin` |
 
 ## Limitações desta etapa
 
@@ -622,24 +625,36 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 
 ## Migrations
 
-As migrations ficam em `internal/shared/db/migrations` e são aplicadas
-**separadamente** da aplicação; o `cmd/api` não executa migrations no boot.
-As relevantes para este módulo são `0003_create_sessions`,
-`0021_create_user_passwords`, `0022_create_admin_api_keys` e
-`0023_create_casbin_rule`.
+As tabelas do módulo vivem no schema próprio `auth` (`auth.users`,
+`auth.user_identities`, `auth.sessions`, `auth.user_passwords`,
+`auth.admin_api_keys`, `auth.casbin_rule`), sem FKs para fora do schema —
+todas as FKs internas apontam para `auth.users`, e `auth.casbin_rule.v0`
+guarda `auth.users.id` como texto (referência lógica, sem FK). Isso permite
+extrair o módulo para um microsserviço próprio.
+
+Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
+migrations no boot):
+
+- `internal/shared/db/migrations` (controle `schema_migrations`): chain
+  principal; `0028_move_auth_to_auth_schema` cria o schema `auth` e move as
+  tabelas de `public` (dados preservados).
+- `internal/auth/db/migrations` (controle `auth.schema_migrations`, dentro do
+  schema do módulo):
+  baseline standalone do módulo (`0001` schema + `0002..0007` tabelas com
+  `CREATE TABLE IF NOT EXISTS auth.*`). No monólito é idempotente (no-op
+  após a 0028); em um futuro microsserviço cria tudo do zero.
 
 > `just api migrate` sem argumentos lista as ações; com argumentos, executa o
 > CLI `golang-migrate`.
 
 ```bash
 just api migrate              # lista as ações
-just api migrate up           # aplica migrations pendentes
-just api migrate up 1         # aplica 1 migration
-just api migrate down         # desfaz 1 migration
-just api migrate down -all    # desfaz todas
-just api migrate version      # versão atual
-just api migrate force 3      # limpa estado dirty marcando versão 3
-just api migrate goto 2       # vai para a versão 2
+just api migrate up           # shared up + auth up (ordem obrigatória)
+just api shared migrate up 1  # aplica 1 migration do shared
+just api auth migrate up       # aplica pendências do auth
+just api auth migrate version  # versão do chain auth
+just api migrate down         # desfaz 1 migration do shared
+just api migrate force 3       # limpa estado dirty marcando versão 3 (shared)
 ```
 
 Para instalar o CLI:
@@ -651,13 +666,23 @@ go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.
   -path internal/shared/db/migrations \
   -database "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
   up
+"$(go env GOPATH)/bin/migrate" \
+  -path internal/auth/db/migrations \
+  -database "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable&x-migrations-table=\"auth\".\"schema_migrations\"&x-migrations-table-quoted=1" \
+  up
 ```
 
-- Tabela de controle: `schema_migrations`.
-- Para uma migration nova, adicione `NNNN_nome.up.sql` e `NNNN_nome.down.sql`
-  em `migrations/`.
+- Tabelas de controle: `schema_migrations` (shared, no `public`) e
+  `auth.schema_migrations` (auth, dentro do schema do módulo — não compartilhada).
+- Antes de qualquer comando do chain auth (exceto `create`), o bootstrap
+  `go run ./db/ensure` garante o schema e a tabela de versão e move o estado
+  legado de `public.auth_schema_migrations`, uma única vez.
+- Para uma migration nova do módulo, adicione `NNNN_nome.up.sql` e
+  `NNNN_nome.down.sql` em `internal/auth/db/migrations/` (ou use
+  `just api auth migrate create <nome>` dentro do módulo); para tabelas fora
+  do módulo, em `internal/shared/db/migrations/`.
 - Se uma migration falhar, a versão fica *dirty*; corrija e use
-  `migrate force <versão>` se necessário.
+  `migrate [shared|auth] force <versão>` se necessário.
 
 ## Desenvolvimento
 

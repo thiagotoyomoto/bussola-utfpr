@@ -1,8 +1,7 @@
 # Pacote `rbac`
 
 Infraestrutura RBAC do Bússola com [Casbin v2](https://github.com/casbin/casbin)
-persistida no Postgres existente através do
-[`gtoxlili/pgx-adapter`](https://github.com/gtoxlili/pgx-adapter).
+persistida no Postgres (schema `auth`, tabela `auth.casbin_rule`).
 
 Esta etapa entrega a fundação (construção do `Enforcer`, carregamento de
 policies, gestão de roles e porta `Authorizer`), a atribuição automática de
@@ -33,7 +32,7 @@ m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act
 ```
 
 As roles são armazenadas como grouping policies (`g`). O **subject do Casbin é
-sempre `users.id.String()`** (UUID estável), nunca o e-mail: o e-mail pode mudar
+sempre `auth.users.id.String()`** (UUID estável), nunca o e-mail: o e-mail pode mudar
 de classe (`student` ↔ `professor`) sem alterar a identidade.
 
 Roles conhecidas: `guest`, `student`, `professor`, `tcc-professor`,
@@ -70,11 +69,12 @@ somente aos endpoints `/auth/admin/roles/*`. As rotas de `registry`, `lattes`,
 comportamento anterior. O helper é o ponto de evolução para uma matriz
 `p, role, obj, act` futura.
 
-## Criação da tabela `casbin_rule` — decisão
+## Criação da tabela `auth.casbin_rule` — decisão
 
-A tabela é criada pela **migration versionada**
-`0023_create_casbin_rule.up.sql`, que espelha exatamente o DDL do
-`gtoxlili/pgx-adapter`:
+A tabela é criada pelo baseline versionado
+`internal/auth/db/migrations/0007_create_casbin_rule.up.sql` (e movida para
+bancos existentes por `shared/0028_move_auth_to_auth_schema`), com DDL
+idêntico ao do antigo `gtoxlili/pgx-adapter` para não divergir do histórico:
 
 - `id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY`;
 - `ptype TEXT NOT NULL`;
@@ -82,10 +82,10 @@ A tabela é criada pela **migration versionada**
 - índice único `uk_casbin_rule (ptype, v0, v1, v2, v3, v4, v5)`.
 
 Escolhemos a migration como fonte de verdade porque ambientes de produção podem
-restringir DDL ao usuário da aplicação. O adapter sempre executa
-`CREATE TABLE IF NOT EXISTS` em `NewAdapter`, mas com a migration já aplicada
-esse comando é um **no-op idempotente** — não há schema divergente. Em
-desenvolvimento, mesmo sem rodar a migration, o adapter cria a mesma tabela.
+restringir DDL ao usuário da aplicação. O adapter próprio (`adapter.go`)
+**não executa CREATE TABLE**: ele opera sobre `auth.casbin_rule` com SQL
+schema-qualificado e sanitizado, usando `ON CONFLICT DO NOTHING` nas escritas
+para idempotência sob concorrência.
 
 ```bash
 just api migrate up
@@ -107,7 +107,7 @@ _ = enforcer.Revoke(ctx, subject, rbac.RoleStudent)
 ```
 
 `Grant` e `Revoke` são idempotentes. `AutoSave` está habilitado: cada alteração
-é persistida imediatamente na tabela `casbin_rule` e sobrevive a um novo
+é persistida imediatamente na tabela `auth.casbin_rule` e sobrevive a um novo
 `NewEnforcer`/`LoadPolicy`.
 
 ## Concorrência
@@ -118,11 +118,10 @@ concessões concorrentes da mesma role convergem para uma única linha.
 
 ## Compatibilidade com as colunas fixas do adapter
 
-O `gtoxlili/pgx-adapter` exige que **toda** regra tenha exatamente o número de
-campos configurado (`WithFieldCount`, default 6 → `v0..v5`). O modelo deste
+O schema exige que **toda** regra tenha exatamente 6 campos (`v0..v5`). O modelo deste
 projeto, porém, usa 3 campos em `p` (`sub, obj, act`) e 2 em `g` (`_, _`). Para
-não divergir do schema `v0..v5` exigido pela migration, `policyAdapter`
-(`adapter.go`) envolve o adapter e:
+não divergir do schema `v0..v5` versionado na migration, `policyAdapter`
+(`adapter.go`) implementa o SQL diretamente sobre `auth.casbin_rule` e:
 
 - preenche as colunas restantes com string vazia ao gravar (`Grant`, `Revoke`,
   `SavePolicy`);
@@ -130,14 +129,14 @@ não divergir do schema `v0..v5` exigido pela migration, `policyAdapter`
   (`LoadPolicy`), para que `HasGroupingPolicy`/`GetRolesForUser` continuem
   consistentes após um reload.
 
-O schema do banco permanece exatamente o da migration e o do adapter; a
-normalização ocorre apenas no limite Go ↔ adapter.
+O schema do banco permanece exatamente o da migration; a
+normalização ocorre apenas no limite Go ↔ banco.
 
 ## Bootstrap do primeiro `admin`
 
 Em banco zerado ninguém consegue chamar os endpoints `/auth/admin/roles/*`.
 `AUTH_ADMIN_EMAILS` (lista separada por vírgula) é lida no boot de `cmd/api` e,
-para cada e-mail **já existente** em `users`, garante `g, <users.id>, admin` de
+para cada e-mail **já existente** em `auth.users`, garante `g, <auth.users.id>, admin` de
 forma idempotente. E-mails ausentes apenas aparecem no log: o bootstrap nunca
 cria usuários. E-mails fora dos domínios permitidos são recusados antes de
 qualquer consulta.
@@ -146,18 +145,18 @@ A alternativa de emergência, sem reiniciar a API, é criar a conta local com
 `cmd/auth-passwd` e inserir a grouping policy via `psql`:
 
 ```sql
-INSERT INTO casbin_rule (ptype, v0, v1, v2, v3, v4, v5)
+INSERT INTO auth.casbin_rule (ptype, v0, v1, v2, v3, v4, v5)
 VALUES ('g', '<uuid-do-usuario>', 'admin', '', '', '', '')
 ON CONFLICT DO NOTHING;
 ```
 
-O subject é `users.id.String()`, nunca o e-mail. Reinicie a API para recarregar
+O subject é `auth.users.id.String()`, nunca o e-mail. Reinicie a API para recarregar
 o `Enforcer` em memória.
 
 Para auditar as grouping policies:
 
 ```bash
-psql "$DATABASE_URL" -c "SELECT * FROM casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
+psql "$DATABASE_URL" -c "SELECT * FROM auth.casbin_rule WHERE ptype = 'g' ORDER BY v0, v1;"
 ```
 
 As colunas `v2..v5` ficam vazias nesta etapa; a DDL completa é `id`, `ptype` e
@@ -166,7 +165,7 @@ As colunas `v2..v5` ficam vazias nesta etapa; a DDL completa é `id`, `ptype` e
 ## Testes de integração
 
 Precisam de um Postgres com as migrations aplicadas. O teste trunca
-`casbin_rule` e fica desligado sem `TEST_DB_DSN`:
+`auth.casbin_rule` e fica desligado sem `TEST_DB_DSN`:
 
 ```bash
 TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \

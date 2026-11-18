@@ -30,9 +30,12 @@ import (
 //go:embed model.conf
 var modelText string
 
-// defaultTableName é a tabela criada/gerenciada pelo pgx-adapter. O schema é
-// espelhado pela migration 0023_create_casbin_rule; veja o README do pacote.
-const defaultTableName = "casbin_rule"
+// defaultTableName é a tabela gerenciada pelo adapter, no schema próprio do
+// módulo `auth`. O schema é versionado pelas migrations
+// internal/auth/db/migrations/0007_create_casbin_rule (baseline standalone) e
+// shared/0028_move_auth_to_auth_schema (move para bancos existentes); veja o
+// README do pacote.
+const defaultTableName = "auth.casbin_rule"
 
 // Roles conhecidas pelo Bússola. `guest` não é persistida: ela representa a
 // ausência de usuário autenticado no contexto.
@@ -47,7 +50,7 @@ const (
 
 var (
 	// ErrSubjectRequired indica um subject vazio. O subject do Casbin é o
-	// users.id.String(), nunca o e-mail.
+	// auth.users.id.String(), nunca o e-mail.
 	ErrSubjectRequired = errors.New("rbac: subject is required")
 	// ErrRoleRequired indica uma role vazia.
 	ErrRoleRequired = errors.New("rbac: role is required")
@@ -59,7 +62,7 @@ var (
 )
 
 // Authorizer é a porta usada pelo módulo auth para consultar e gerenciar as
-// roles de um usuário. O subject é sempre `users.id.String()`.
+// roles de um usuário. O subject é sempre `auth.users.id.String()`.
 type Authorizer interface {
 	HasRole(ctx context.Context, subject, role string) (bool, error)
 	Grant(ctx context.Context, subject, role string) error
@@ -84,12 +87,12 @@ type options struct {
 }
 
 // Option ajusta a construção do Enforcer. O uso normal não precisa de opções:
-// a tabela padrão é casbin_rule.
+// a tabela padrão é auth.casbin_rule.
 type Option func(*options)
 
 // WithTableName troca o nome da tabela gerenciada pelo adapter. Use apenas em
 // testes ou em ambientes com schema dedicado; a migration versionada cria
-// casbin_rule.
+// auth.casbin_rule.
 func WithTableName(tableName string) Option {
 	return func(o *options) {
 		o.tableName = tableName
@@ -99,10 +102,9 @@ func WithTableName(tableName string) Option {
 // NewEnforcer valida o modelo embutido, constrói o adapter sobre o pool
 // existente, carrega as policies do Postgres e devolve um Enforcer pronto.
 //
-// O pgx-adapter executa CREATE TABLE IF NOT EXISTS no construtor. Em
-// produção, a tabela deve ser criada pela migration 0023; o DDL do adapter
-// espelha exatamente o da migration e o IF NOT EXISTS é um no-op quando ela já
-// existe. AutoSave fica habilitado para que Grant/Revoke persistam
+// A tabela deve existir (migrations 0028/shared ou 0007/auth); nenhum DDL é
+// executado aqui para não divergir da migration fonte de verdade.
+// AutoSave fica habilitado para que Grant/Revoke persistam
 // imediatamente via grouping policies.
 func NewEnforcer(ctx context.Context, pool *pgxpool.Pool, opts ...Option) (*Enforcer, error) {
 	if pool == nil {

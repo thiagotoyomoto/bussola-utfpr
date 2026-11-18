@@ -50,11 +50,11 @@ func TestPostgresBootstrapAdmins(t *testing.T) {
 	otherID := insertBootstrapUser(t, pool, otherEmail)
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM casbin_rule WHERE v0 = ANY($1)`,
+			`DELETE FROM auth.casbin_rule WHERE v0 = ANY($1)`,
 			[]string{adminID.String(), otherID.String()},
 		)
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM "users" WHERE id = ANY($1)`,
+			`DELETE FROM auth."users" WHERE id = ANY($1)`,
 			[]uuid.UUID{adminID, otherID},
 		)
 	})
@@ -106,7 +106,7 @@ func insertBootstrapUser(t *testing.T, pool *pgxpool.Pool, email string) uuid.UU
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
 	if _, err := pool.Exec(context.Background(), `
-		INSERT INTO "users" (id, email, name, created_at, updated_at)
+		INSERT INTO auth."users" (id, email, name, created_at, updated_at)
 		VALUES ($1, $2, $3, now(), now())`, id, email, "Bootstrap de Teste"); err != nil {
 		t.Fatalf("inserir usuário %q: %v", email, err)
 	}
@@ -117,7 +117,7 @@ func countBootstrapAdminRows(t *testing.T, pool *pgxpool.Pool, subject string) i
 	t.Helper()
 	var count int
 	if err := pool.QueryRow(context.Background(), `
-		SELECT count(*) FROM casbin_rule
+		SELECT count(*) FROM auth.casbin_rule
 		 WHERE ptype = 'g' AND v0 = $1 AND v1 = $2`,
 		subject, rbac.RoleAdmin,
 	).Scan(&count); err != nil {

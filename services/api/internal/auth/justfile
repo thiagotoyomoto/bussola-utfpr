@@ -1,0 +1,45 @@
+# Módulo `auth` — autenticação e autorização (schema `auth`, sem FKs para fora).
+#
+# As receitas deste arquivo rodam com o CWD neste diretório, por isso o
+# caminho das migrations é relativo (`./db/migrations`). Para extrair o
+# módulo como microsserviço, leve este `justfile` junto com `db/` e o Go.
+
+default:
+    just --list
+
+# Gerencia as migrations do chain auth (tabela `auth.schema_migrations`,
+# dentro do schema do módulo).
+# Sem argumento, lista as ações.
+migrate *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "{{args}}" ]; then
+        echo "Uso: just migrate [acao] [argumentos] (chain auth, dentro de internal/auth)"
+        echo ""
+        echo "Acoes:"
+        echo "  up [N]        aplica todas ou N migrations"
+        echo "  down [N]      desfaz 1 ou N migrations (use -all para todas)"
+        echo "  version       mostra a versao atual"
+        echo "  force [vers]  marca a versao (limpa dirty)"
+        echo "  goto [vers]   vai para a versao"
+        echo "  drop [-f]     apaga os objetos do banco (destrutivo)"
+        echo "  create [nome] cria um par up/down em db/migrations"
+        exit 0
+    fi
+    migrate_bin="$(go env GOPATH)/bin/migrate"
+    if [[ ! -x "$migrate_bin" ]]; then
+        echo "migrate nao encontrado. Instale com:" >&2
+        echo "  go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1" >&2
+        exit 1
+    fi
+    dsn="postgres://${DATABASE_DEFAULT_USERNAME:-postgres}:${DATABASE_DEFAULT_PASSWORD:-postgres}@${DATABASE_DEFAULT_HOST:-localhost}:${DATABASE_DEFAULT_PORT:-5432}/${DATABASE_DEFAULT_DATABASE:-postgres}?sslmode=disable&x-migrations-table=\"auth\".\"schema_migrations\"&x-migrations-table-quoted=1"
+    set -- {{args}}
+    if [ "${1:-}" = "create" ]; then
+        shift
+        exec "$migrate_bin" create -seq -ext sql -dir ./db/migrations "$@"
+    fi
+    # Bootstrap do chain: garante o schema `auth` e a tabela de versão
+    # auth.schema_migrations (o driver do migrate não cria schema) e move o
+    # estado legado de public.auth_schema_migrations, uma única vez.
+    go run ./db/ensure
+    exec "$migrate_bin" -path ./db/migrations -database "$dsn" "$@"

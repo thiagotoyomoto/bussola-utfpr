@@ -8,8 +8,8 @@ import (
 )
 
 // UserRepository é a porta de persistência do módulo auth.
-// A implementação Postgres resolve users + user_identities atomicamente e
-// mantém o segredo local em user_passwords.
+// A implementação Postgres resolve auth.users + auth.user_identities atomicamente e
+// mantém o segredo local em auth.user_passwords.
 type UserRepository interface {
 	UpsertFromProvider(ctx context.Context, identity Identity, newUserID uuid.UUID, now time.Time) (User, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
