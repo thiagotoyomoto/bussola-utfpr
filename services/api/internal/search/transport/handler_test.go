@@ -111,7 +111,7 @@ func TestSearchParsesAllFilters(t *testing.T) {
 	query.Set("page_size", "50")
 	query.Set("parametro_desconhecido", "ignorado")
 
-	recorder := doGet(t, mux, "/search?"+query.Encode())
+	recorder := doGet(t, mux, "/search/v1?"+query.Encode())
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, esperado 200 (corpo: %s)", recorder.Code, recorder.Body.String())
 	}
@@ -192,7 +192,7 @@ func TestSearchRejectsRepeatedNonRepeatableParams(t *testing.T) {
 			graph := &fakeGraph{}
 			mux := newMux(graph, defaultAppConfig(), 20)
 
-			recorder := doGet(t, mux, "/search?"+test.query.Encode())
+			recorder := doGet(t, mux, "/search/v1?"+test.query.Encode())
 			if recorder.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, esperado 400 (corpo: %s)", recorder.Code, recorder.Body.String())
 			}
@@ -294,7 +294,7 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 			graph := &fakeGraph{}
 			mux := newMux(graph, defaultAppConfig(), 20)
 
-			recorder := doGet(t, mux, "/search?"+test.query.Encode())
+			recorder := doGet(t, mux, "/search/v1?"+test.query.Encode())
 			if recorder.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, esperado 400 (corpo: %s)", recorder.Code, recorder.Body.String())
 			}
@@ -312,7 +312,7 @@ func TestSearchReturnsEmptyDataAsArray(t *testing.T) {
 	graph := &fakeGraph{result: domain.Result{Total: 0}}
 	mux := newMux(graph, defaultAppConfig(), 20)
 
-	recorder := doGet(t, mux, "/search")
+	recorder := doGet(t, mux, "/search/v1")
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, esperado 200", recorder.Code)
 	}
@@ -340,7 +340,7 @@ func TestSearchAppliesConfiguredPageSizeDefault(t *testing.T) {
 	cfg := app.Config{PageSizeDefault: 10, PageSizeMax: 50}
 	mux := newMux(graph, cfg, cfg.PageSizeDefault)
 
-	recorder := doGet(t, mux, "/search")
+	recorder := doGet(t, mux, "/search/v1")
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, esperado 200", recorder.Code)
 	}
@@ -353,7 +353,7 @@ func TestSearchAppliesConfiguredPageSizeDefault(t *testing.T) {
 		t.Errorf("page = %+v, esperado {1 10}", graph.page)
 	}
 
-	recorder = doGet(t, mux, "/search?page_size=51")
+	recorder = doGet(t, mux, "/search/v1?page_size=51")
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("page_size=51 status = %d, esperado 400", recorder.Code)
 	}
@@ -394,7 +394,7 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}}
 	mux := newMux(graph, defaultAppConfig(), 20)
 
-	recorder := doGet(t, mux, "/search")
+	recorder := doGet(t, mux, "/search/v1")
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, esperado 200", recorder.Code)
 	}
@@ -487,7 +487,7 @@ func TestSearchTruncatesNameTo200Runes(t *testing.T) {
 	mux := newMux(graph, defaultAppConfig(), 20)
 
 	query := url.Values{"name": {strings.Repeat("á", 250)}}
-	recorder := doGet(t, mux, "/search?"+query.Encode())
+	recorder := doGet(t, mux, "/search/v1?"+query.Encode())
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, esperado 200", recorder.Code)
 	}
@@ -546,7 +546,7 @@ func TestSearchMapsErrors(t *testing.T) {
 			mux := http.NewServeMux()
 			handler.Register(mux)
 
-			recorder := doGet(t, mux, "/search")
+			recorder := doGet(t, mux, "/search/v1")
 			if recorder.Code != test.status {
 				t.Fatalf("status = %d, esperado %d", recorder.Code, test.status)
 			}
@@ -569,7 +569,7 @@ func TestSearchRejectsNonGetMethod(t *testing.T) {
 	handler := transport.NewHandler(failingService{}, 20)
 
 	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/search", nil)
+	request := httptest.NewRequest(http.MethodPost, "/search/v1", nil)
 	handler.Search(recorder, request)
 
 	if recorder.Code != http.StatusMethodNotAllowed {

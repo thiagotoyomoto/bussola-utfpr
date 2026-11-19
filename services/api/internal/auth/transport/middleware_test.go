@@ -89,7 +89,7 @@ func TestBearerValidWithoutCookieAccessesMe(t *testing.T) {
 	keys := &fakeApiKeyService{resolveUser: apiUser}
 	mux := newTestHandlerWithKeys(svc, keys)
 
-	req := httptest.NewRequest(http.MethodGet, "/auth/me", nil)
+	req := httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil)
 	req.Header.Set("Authorization", "Bearer bussola_segredo")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -115,7 +115,7 @@ func TestBearerTakesPrecedenceOverSession(t *testing.T) {
 	keys := &fakeApiKeyService{resolveUser: bearerUser}
 	mux := newTestHandlerWithKeys(&fakeService{user: sessionUser}, keys)
 
-	req := httptest.NewRequest(http.MethodGet, "/auth/me", nil)
+	req := httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil)
 	req.Header.Set("Authorization", "Bearer bussola_segredo")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -156,7 +156,7 @@ func TestInvalidBearerReturnsGenericUnauthorizedWithoutSessionFallback(t *testin
 			keys := &fakeApiKeyService{resolveErr: tc.resolveErr}
 			mux := newTestHandlerWithKeys(svc, keys)
 
-			req := httptest.NewRequest(http.MethodGet, "/auth/me", nil)
+			req := httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil)
 			req.Header.Set("Authorization", tc.header)
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, req)
@@ -183,7 +183,7 @@ func TestMissingBearerFallsBackToSession(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{user: sessionUser}, &fakeApiKeyService{})
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -201,7 +201,7 @@ func TestSessionAuthenticationHidesInternalErrors(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{currentErr: errors.New("database exploded")}, &fakeApiKeyService{})
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil))
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

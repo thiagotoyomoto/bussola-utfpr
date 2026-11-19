@@ -48,7 +48,7 @@ type Config struct {
 	PasswordHasher  domain.PasswordHasher
 
 	// ApiKeys habilita a autenticação Bearer e as rotas de gestão de API Keys.
-	// Quando nil, as rotas /auth/admin/api-key* não são registradas e um
+	// Quando nil, as rotas /auth/v1/admin/api-key* não são registradas e um
 	// Authorization: Bearer é recusado com 401.
 	ApiKeys domain.ApiKeyRepository
 
@@ -105,7 +105,7 @@ func New(
 			if cfg.BaseURL == "" {
 				return nil, fmt.Errorf("auth: base URL is required for provider %q", pc.Name)
 			}
-			redirect = strings.TrimRight(cfg.BaseURL, "/") + "/auth/" + pc.Name + "/callback"
+			redirect = strings.TrimRight(cfg.BaseURL, "/") + "/auth/v1/" + pc.Name + "/callback"
 		}
 
 		p, err := provider.NewOIDC(ctx, provider.OIDCConfig{
@@ -148,7 +148,7 @@ func New(
 	}
 
 	// A gestão manual de roles depende do Authorizer. Sem ele as rotas
-	// /auth/admin/roles* não são registradas, preservando a configuração
+	// /auth/v1/admin/roles* não são registradas, preservando a configuração
 	// opcional da fundação RBAC.
 	var roles transport.RoleService
 	if cfg.Authorizer != nil {

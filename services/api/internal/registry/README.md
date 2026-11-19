@@ -4,10 +4,6 @@ Cadastro de organizações, unidades organizacionais, tipos de unidade
 organizacional, professores, disponibilidade para orientação de TCC e temas de
 TCC.
 
-> A renomeação para o modelo organizacional é uma mudança _breaking_: as rotas
-> antigas baseadas em `/institution`, incluindo a rota aninhada
-> `/institution/{institution_id}/department`, não são mais registradas.
-
 ## Modelo
 
 O primeiro nível da estrutura é a própria **organização**, classificada por um
@@ -110,42 +106,29 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/organization` | Lista organizações ativas |
-| `GET` | `/organization/{organization_id}` | Busca uma organização |
-| `POST` | `/organization` | Cria uma organização |
-| `PATCH` | `/organization/{organization_id}` | Atualiza uma organização |
-| `GET` | `/organization/{organization_id}/organizational-unit-type` | Lista o catálogo de tipos |
-| `POST` | `/organization/{organization_id}/organizational-unit-type` | Cria um tipo |
-| `DELETE` | `/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}` | Remove um tipo (soft delete) |
-| `GET` | `/organization/{organization_id}/organizational-unit` | Lista unidades organizacionais |
-| `GET` | `/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Busca uma unidade |
-| `POST` | `/organization/{organization_id}/organizational-unit` | Cria uma unidade |
-| `PATCH` | `/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Atualiza uma unidade |
-| `GET` | `/organization/{organization_id}/academic-term` | Lista períodos letivos |
-| `GET` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Busca um período letivo |
-| `POST` | `/organization/{organization_id}/academic-term` | Cria um período letivo |
-| `PATCH` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
-| `GET` | `/professor` | Lista professores |
-| `GET` | `/professor/{professor_id}` | Busca um professor |
-| `POST` | `/professor` | Cria um professor |
-| `PATCH` | `/professor/{professor_id}` | Atualiza um professor |
-| `GET` | `/professor/{professor_id}/theme` | Lista temas do professor |
-| `GET` | `/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
-| `POST` | `/professor/{professor_id}/theme` | Cria um tema |
-| `PATCH` | `/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
-
-### Rotas renomeadas
-
-| Rota anterior | Nova rota |
-| --- | --- |
-| `/institution` | `/organization` |
-| `/institution/{institution_id}` | `/organization/{organization_id}` |
-| `/institution/{institution_id}/academic-term` | `/organization/{organization_id}/academic-term` |
-| `/institution/{institution_id}/department` | `/organization/{organization_id}/organizational-unit` |
-| `/institution/{institution_id}/department/{department_id}` | `/organization/{organization_id}/organizational-unit/{organizational_unit_id}` |
-
-Os endpoints de professor e de tema mantêm os caminhos, mas o campo
-`department_id` passa a se chamar `organizational_unit_id`.
+| `GET` | `/registry/v1/organization` | Lista organizações ativas |
+| `GET` | `/registry/v1/organization/{organization_id}` | Busca uma organização |
+| `POST` | `/registry/v1/organization` | Cria uma organização |
+| `PATCH` | `/registry/v1/organization/{organization_id}` | Atualiza uma organização |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit-type` | Lista o catálogo de tipos |
+| `POST` | `/registry/v1/organization/{organization_id}/organizational-unit-type` | Cria um tipo |
+| `DELETE` | `/registry/v1/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}` | Remove um tipo (soft delete) |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit` | Lista unidades organizacionais |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Busca uma unidade |
+| `POST` | `/registry/v1/organization/{organization_id}/organizational-unit` | Cria uma unidade |
+| `PATCH` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Atualiza uma unidade |
+| `GET` | `/registry/v1/organization/{organization_id}/academic-term` | Lista períodos letivos |
+| `GET` | `/registry/v1/organization/{organization_id}/academic-term/{academic_term_id}` | Busca um período letivo |
+| `POST` | `/registry/v1/organization/{organization_id}/academic-term` | Cria um período letivo |
+| `PATCH` | `/registry/v1/organization/{organization_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
+| `GET` | `/registry/v1/professor` | Lista professores |
+| `GET` | `/registry/v1/professor/{professor_id}` | Busca um professor |
+| `POST` | `/registry/v1/professor` | Cria um professor |
+| `PATCH` | `/registry/v1/professor/{professor_id}` | Atualiza um professor |
+| `GET` | `/registry/v1/professor/{professor_id}/theme` | Lista temas do professor |
+| `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
+| `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
+| `PATCH` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
 
 ### Organizações
 
@@ -183,7 +166,7 @@ Resposta (`201 Created`, com `Location: /organization/{organization_id}`):
 
 O `PATCH` exige ao menos um campo e aceita `kind`, `name`, `acronym` e
 `description`; `kind` e `name`, quando informados, seguem as mesmas validações da
-criação. O `GET /organization` lista apenas organizações ativas.
+criação. O `GET /registry/v1/organization` lista apenas organizações ativas.
 
 ### Tipos de unidade organizacional
 
@@ -238,7 +221,7 @@ Criação de um tipo raiz (`Campus`):
 ```bash
 ORG_ID=0190f3a4-7b2c-7d1e-8f00-112233445566
 
-curl -i -X POST "http://localhost:8080/organization/$ORG_ID/organizational-unit-type" \
+curl -i -X POST "http://localhost:8080/registry/v1/organization/$ORG_ID/organizational-unit-type" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Campus"}'
 ```
@@ -248,7 +231,7 @@ Criação de um tipo filho (`Departamento` com pai `Campus`):
 ```bash
 CAMPUS_TYPE_ID=0190f3a4-7b2c-7d1e-8f00-112233445567
 
-curl -i -X POST "http://localhost:8080/organization/$ORG_ID/organizational-unit-type" \
+curl -i -X POST "http://localhost:8080/registry/v1/organization/$ORG_ID/organizational-unit-type" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Departamento","parent_type_id":"'"$CAMPUS_TYPE_ID"'"}'
 ```
@@ -256,7 +239,7 @@ curl -i -X POST "http://localhost:8080/organization/$ORG_ID/organizational-unit-
 Listagem do catálogo:
 
 ```bash
-curl "http://localhost:8080/organization/$ORG_ID/organizational-unit-type"
+curl "http://localhost:8080/registry/v1/organization/$ORG_ID/organizational-unit-type"
 ```
 
 Exclusão de um tipo sem unidades e sem filhos ativos:
@@ -266,7 +249,7 @@ Exclusão de um tipo sem unidades e sem filhos ativos:
 UNUSED_TYPE_ID=0190f3a4-7b2c-7d1e-8f00-112233445571
 
 curl -i -X DELETE \
-  "http://localhost:8080/organization/$ORG_ID/organizational-unit-type/$UNUSED_TYPE_ID"
+  "http://localhost:8080/registry/v1/organization/$ORG_ID/organizational-unit-type/$UNUSED_TYPE_ID"
 ```
 
 A exclusão é **soft delete**: grava `deleted_at`/`updated_at`, o tipo deixa de
@@ -315,10 +298,10 @@ Regras do contrato:
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/organization/{organization_id}/academic-term` | Lista períodos letivos |
-| `GET` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Busca um período |
-| `POST` | `/organization/{organization_id}/academic-term` | Cria um período letivo |
-| `PATCH` | `/organization/{organization_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
+| `GET` | `/registry/v1/organization/{organization_id}/academic-term` | Lista períodos letivos |
+| `GET` | `/registry/v1/organization/{organization_id}/academic-term/{academic_term_id}` | Busca um período |
+| `POST` | `/registry/v1/organization/{organization_id}/academic-term` | Cria um período letivo |
+| `PATCH` | `/registry/v1/organization/{organization_id}/academic-term/{academic_term_id}` | Atualiza um período letivo |
 
 O vínculo passa a ser `organization_id` (antes `institution_id`). Exemplo de
 criação:
@@ -340,10 +323,10 @@ usam o formato `AAAA-MM-DD` e `ends_on` deve ser posterior a `starts_on`.
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/professor` | Lista professores |
-| `GET` | `/professor/{professor_id}` | Busca um professor |
-| `POST` | `/professor` | Cria um professor |
-| `PATCH` | `/professor/{professor_id}` | Atualiza um professor |
+| `GET` | `/registry/v1/professor` | Lista professores |
+| `GET` | `/registry/v1/professor/{professor_id}` | Busca um professor |
+| `POST` | `/registry/v1/professor` | Cria um professor |
+| `PATCH` | `/registry/v1/professor/{professor_id}` | Atualiza um professor |
 
 Exemplo de criação:
 
@@ -354,15 +337,15 @@ Exemplo de criação:
 }
 ```
 
-O campo `department_id` é substituído por `organizational_unit_id` na requisição
-e na resposta. `POST /professor` cria o professor e enfileira, na mesma
+A requisição e a resposta usam `organizational_unit_id`.
+`POST /registry/v1/professor` cria o professor e enfileira, na mesma
 transação, uma requisição `identity` em `lattes.lattes_request` (`pending`) com
 `professor_id`, `full_name` e `institution` (nome da organização da unidade),
 para que o worker do Lattes resolva o currículo sem etapa manual.
 A disponibilidade é única por par **professor + período letivo**,
 permitindo manter o histórico por semestre. A resposta do professor expõe
 `availabilities` como lista. Para criar ou atualizar uma disponibilidade, envie
-o `academic_term_id` correspondente no `PATCH /professor/{professor_id}`;
+o `academic_term_id` correspondente no `PATCH /registry/v1/professor/{professor_id}`;
 `academic_term_id` é obrigatório dentro de `availability` e `max_students` não
 pode ser negativo quando informado.
 
@@ -370,10 +353,10 @@ pode ser negativo quando informado.
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/professor/{professor_id}/theme` | Lista temas do professor |
-| `GET` | `/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
-| `POST` | `/professor/{professor_id}/theme` | Cria um tema |
-| `PATCH` | `/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
+| `GET` | `/registry/v1/professor/{professor_id}/theme` | Lista temas do professor |
+| `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
+| `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
+| `PATCH` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
 
 Os temas continuam vinculados ao professor. `POST` exige `title`; `description`
 é opcional e `active` é opcional na criação. Em ambos os campos de texto, os
@@ -440,56 +423,56 @@ Com a API apontando para o mesmo banco
 BASE=http://localhost:8080
 
 # Os IDs abaixo são os `id` retornados nos corpos/Location das criações.
-ORG_ID=${ORG_ID:?defina o id retornado por POST /organization}
+ORG_ID=${ORG_ID:?defina o id retornado por POST /registry/v1/organization}
 CAMPUS_TYPE_ID=${CAMPUS_TYPE_ID:?defina o id retornado pelo POST do tipo Campus}
 CAMPUS_UNIT_ID=${CAMPUS_UNIT_ID:?defina o id retornado pelo POST da unidade}
 
 # Organização e catálogo (organizações novas começam com items: []).
-curl -s "$BASE/organization"
+curl -s "$BASE/registry/v1/organization"
 
 # POST de tipo raiz: espera 201 + Location.
-curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit-type" \
+curl -i -X POST "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type" \
   -H 'Content-Type: application/json' -d '{"name":"Campus"}'
 
 # POST de tipo filho: espera 201.
-curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit-type" \
+curl -i -X POST "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Departamento","parent_type_id":"'"$CAMPUS_TYPE_ID"'"}'
 
 # Nome duplicado na mesma organização: espera 409.
-curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit-type" \
+curl -i -X POST "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type" \
   -H 'Content-Type: application/json' -d '{"name":"campus"}'
 
 # GET do catálogo: itens ativos, ordenados por level e name, com level correto.
-curl -s "$BASE/organization/$ORG_ID/organizational-unit-type"
+curl -s "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type"
 
 # Unidade do tipo raiz (sem parent_id).
-curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit" \
+curl -i -X POST "$BASE/registry/v1/organization/$ORG_ID/organizational-unit" \
   -H 'Content-Type: application/json' \
   -d '{"type_id":"'"$CAMPUS_TYPE_ID"'","name":"Campus Curitiba"}'
 
 # Combinação inconsistente: unidade raiz com parent_id de outra unidade
 # existente. O tipo raiz não tem parent_type_id: espera 400.
-curl -i -X POST "$BASE/organization/$ORG_ID/organizational-unit" \
+curl -i -X POST "$BASE/registry/v1/organization/$ORG_ID/organizational-unit" \
   -H 'Content-Type: application/json' \
   -d '{"type_id":"'"$CAMPUS_TYPE_ID"'","parent_id":"'"$CAMPUS_UNIT_ID"'","name":"Inválida"}'
 
 # Listagem de unidades.
-curl -s "$BASE/organization/$ORG_ID/organizational-unit"
+curl -s "$BASE/registry/v1/organization/$ORG_ID/organizational-unit"
 
 # Tipo em uso por unidade ativa: espera 409 e o tipo continua na listagem.
 curl -i -X DELETE \
-  "$BASE/organization/$ORG_ID/organizational-unit-type/$CAMPUS_TYPE_ID"
+  "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type/$CAMPUS_TYPE_ID"
 
 # Tipo com filho ativo: crie um raiz "Centro" e um filho "Laboratório" e use o
 # id de "Centro" em ANOTHER_PARENT_TYPE_ID; espera 409.
 curl -i -X DELETE \
-  "$BASE/organization/$ORG_ID/organizational-unit-type/$ANOTHER_PARENT_TYPE_ID"
+  "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type/$ANOTHER_PARENT_TYPE_ID"
 
 # Tipo sem unidades nem filhos: use em UNUSED_TYPE_ID um tipo criado só para
 # este teste; espera 204 e o tipo some do GET do catálogo.
 curl -i -X DELETE \
-  "$BASE/organization/$ORG_ID/organizational-unit-type/$UNUSED_TYPE_ID"
+  "$BASE/registry/v1/organization/$ORG_ID/organizational-unit-type/$UNUSED_TYPE_ID"
 ```
 
 Por fim, confirme a idempotência do importador (não deve criar duplicatas):
@@ -510,9 +493,3 @@ DATABASE_DEFAULT_DATABASE=bussola_registry_validation just api import-utfpr-staf
   unidade ativa; tipo com tipo-filho ativo; violação de unicidade ou de chave
   estrangeira no fluxo correspondente.
 - `500 Internal Server Error`: falhas inesperadas.
-
-## Observações
-
-- A renomeação da API é uma mudança _breaking_: as rotas antigas baseadas em
-  `/institution`, incluindo a rota aninhada de departamentos
-  (`/institution/{institution_id}/department`), não são mais registradas.

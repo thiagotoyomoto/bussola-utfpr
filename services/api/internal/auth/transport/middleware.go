@@ -79,7 +79,7 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 //
 // O middleware reutiliza authenticate, preservando a precedência Bearer antes
 // de sessão. Nesta etapa ele é usado somente pelos endpoints
-// /auth/admin/roles/*; nenhuma rota de negócio chama Enforce(obj, act).
+// /auth/v1/admin/roles/*; nenhuma rota de negócio chama Enforce(obj, act).
 func (h *Handler) RequireRole(role string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return h.authenticate(h.requireRole(role, next))

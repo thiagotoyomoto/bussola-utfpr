@@ -55,7 +55,7 @@ func run(args []string) error {
 	)
 	reconcileGraph := flags.String(
 		"reconcile-graph", "",
-		"grafo alvo da reconciliação; vazio usa SEARCH_GRAPH (o mesmo consumido por GET /search)",
+		"grafo alvo da reconciliação; vazio usa SEARCH_GRAPH (o mesmo consumido por GET /search/v1)",
 	)
 	reconcileRepair := flags.Bool(
 		"reconcile-repair", true,

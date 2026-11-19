@@ -56,34 +56,34 @@ func NewHandler(svc Service) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /organization", h.listOrganizations)
-	mux.HandleFunc("POST /organization", h.createOrganization)
-	mux.HandleFunc("GET /organization/{organization_id}", h.getOrganization)
-	mux.HandleFunc("PATCH /organization/{organization_id}", h.updateOrganization)
+	mux.HandleFunc("GET /registry/v1/organization", h.listOrganizations)
+	mux.HandleFunc("POST /registry/v1/organization", h.createOrganization)
+	mux.HandleFunc("GET /registry/v1/organization/{organization_id}", h.getOrganization)
+	mux.HandleFunc("PATCH /registry/v1/organization/{organization_id}", h.updateOrganization)
 
-	mux.HandleFunc("GET /organization/{organization_id}/organizational-unit-type", h.listOrganizationalUnitTypes)
-	mux.HandleFunc("POST /organization/{organization_id}/organizational-unit-type", h.createOrganizationalUnitType)
-	mux.HandleFunc("DELETE /organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}", h.deleteOrganizationalUnitType)
+	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/organizational-unit-type", h.listOrganizationalUnitTypes)
+	mux.HandleFunc("POST /registry/v1/organization/{organization_id}/organizational-unit-type", h.createOrganizationalUnitType)
+	mux.HandleFunc("DELETE /registry/v1/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}", h.deleteOrganizationalUnitType)
 
-	mux.HandleFunc("GET /organization/{organization_id}/academic-term", h.listAcademicTerms)
-	mux.HandleFunc("POST /organization/{organization_id}/academic-term", h.createAcademicTerm)
-	mux.HandleFunc("GET /organization/{organization_id}/academic-term/{academic_term_id}", h.getAcademicTerm)
-	mux.HandleFunc("PATCH /organization/{organization_id}/academic-term/{academic_term_id}", h.updateAcademicTerm)
+	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/academic-term", h.listAcademicTerms)
+	mux.HandleFunc("POST /registry/v1/organization/{organization_id}/academic-term", h.createAcademicTerm)
+	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/academic-term/{academic_term_id}", h.getAcademicTerm)
+	mux.HandleFunc("PATCH /registry/v1/organization/{organization_id}/academic-term/{academic_term_id}", h.updateAcademicTerm)
 
-	mux.HandleFunc("GET /organization/{organization_id}/organizational-unit", h.listOrganizationalUnits)
-	mux.HandleFunc("POST /organization/{organization_id}/organizational-unit", h.createOrganizationalUnit)
-	mux.HandleFunc("GET /organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.getOrganizationalUnit)
-	mux.HandleFunc("PATCH /organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.updateOrganizationalUnit)
+	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/organizational-unit", h.listOrganizationalUnits)
+	mux.HandleFunc("POST /registry/v1/organization/{organization_id}/organizational-unit", h.createOrganizationalUnit)
+	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.getOrganizationalUnit)
+	mux.HandleFunc("PATCH /registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.updateOrganizationalUnit)
 
-	mux.HandleFunc("GET /professor", h.listProfessors)
-	mux.HandleFunc("POST /professor", h.createProfessor)
-	mux.HandleFunc("GET /professor/{professor_id}", h.getProfessor)
-	mux.HandleFunc("PATCH /professor/{professor_id}", h.updateProfessor)
+	mux.HandleFunc("GET /registry/v1/professor", h.listProfessors)
+	mux.HandleFunc("POST /registry/v1/professor", h.createProfessor)
+	mux.HandleFunc("GET /registry/v1/professor/{professor_id}", h.getProfessor)
+	mux.HandleFunc("PATCH /registry/v1/professor/{professor_id}", h.updateProfessor)
 
-	mux.HandleFunc("GET /professor/{professor_id}/theme", h.listThemes)
-	mux.HandleFunc("POST /professor/{professor_id}/theme", h.createTheme)
-	mux.HandleFunc("GET /professor/{professor_id}/theme/{theme_id}", h.getTheme)
-	mux.HandleFunc("PATCH /professor/{professor_id}/theme/{theme_id}", h.updateTheme)
+	mux.HandleFunc("GET /registry/v1/professor/{professor_id}/theme", h.listThemes)
+	mux.HandleFunc("POST /registry/v1/professor/{professor_id}/theme", h.createTheme)
+	mux.HandleFunc("GET /registry/v1/professor/{professor_id}/theme/{theme_id}", h.getTheme)
+	mux.HandleFunc("PATCH /registry/v1/professor/{professor_id}/theme/{theme_id}", h.updateTheme)
 }
 
 // --- Organizações ---
@@ -144,7 +144,7 @@ func (h *Handler) createOrganization(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	w.Header().Set("Location", "/organization/"+organization.ID.String())
+	w.Header().Set("Location", "/registry/v1/organization/"+organization.ID.String())
 	h.writeJSON(w, http.StatusCreated, newOrganizationResponse(*organization))
 }
 
@@ -228,7 +228,7 @@ func (h *Handler) createOrganizationalUnitType(w http.ResponseWriter, r *http.Re
 	}
 	w.Header().Set(
 		"Location",
-		"/organization/"+organizationID.String()+"/organizational-unit-type/"+unitType.ID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type/"+unitType.ID.String(),
 	)
 	h.writeJSON(w, http.StatusCreated, newOrganizationalUnitTypeResponse(*unitType))
 }
@@ -327,7 +327,7 @@ func (h *Handler) createAcademicTerm(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set(
 		"Location",
-		"/organization/"+organizationID.String()+"/academic-term/"+term.ID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/academic-term/"+term.ID.String(),
 	)
 	h.writeJSON(w, http.StatusCreated, newAcademicTermResponse(*term))
 }
@@ -448,7 +448,7 @@ func (h *Handler) createOrganizationalUnit(w http.ResponseWriter, r *http.Reques
 	}
 	w.Header().Set(
 		"Location",
-		"/organization/"+organizationID.String()+"/organizational-unit/"+unit.ID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit/"+unit.ID.String(),
 	)
 	h.writeJSON(w, http.StatusCreated, newOrganizationalUnitResponse(*unit))
 }
@@ -530,7 +530,7 @@ func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	w.Header().Set("Location", "/professor/"+professor.ID.String())
+	w.Header().Set("Location", "/registry/v1/professor/"+professor.ID.String())
 	h.writeJSON(w, http.StatusCreated, newProfessorResponse(*professor))
 }
 
@@ -626,7 +626,7 @@ func (h *Handler) createTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set(
 		"Location",
-		"/professor/"+professorID.String()+"/theme/"+theme.ID.String(),
+		"/registry/v1/professor/"+professorID.String()+"/theme/"+theme.ID.String(),
 	)
 	h.writeJSON(w, http.StatusCreated, newThemeResponse(*theme))
 }

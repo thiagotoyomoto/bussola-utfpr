@@ -1,7 +1,7 @@
 # Módulo `search`
 
 Busca pública e multicritério de docentes. O módulo consulta a visão
-materializada `urn:bussola:search` no Fuseki e expõe `GET /search` no mesmo
+materializada `urn:bussola:search` no Fuseki e expõe `GET /search/v1` no mesmo
 `http.ServeMux` dos demais módulos da API.
 
 O módulo segue a arquitetura modular do serviço:
@@ -31,9 +31,9 @@ integração acontece exclusivamente pelo grafo.
 
 | Método | Rota | Autenticação |
 |---|---|---|
-| `GET` | `/search` | pública, sem sessão ou permissão (RF-05) |
+| `GET` | `/search/v1` | pública, sem sessão ou permissão (RF-05) |
 
-A rota é registrada como `mux.HandleFunc("GET /search", ...)`.
+A rota é registrada como `mux.HandleFunc("GET /search/v1", ...)`.
 
 ### Parâmetros
 
@@ -145,19 +145,19 @@ timeout e erros inesperados devolvem a mensagem padrão do status HTTP.
 
 ```bash
 # Nome + múltiplas áreas (OR)
-curl --get 'http://localhost:8080/search' \
+curl --get 'http://localhost:8080/search/v1' \
   --data-urlencode 'name=maria' \
   --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-111111111111' \
   --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-222222222222'
 
 # Somente professores disponíveis
-curl --get 'http://localhost:8080/search' --data-urlencode 'available=true'
+curl --get 'http://localhost:8080/search/v1' --data-urlencode 'available=true'
 
 # Professores indisponíveis ou sem registro no período
-curl --get 'http://localhost:8080/search' --data-urlencode 'available=false'
+curl --get 'http://localhost:8080/search/v1' --data-urlencode 'available=false'
 
 # Instituição + organização + paginação
-curl --get 'http://localhost:8080/search' \
+curl --get 'http://localhost:8080/search/v1' \
   --data-urlencode 'institution=018f4f2a-3c1b-7d2e-9a4f-000000000001' \
   --data-urlencode 'organization=018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa' \
   --data-urlencode 'page=1' \
@@ -182,7 +182,7 @@ inválida: URL inválida, timeout `<= 0`, paginação fora da faixa, grafo fora 
 prefixo `urn:bussola:`, período que não seja UUID ou credencial ausente quando
 `SEARCH_FUSEKI_USERNAME` está definido. O módulo **não** faz ping no Fuseki no
 boot: uma indisponibilidade do grafo não impede a API de subir e é devolvida
-como `503` em `/search`.
+como `503` em `/search/v1`.
 
 `FUSEKI_SERVICE_PASSWORD` é reaproveitada do container Fuseki para não manter o
 mesmo segredo em duas variáveis. O `.env.example` traz um valor de exemplo

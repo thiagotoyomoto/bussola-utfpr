@@ -15,7 +15,7 @@ func TestOIDCAuthCodeURL(t *testing.T) {
 		oauth2: &oauth2.Config{
 			ClientID:     "client-id",
 			ClientSecret: "client-secret",
-			RedirectURL:  "http://localhost:8080/auth/google/callback",
+			RedirectURL:  "http://localhost:8080/auth/v1/google/callback",
 			Endpoint: oauth2.Endpoint{
 				AuthURL:  "https://accounts.google.com/o/oauth2/auth",
 				TokenURL: "https://oauth2.googleapis.com/token",
@@ -37,7 +37,7 @@ func TestOIDCAuthCodeURL(t *testing.T) {
 	query := parsed.Query()
 
 	assertQuery(t, query, "client_id", "client-id")
-	assertQuery(t, query, "redirect_uri", "http://localhost:8080/auth/google/callback")
+	assertQuery(t, query, "redirect_uri", "http://localhost:8080/auth/v1/google/callback")
 	assertQuery(t, query, "response_type", "code")
 	assertQuery(t, query, "scope", "openid email profile")
 	assertQuery(t, query, "state", "state-1")

@@ -31,12 +31,12 @@ func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register registra as rotas sob /internal/reconcile. admin é o middleware de
+// Register registra as rotas sob /reconcile/v1. admin é o middleware de
 // autenticação+autorização (RequireRole(admin) em produção); os testes passam
 // um passthrough.
 func (h *Handler) Register(mux *http.ServeMux, admin func(http.Handler) http.Handler) {
-	mux.Handle("GET /internal/reconcile/snapshot", admin(http.HandlerFunc(h.snapshot)))
-	mux.Handle("POST /internal/reconcile/repair", admin(http.HandlerFunc(h.repair)))
+	mux.Handle("GET /reconcile/v1/snapshot", admin(http.HandlerFunc(h.snapshot)))
+	mux.Handle("POST /reconcile/v1/repair", admin(http.HandlerFunc(h.repair)))
 }
 
 // eventResponse é o envelope serializado no fio. Payload vai inline, sem o

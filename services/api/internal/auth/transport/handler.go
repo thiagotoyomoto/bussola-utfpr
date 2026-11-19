@@ -99,29 +99,32 @@ func NewHandler(svc Service, keys ApiKeyService, roles RoleService, authorizer r
 	}
 }
 
+// BasePath é o prefixo versionado do módulo: /<módulo>/<versão>.
+const basePath = "/auth/v1"
+
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /auth/{provider}/login", h.login)
-	mux.HandleFunc("GET /auth/{provider}/callback", h.callback)
-	mux.Handle("GET /auth/me", h.authenticate(http.HandlerFunc(h.me)))
-	// /auth/roles/me não exige autenticação: sem sessão/Bearer responde guest,
+	mux.HandleFunc("GET "+basePath+"/{provider}/login", h.login)
+	mux.HandleFunc("GET "+basePath+"/{provider}/callback", h.callback)
+	mux.Handle("GET "+basePath+"/me", h.authenticate(http.HandlerFunc(h.me)))
+	// /auth/v1/roles/me não exige autenticação: sem sessão/Bearer responde guest,
 	// o que mantém o conceito de visitante sem persistir nada no Casbin.
-	mux.HandleFunc("GET /auth/roles/me", h.myRoles)
-	mux.HandleFunc("POST /auth/logout", h.logout)
+	mux.HandleFunc("GET "+basePath+"/roles/me", h.myRoles)
+	mux.HandleFunc("POST "+basePath+"/logout", h.logout)
 	if h.cfg.PasswordEnabled {
-		mux.HandleFunc("POST /auth/password/login", h.passwordLogin)
+		mux.HandleFunc("POST "+basePath+"/password/login", h.passwordLogin)
 	}
 	if h.keys != nil {
-		mux.Handle("POST /auth/admin/api-key", h.authenticate(http.HandlerFunc(h.createApiKey)))
-		mux.Handle("GET /auth/admin/api-key", h.authenticate(http.HandlerFunc(h.listApiKeys)))
-		mux.Handle("DELETE /auth/admin/api-key/{id}", h.authenticate(http.HandlerFunc(h.revokeApiKey)))
+		mux.Handle("POST "+basePath+"/admin/api-key", h.authenticate(http.HandlerFunc(h.createApiKey)))
+		mux.Handle("GET "+basePath+"/admin/api-key", h.authenticate(http.HandlerFunc(h.listApiKeys)))
+		mux.Handle("DELETE "+basePath+"/admin/api-key/{id}", h.authenticate(http.HandlerFunc(h.revokeApiKey)))
 	}
 	// A gestão manual de roles só existe quando o Authorizer está configurado.
 	// RequireRole autentica (Bearer antes da sessão) e devolve 403 sem tocar no
 	// Casbin quando o chamador não é admin.
 	if h.roles != nil && h.authorizer != nil {
-		mux.Handle("GET /auth/admin/roles", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.listUserRoles)))
-		mux.Handle("POST /auth/admin/roles/grant", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.grantUserRole)))
-		mux.Handle("POST /auth/admin/roles/revoke", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.revokeUserRole)))
+		mux.Handle("GET "+basePath+"/admin/roles", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.listUserRoles)))
+		mux.Handle("POST "+basePath+"/admin/roles/grant", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.grantUserRole)))
+		mux.Handle("POST "+basePath+"/admin/roles/revoke", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.revokeUserRole)))
 	}
 }
 
@@ -211,7 +214,7 @@ func (h *Handler) myRoles(w http.ResponseWriter, r *http.Request) {
 }
 
 // passwordLogin autentica contas locais provisionadas por administrador. O
-// sucesso devolve 200 com o mesmo corpo mínimo de /auth/me, evitando uma
+// sucesso devolve 200 com o mesmo corpo mínimo de /auth/v1/me, evitando uma
 // segunda requisição para descobrir quem entrou. Qualquer falha de credencial
 // vira 401 genérico, sem distinguir e-mail inexistente de senha incorreta.
 func (h *Handler) passwordLogin(w http.ResponseWriter, r *http.Request) {
@@ -588,7 +591,7 @@ type rolesResponse struct {
 	Roles []string `json:"roles"`
 }
 
-// adminRolesResponse é usada por GET/POST /auth/admin/roles*: sempre devolve
+// adminRolesResponse é usada por GET/POST /auth/v1/admin/roles*: sempre devolve
 // user_id e o conjunto ordenado de roles após a operação.
 type adminRolesResponse struct {
 	UserID string   `json:"user_id"`

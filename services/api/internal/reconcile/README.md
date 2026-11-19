@@ -2,11 +2,11 @@
 
 Endpoints internos (Bearer admin, via `RequireRole("admin")`):
 
-- `GET /internal/reconcile/snapshot?aggregate=<tipo>` → 200
+- `GET /reconcile/v1/snapshot?aggregate=<tipo>` → 200
   `{"aggregate": ..., "events": [...]}` com os eventos de snapshot do
   agregado (mesmo formato do BackfillStore: id, aggregate_type,
   aggregate_id, event_type, payload inline, occurred_at).
-- `POST /internal/reconcile/repair`
+- `POST /reconcile/v1/repair`
   `{"aggregate": ..., "key": "<uuid>", "event_type": ...}` → 201 com o
   evento reemitido na outbox do módulo dono (`registry.outbox` para agregados do
   `registry`, `lattes.outbox` para os do `lattes`; novo id, `occurred_at`

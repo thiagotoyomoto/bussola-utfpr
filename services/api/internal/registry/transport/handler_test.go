@@ -209,7 +209,7 @@ func TestCreateAndGetOrganization(t *testing.T) {
 	mux := newTestMux(svc)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(
+	req := httptest.NewRequest(http.MethodPost, "/registry/v1/organization", strings.NewReader(
 		`{"kind":"university","name":" UTFPR ","acronym":"UTFPR","description":"Instituição federal"}`,
 	))
 	mux.ServeHTTP(rec, req)
@@ -217,7 +217,7 @@ func TestCreateAndGetOrganization(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body=%s)", rec.Code, http.StatusCreated, rec.Body)
 	}
-	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String() {
+	if got := rec.Header().Get("Location"); got != "/registry/v1/organization/"+organizationID.String() {
 		t.Fatalf("Location = %q", got)
 	}
 	if svc.createOrganizationInput.Kind != domain.OrganizationKindUniversity {
@@ -232,7 +232,7 @@ func TestCreateAndGetOrganization(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/"+organizationID.String(), nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/organization/"+organizationID.String(), nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
@@ -251,7 +251,7 @@ func TestCreateAndGetOrganization(t *testing.T) {
 	// PATCH /organization/{organization_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPatch, "/organization/"+organizationID.String(),
+		http.MethodPatch, "/registry/v1/organization/"+organizationID.String(),
 		strings.NewReader(`{"name":"UTFPR Curitiba","kind":"college"}`),
 	))
 	if rec.Code != http.StatusOK {
@@ -287,7 +287,7 @@ func TestCreateOrganizationValidationThroughService(t *testing.T) {
 		`{"kind":"university","name":"   "}`,
 	} {
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(body)))
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/registry/v1/organization", strings.NewReader(body)))
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("POST %s status = %d, want %d (body=%s)", body, rec.Code, http.StatusBadRequest, rec.Body)
 		}
@@ -298,7 +298,7 @@ func TestCreateOrganizationValidationThroughService(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPost, "/organization",
+		http.MethodPost, "/registry/v1/organization",
 		strings.NewReader(`{"kind":"university","name":"  UTFPR  "}`),
 	))
 	if rec.Code != http.StatusCreated {
@@ -320,7 +320,7 @@ func TestListOrganizationsReturnsEmptyArray(t *testing.T) {
 	mux := newTestMux(&fakeService{})
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/organization", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -341,7 +341,7 @@ func TestListOrganizationsReturnsFields(t *testing.T) {
 	mux := newTestMux(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/organization", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (body=%s)", rec.Code, rec.Body)
 	}
@@ -377,7 +377,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(
-		http.MethodPost, "/organization/"+organizationID.String()+"/academic-term",
+		http.MethodPost, "/registry/v1/organization/"+organizationID.String()+"/academic-term",
 		strings.NewReader(`{
 			"year":2026,
 			"term":1,
@@ -390,7 +390,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String() {
+	if got := rec.Header().Get("Location"); got != "/registry/v1/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String() {
 		t.Fatalf("Location = %q", got)
 	}
 	if svc.gotOrganizationID != organizationID || svc.createAcademicTermInput.Year != 2026 {
@@ -403,7 +403,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
 		nil,
 	))
 	if rec.Code != http.StatusOK || svc.gotAcademicTermID != academicTermID {
@@ -413,7 +413,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
-		"/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
 		strings.NewReader(`{"name":"2026/1 retificado"}`),
 	))
 	if rec.Code != http.StatusOK {
@@ -436,10 +436,10 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 	}
 	mux := newTestMux(svc)
 
-	// POST /organization/{id}/organizational-unit
+	// POST /registry/v1/organization/{id}/organizational-unit
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(
-		http.MethodPost, "/organization/"+organizationID.String()+"/organizational-unit",
+		http.MethodPost, "/registry/v1/organization/"+organizationID.String()+"/organizational-unit",
 		strings.NewReader(`{
 			"type_id":"`+organizationalUnitType.String()+`",
 			"parent_id":"`+parentOrganizationalUnit.String()+`",
@@ -452,7 +452,7 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String() {
+	if got := rec.Header().Get("Location"); got != "/registry/v1/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String() {
 		t.Fatalf("Location = %q", got)
 	}
 	if svc.gotOrganizationID != organizationID || svc.createUnitInput.Name != "DAINF" {
@@ -468,11 +468,11 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 		t.Fatalf("input = %+v", svc.createUnitInput)
 	}
 
-	// GET /organization/{id}/organizational-unit/{organizational_unit_id}
+	// GET /registry/v1/organization/{id}/organizational-unit/{organizational_unit_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String(),
 		nil,
 	))
 	if rec.Code != http.StatusOK || svc.gotOrganizationalUnitID != organizationalUnitID {
@@ -491,7 +491,7 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
-		"/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit/"+organizationalUnitID.String(),
 		strings.NewReader(`{"name":"DAELN"}`),
 	))
 	if rec.Code != http.StatusOK {
@@ -526,11 +526,11 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 	}
 	mux := newTestMux(svc)
 
-	// GET /organization/{id}/organizational-unit-type com itens.
+	// GET /registry/v1/organization/{id}/organizational-unit-type com itens.
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		nil,
 	))
 	if rec.Code != http.StatusOK {
@@ -560,13 +560,13 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		strings.NewReader(`{"name":" Campus "}`),
 	))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST root status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if got := rec.Header().Get("Location"); got != "/organization/"+organizationID.String()+"/organizational-unit-type/"+organizationalUnitType.String() {
+	if got := rec.Header().Get("Location"); got != "/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type/"+organizationalUnitType.String() {
 		t.Fatalf("Location = %q", got)
 	}
 	if svc.gotOrganizationID != organizationID || svc.createUnitTypeInput.Name != " Campus " ||
@@ -578,7 +578,7 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		strings.NewReader(`{"name":"Departamento","parent_type_id":"`+parentTypeID.String()+`"}`),
 	))
 	if rec.Code != http.StatusCreated {
@@ -594,7 +594,7 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodDelete,
-		"/organization/"+organizationID.String()+"/organizational-unit-type/"+organizationalUnitType.String(),
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type/"+organizationalUnitType.String(),
 		nil,
 	))
 	if rec.Code != http.StatusNoContent {
@@ -619,7 +619,7 @@ func TestListOrganizationalUnitTypesReturnsEmptyItems(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		nil,
 	))
 	if rec.Code != http.StatusOK {
@@ -651,35 +651,35 @@ func TestOrganizationalUnitTypeErrors(t *testing.T) {
 	}{
 		{
 			name: "list not found", method: http.MethodGet,
-			path: "/organization/" + organizationID.String() + "/organizational-unit-type",
+			path: "/registry/v1/organization/" + organizationID.String() + "/organizational-unit-type",
 			err:  domain.ErrNotFound, want: http.StatusNotFound,
 		},
 		{
 			name: "create not found", method: http.MethodPost,
-			path: "/organization/" + organizationID.String() + "/organizational-unit-type",
+			path: "/registry/v1/organization/" + organizationID.String() + "/organizational-unit-type",
 			body: `{"name":"Campus"}`,
 			err:  domain.ErrNotFound, want: http.StatusNotFound,
 		},
 		{
 			name: "create invalid", method: http.MethodPost,
-			path: "/organization/" + organizationID.String() + "/organizational-unit-type",
+			path: "/registry/v1/organization/" + organizationID.String() + "/organizational-unit-type",
 			body: `{"name":"Campus"}`,
 			err:  domain.ErrInvalidInput, want: http.StatusBadRequest,
 		},
 		{
 			name: "create conflict", method: http.MethodPost,
-			path: "/organization/" + organizationID.String() + "/organizational-unit-type",
+			path: "/registry/v1/organization/" + organizationID.String() + "/organizational-unit-type",
 			body: `{"name":"Campus"}`,
 			err:  domain.ErrConflict, want: http.StatusConflict,
 		},
 		{
 			name: "delete conflict", method: http.MethodDelete,
-			path: "/organization/" + organizationID.String() + "/organizational-unit-type/" + organizationalUnitType.String(),
+			path: "/registry/v1/organization/" + organizationID.String() + "/organizational-unit-type/" + organizationalUnitType.String(),
 			err:  domain.ErrConflict, want: http.StatusConflict,
 		},
 		{
 			name: "delete not found", method: http.MethodDelete,
-			path: "/organization/" + organizationID.String() + "/organizational-unit-type/" + organizationalUnitType.String(),
+			path: "/registry/v1/organization/" + organizationID.String() + "/organizational-unit-type/" + organizationalUnitType.String(),
 			err:  domain.ErrNotFound, want: http.StatusNotFound,
 		},
 	}
@@ -711,7 +711,7 @@ func TestProfessorRoutes(t *testing.T) {
 	mux := newTestMux(svc)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/professor", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/registry/v1/professor", strings.NewReader(`{
 		"organizational_unit_id":"`+organizationalUnitID.String()+`",
 		"full_name":"Ada Lovelace"
 	}`))
@@ -724,7 +724,7 @@ func TestProfessorRoutes(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/professor/"+professorID.String(), nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/professor/"+professorID.String(), nil))
 	if rec.Code != http.StatusOK || svc.gotProfessorID != professorID {
 		t.Fatalf("GET status = %d, id = %s", rec.Code, svc.gotProfessorID)
 	}
@@ -738,7 +738,7 @@ func TestProfessorRoutes(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPatch, "/professor/"+professorID.String(),
+		http.MethodPatch, "/registry/v1/professor/"+professorID.String(),
 		strings.NewReader(`{"full_name":"Ada L."}`),
 	))
 	if rec.Code != http.StatusOK {
@@ -751,7 +751,7 @@ func TestProfessorRoutes(t *testing.T) {
 	// PATCH com disponibilidade continua usando o novo vínculo organizacional.
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPatch, "/professor/"+professorID.String(),
+		http.MethodPatch, "/registry/v1/professor/"+professorID.String(),
 		strings.NewReader(`{"availability":{
 			"academic_term_id":"`+academicTermID.String()+`",
 			"available":false,
@@ -783,7 +783,7 @@ func TestThemeRoutes(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(
-		http.MethodPost, "/professor/"+professorID.String()+"/theme",
+		http.MethodPost, "/registry/v1/professor/"+professorID.String()+"/theme",
 		strings.NewReader(`{"title":"Busca semântica","description":"Pesquisa"}`),
 	)
 	mux.ServeHTTP(rec, req)
@@ -797,7 +797,7 @@ func TestThemeRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/professor/"+professorID.String()+"/theme/"+themeID.String(),
+		"/registry/v1/professor/"+professorID.String()+"/theme/"+themeID.String(),
 		nil,
 	))
 	if rec.Code != http.StatusOK || svc.gotThemeID != themeID {
@@ -807,7 +807,7 @@ func TestThemeRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
-		"/professor/"+professorID.String()+"/theme/"+themeID.String(),
+		"/registry/v1/professor/"+professorID.String()+"/theme/"+themeID.String(),
 		strings.NewReader(`{"active":false}`),
 	))
 	if rec.Code != http.StatusOK {
@@ -833,7 +833,7 @@ func TestErrorMapping(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			mux := newTestMux(&fakeService{err: tt.err})
 			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/"+organizationID.String(), nil))
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/organization/"+organizationID.String(), nil))
 			if rec.Code != tt.want {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
 			}
@@ -845,7 +845,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	mux := newTestMux(&fakeService{})
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/not-a-uuid", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/organization/not-a-uuid", nil))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid uuid status = %d", rec.Code)
 	}
@@ -853,7 +853,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/organization/"+organizationID.String()+"/organizational-unit/not-a-uuid",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit/not-a-uuid",
 		nil,
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -861,7 +861,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/professor/not-a-uuid", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/professor/not-a-uuid", nil))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid professor uuid status = %d", rec.Code)
 	}
@@ -869,7 +869,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/organization/"+organizationID.String()+"/organizational-unit",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit",
 		strings.NewReader(`{"type_id":"not-a-uuid","name":"DAINF"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -879,7 +879,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/professor",
+		"/registry/v1/professor",
 		strings.NewReader(`{"organizational_unit_id":"not-a-uuid","full_name":"Ada"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -887,20 +887,20 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(`{`)))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/registry/v1/organization", strings.NewReader(`{`)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid json status = %d", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/organization", strings.NewReader(`{}`)))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/registry/v1/organization", strings.NewReader(`{}`)))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing kind status = %d", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPost, "/organization", strings.NewReader(`{"kind":"university"}`),
+		http.MethodPost, "/registry/v1/organization", strings.NewReader(`{"kind":"university"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing name status = %d", rec.Code)
@@ -908,7 +908,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPost, "/organization/"+organizationID.String()+"/organizational-unit",
+		http.MethodPost, "/registry/v1/organization/"+organizationID.String()+"/organizational-unit",
 		strings.NewReader(`{"name":"DAINF"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -918,7 +918,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		strings.NewReader(`{"name":"Campus","parent_type_id":"not-a-uuid"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -928,7 +928,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		strings.NewReader(`{"parent_type_id":"`+parentOrganizationalUnitType.String()+`"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -938,7 +938,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
-		"/organization/"+organizationID.String()+"/organizational-unit-type",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type",
 		strings.NewReader(`{`),
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -948,7 +948,7 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodDelete,
-		"/organization/"+organizationID.String()+"/organizational-unit-type/not-a-uuid",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit-type/not-a-uuid",
 		nil,
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -957,22 +957,18 @@ func TestInvalidUUIDAndBody(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
-		http.MethodPost, "/professor", strings.NewReader(`{"full_name":"Ada"}`),
+		http.MethodPost, "/registry/v1/professor", strings.NewReader(`{"full_name":"Ada"}`),
 	))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing organizational_unit_id status = %d", rec.Code)
 	}
 }
 
-func TestOldRoutesAreNotRegistered(t *testing.T) {
+func TestUnknownRoutesAreNotRegistered(t *testing.T) {
 	mux := newTestMux(&fakeService{})
 
 	paths := []string{
-		"/institution",
-		"/institution/" + organizationID.String(),
-		"/institution/" + organizationID.String() + "/department",
-		"/institution/" + organizationID.String() + "/academic-term",
-		"/organization/" + organizationID.String() + "/department",
+		"/registry/v1/organization/" + organizationID.String() + "/unknown",
 	}
 	for _, path := range paths {
 		for _, method := range []string{

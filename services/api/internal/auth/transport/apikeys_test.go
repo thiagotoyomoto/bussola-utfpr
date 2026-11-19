@@ -38,7 +38,7 @@ func TestCreateApiKeyReturnsSecretOnlyOnce(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{user: apiKeyUser}, keys)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/auth/admin/api-key", strings.NewReader(`{"name":"deploy"}`))
+	req := httptest.NewRequest(http.MethodPost, "/auth/v1/admin/api-key", strings.NewReader(`{"name":"deploy"}`))
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusCreated {
@@ -82,7 +82,7 @@ func TestCreateApiKeyAcceptsOptionalFields(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{user: apiKeyUser}, keys)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/auth/admin/api-key", strings.NewReader(
+	req := httptest.NewRequest(http.MethodPost, "/auth/v1/admin/api-key", strings.NewReader(
 		`{"name":"deploy","description":"pipeline","expires_at":"2026-12-01T00:00:00Z"}`,
 	))
 	mux.ServeHTTP(rec, req)
@@ -118,7 +118,7 @@ func TestCreateApiKeyValidatesInputAndAuthorization(t *testing.T) {
 			mux := newTestHandlerWithKeys(&fakeService{user: apiKeyUser}, keys)
 
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/auth/admin/api-key", strings.NewReader(tc.body))
+			req := httptest.NewRequest(http.MethodPost, "/auth/v1/admin/api-key", strings.NewReader(tc.body))
 			mux.ServeHTTP(rec, req)
 
 			if rec.Code != tc.wantStatus {
@@ -133,7 +133,7 @@ func TestCreateApiKeyRequiresAuthentication(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{currentErr: domain.ErrUnauthorized}, keys)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/auth/admin/api-key", strings.NewReader(`{"name":"deploy"}`))
+	req := httptest.NewRequest(http.MethodPost, "/auth/v1/admin/api-key", strings.NewReader(`{"name":"deploy"}`))
 	mux.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
@@ -161,7 +161,7 @@ func TestListApiKeysNeverExposesSecret(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{user: apiKeyUser}, keys)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/admin/api-key", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/admin/api-key", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -187,7 +187,7 @@ func TestListApiKeysReturnsEmptyArray(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{user: apiKeyUser}, keys)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/admin/api-key", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/admin/api-key", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -203,7 +203,7 @@ func TestRevokeApiKeyUsesSoftDeleteAndScopesToUser(t *testing.T) {
 	mux := newTestHandlerWithKeys(&fakeService{user: apiKeyUser}, keys)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/auth/admin/api-key/"+keyID.String(), nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/auth/v1/admin/api-key/"+keyID.String(), nil))
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusNoContent, rec.Body.String())
@@ -225,9 +225,9 @@ func TestRevokeApiKeyErrors(t *testing.T) {
 		revokeErr  error
 		wantStatus int
 	}{
-		{name: "invalid id", path: "/auth/admin/api-key/nao-e-uuid", wantStatus: http.StatusBadRequest},
-		{name: "not found", path: "/auth/admin/api-key/" + keyID.String(), revokeErr: domain.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "internal error", path: "/auth/admin/api-key/" + keyID.String(), revokeErr: errInternal, wantStatus: http.StatusInternalServerError},
+		{name: "invalid id", path: "/auth/v1/admin/api-key/nao-e-uuid", wantStatus: http.StatusBadRequest},
+		{name: "not found", path: "/auth/v1/admin/api-key/" + keyID.String(), revokeErr: domain.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "internal error", path: "/auth/v1/admin/api-key/" + keyID.String(), revokeErr: errInternal, wantStatus: http.StatusInternalServerError},
 	}
 
 	for _, tc := range cases {
@@ -250,7 +250,7 @@ func TestAdminApiKeyRoutesRequireApiKeyService(t *testing.T) {
 
 	for _, method := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
 		rec := httptest.NewRecorder()
-		path := "/auth/admin/api-key"
+		path := "/auth/v1/admin/api-key"
 		if method == http.MethodDelete {
 			path += "/" + uuid.MustParse("00000000-0000-0000-0000-0000000000bb").String()
 		}

@@ -70,7 +70,7 @@ func TestSnapshotOK(t *testing.T) {
 	mux := http.NewServeMux()
 	NewHandler(store).Register(mux, passthrough)
 
-	req := httptest.NewRequest(http.MethodGet, "/internal/reconcile/snapshot?aggregate=organization", nil)
+	req := httptest.NewRequest(http.MethodGet, "/reconcile/v1/snapshot?aggregate=organization", nil)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -105,8 +105,8 @@ func TestSnapshotAggregateDesconhecido(t *testing.T) {
 	NewHandler(&fakeStore{}).Register(mux, passthrough)
 
 	for _, target := range []string{
-		"/internal/reconcile/snapshot",
-		"/internal/reconcile/snapshot?aggregate=bogus",
+		"/reconcile/v1/snapshot",
+		"/reconcile/v1/snapshot?aggregate=bogus",
 	} {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		rec := httptest.NewRecorder()
@@ -122,7 +122,7 @@ func TestSnapshotErroInterno(t *testing.T) {
 	mux := http.NewServeMux()
 	NewHandler(store).Register(mux, passthrough)
 
-	req := httptest.NewRequest(http.MethodGet, "/internal/reconcile/snapshot?aggregate=professor", nil)
+	req := httptest.NewRequest(http.MethodGet, "/reconcile/v1/snapshot?aggregate=professor", nil)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
@@ -138,7 +138,7 @@ func TestRepairOK(t *testing.T) {
 	NewHandler(store).Register(mux, passthrough)
 
 	body := `{"aggregate":"organization","key":"` + key.String() + `","event_type":"OrganizationUpdated"}`
-	req := httptest.NewRequest(http.MethodPost, "/internal/reconcile/repair", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/reconcile/v1/repair", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -171,7 +171,7 @@ func TestRepairEntradasInvalidas(t *testing.T) {
 		"event_type vazio":  `{"aggregate":"organization","key":"018f4f2a-3c1b-7e2d-9a4f-000000000001","event_type":""}`,
 	}
 	for name, body := range cases {
-		req := httptest.NewRequest(http.MethodPost, "/internal/reconcile/repair", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/reconcile/v1/repair", strings.NewReader(body))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
@@ -186,7 +186,7 @@ func TestRepairNaoEncontrado(t *testing.T) {
 	NewHandler(store).Register(mux, passthrough)
 
 	body := `{"aggregate":"professor","key":"018f4f2a-3c1b-7e2d-9a4f-555555555555","event_type":"ProfessorUpdated"}`
-	req := httptest.NewRequest(http.MethodPost, "/internal/reconcile/repair", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/reconcile/v1/repair", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -200,7 +200,7 @@ func TestRepairErroInterno(t *testing.T) {
 	NewHandler(store).Register(mux, passthrough)
 
 	body := `{"aggregate":"professor","key":"018f4f2a-3c1b-7e2d-9a4f-555555555555","event_type":"ProfessorUpdated"}`
-	req := httptest.NewRequest(http.MethodPost, "/internal/reconcile/repair", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/reconcile/v1/repair", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {

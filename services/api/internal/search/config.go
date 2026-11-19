@@ -1,7 +1,7 @@
 // Package search é a raiz de composição do módulo de busca de docentes.
 //
 // O módulo consulta a visão materializada urn:bussola:search no Fuseki e expõe
-// GET /search. As camadas seguem o padrão dos demais módulos:
+// GET /search/v1. As camadas seguem o padrão dos demais módulos:
 //
 //	domain/      entidades, erros e portas (interfaces)
 //	app/         casos de uso, validação e normalização

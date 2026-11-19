@@ -2,7 +2,7 @@
 
 Autenticação com duas entradas que compartilham a mesma sessão server-side:
 
-- OIDC com Google (`/auth/google/*`), desenhado para aceitar outros provedores
+- OIDC com Google (`/auth/v1/google/*`), desenhado para aceitar outros provedores
   sem mudar o caso de uso;
 - e-mail e senha para contas **provisionadas por administrador**
   (`POST /auth/password/login`), sem auto-cadastro.
@@ -14,23 +14,23 @@ Endpoints autenticados aceitam cookie de sessão (`scs`) ou
 
 | Método | Rota | Autenticação | Descrição |
 |---|---|---|---|
-| `GET` | `/auth/{provider}/login` | pública | Gera `state`/`nonce`/PKCE e redireciona ao provedor |
-| `GET` | `/auth/{provider}/callback` | pública | Troca o `code`, valida o `id_token`, faz upsert e cria a sessão |
-| `POST` | `/auth/password/login` | pública | Autentica conta local; `200` com o usuário ou `401` genérico |
-| `GET` | `/auth/me` | cookie ou Bearer | Retorna o usuário autenticado e suas roles ordenadas |
-| `GET` | `/auth/roles/me` | pública | Retorna as roles do usuário corrente; sem autenticação responde `guest` |
-| `POST` | `/auth/logout` | cookie | Destrói a sessão |
-| `POST` | `/auth/admin/api-key` | cookie ou Bearer | Emite uma API Key; o segredo aparece **uma única vez** |
-| `GET` | `/auth/admin/api-key` | cookie ou Bearer | Lista as keys do usuário, sem hash nem segredo |
-| `DELETE` | `/auth/admin/api-key/{id}` | cookie ou Bearer | Revoga (soft-delete) uma key do próprio usuário |
-| `GET` | `/auth/admin/roles?user_id=UUID` | admin | Lista as roles do usuário alvo, ordenadas |
-| `POST` | `/auth/admin/roles/grant` | admin | Concede uma role manual ou base ao usuário alvo |
-| `POST` | `/auth/admin/roles/revoke` | admin | Revoga uma role respeitando as invariantes |
+| `GET` | `/auth/v1/{provider}/login` | pública | Gera `state`/`nonce`/PKCE e redireciona ao provedor |
+| `GET` | `/auth/v1/{provider}/callback` | pública | Troca o `code`, valida o `id_token`, faz upsert e cria a sessão |
+| `POST` | `/auth/v1/password/login` | pública | Autentica conta local; `200` com o usuário ou `401` genérico |
+| `GET` | `/auth/v1/me` | cookie ou Bearer | Retorna o usuário autenticado e suas roles ordenadas |
+| `GET` | `/auth/v1/roles/me` | pública | Retorna as roles do usuário corrente; sem autenticação responde `guest` |
+| `POST` | `/auth/v1/logout` | cookie | Destrói a sessão |
+| `POST` | `/auth/v1/admin/api-key` | cookie ou Bearer | Emite uma API Key; o segredo aparece **uma única vez** |
+| `GET` | `/auth/v1/admin/api-key` | cookie ou Bearer | Lista as keys do usuário, sem hash nem segredo |
+| `DELETE` | `/auth/v1/admin/api-key/{id}` | cookie ou Bearer | Revoga (soft-delete) uma key do próprio usuário |
+| `GET` | `/auth/v1/admin/roles?user_id=UUID` | admin | Lista as roles do usuário alvo, ordenadas |
+| `POST` | `/auth/v1/admin/roles/grant` | admin | Concede uma role manual ou base ao usuário alvo |
+| `POST` | `/auth/v1/admin/roles/revoke` | admin | Revoga uma role respeitando as invariantes |
 
-Para Google: `/auth/google/login` e `/auth/google/callback`.
+Para Google: `/auth/v1/google/login` e `/auth/v1/google/callback`.
 
 `POST /auth/password/login` só é registrado quando `AUTH_PASSWORD_ENABLED=true`.
-As rotas `/auth/admin/api-key*` só existem quando o módulo recebe um
+As rotas `/auth/v1/admin/api-key*` só existem quando o módulo recebe um
 `domain.ApiKeyRepository` (no `cmd/api`, o store Postgres). Google continua
 **obrigatório** nesta etapa: o módulo exige ao menos um provedor.
 
@@ -44,7 +44,7 @@ Cache-Control: no-store
 {"email":"admin@utfpr.edu.br","password":"<senha>"}
 ```
 
-Sucesso (`200`) devolve o mesmo corpo mínimo de `/auth/me` (incluindo as roles
+Sucesso (`200`) devolve o mesmo corpo mínimo de `/auth/v1/me` (incluindo as roles
 ordenadas) e cria a sessão via `scs` (com `RenewToken` anti-fixation):
 
 ```json
@@ -133,7 +133,7 @@ No login (Google/OIDC ou senha local), o e-mail é normalizado com
 A base oposta é removida no mesmo login (`student` ↔ `professor`), enquanto
 roles manuais são preservadas. `guest` nunca é gravada em `auth.casbin_rule`.
 
-### Contrato de `/auth/me` e `/auth/roles/me`
+### Contrato de `/auth/v1/me` e `/auth/v1/roles/me`
 
 `GET /auth/me` (cookie ou Bearer) devolve os campos existentes mais `roles`, um
 array **ordenado lexicograficamente**:
@@ -152,7 +152,7 @@ array **ordenado lexicograficamente**:
 `{"roles":["guest"]}`; autenticado devolve as roles persistidas, também
 ordenadas. Sempre devolve lista não nula.
 
-### Gestão manual (`/auth/admin/roles/*`)
+### Gestão manual (`/auth/v1/admin/roles/*`)
 
 Todas as rotas exigem um chamador com `admin` (cookie ou Bearer). Sem
 autenticação → `401`; autenticado sem `admin` → `403`; corpo inválido, role
@@ -243,8 +243,8 @@ Exemplo de saída:
 `transport.RequireRole(role)` compõe o `authenticate` existente (Bearer antes
 da sessão) com a checagem `HasRole` do `Authorizer`: `401` sem autenticação,
 `403` sem a role. Nesta etapa ele é aplicado **somente** a
-`/auth/admin/roles/*`; `registry`, `lattes`, `search` e
-`/auth/admin/api-key*` continuam sem `Enforce`, preservando os status atuais. O
+`/auth/v1/admin/roles/*`; `registry`, `lattes`, `search` e
+`/auth/v1/admin/api-key*` continuam sem `Enforce`, preservando os status atuais. O
 helper fica como ponto de evolução para uma matriz `p, role, obj, act` futura.
 
 ## Camadas
@@ -281,7 +281,7 @@ Basta acrescentar outro `auth.ProviderConfig` em `auth.Config.Providers`:
 }
 ```
 
-A rota passa a ser `/auth/meu-idp/login`.
+A rota passa a ser `/auth/v1/meu-idp/login`.
 
 ### Não-OIDC
 
@@ -485,15 +485,15 @@ EMAIL=admin@utfpr.edu.br
 COOKIE=/tmp/bussola.cookies
 ```
 
-### AC1 — login por senha + `/auth/me` com cookie
+### AC1 — login por senha + `/auth/v1/me` com cookie
 
 ```bash
 curl -i -c "$COOKIE" \
   -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"password\":\"<senha>\"}" \
-  "$API/auth/password/login"          # 200 + Set-Cookie: bussola_session
+  "$API/auth/v1/password/login"          # 200 + Set-Cookie: bussola_session
 
-curl -i -b "$COOKIE" "$API/auth/me"   # 200 com id/email/name
+curl -i -b "$COOKIE" "$API/auth/v1/me"   # 200 com id/email/name
 ```
 
 ### AC2 — credencial inválida retorna `401` genérico
@@ -503,13 +503,13 @@ curl -i -b "$COOKIE" "$API/auth/me"   # 200 com id/email/name
 curl -sS -o /dev/null -w '%{http_code}\n' \
   -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"password\":\"errada\"}" \
-  "$API/auth/password/login"          # 401
+  "$API/auth/v1/password/login"          # 401
 
 # e-mail inexistente: mesma resposta, sem enumerar
 curl -sS -o /dev/null -w '%{http_code}\n' \
   -H 'Content-Type: application/json' \
   -d '{"email":"nao-existe@utfpr.edu.br","password":"errada"}' \
-  "$API/auth/password/login"          # 401
+  "$API/auth/v1/password/login"          # 401
 ```
 
 Confirme também que a falha não cria sessão (nenhum `Set-Cookie` de sessão na
@@ -521,46 +521,46 @@ resposta).
 KEY_JSON=$(curl -sS -b "$COOKIE" \
   -H 'Content-Type: application/json' \
   -d '{"name":"teste-e2e","description":"verificação"}' \
-  "$API/auth/admin/api-key")
+  "$API/auth/v1/admin/api-key")
 TOKEN=$(printf '%s' "$KEY_JSON" | jq -r .token)
 KEY_ID=$(printf '%s' "$KEY_JSON" | jq -r .id)
 
 # AC8: Bearer válido sem cookie
-curl -i -H "Authorization: Bearer $TOKEN" "$API/auth/me"   # 200
+curl -i -H "Authorization: Bearer $TOKEN" "$API/auth/v1/me"   # 200
 
 # AC9: token desconhecido
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  -H 'Authorization: Bearer bussola_invalida' "$API/auth/me"  # 401
+  -H 'Authorization: Bearer bussola_invalida' "$API/auth/v1/me"  # 401
 
 # AC9: token expirado (a criação aceita expires_at no passado)
 EXPIRED_JSON=$(curl -sS -b "$COOKIE" \
   -H 'Content-Type: application/json' \
   -d '{"name":"expirada","expires_at":"2020-01-01T00:00:00Z"}' \
-  "$API/auth/admin/api-key")
+  "$API/auth/v1/admin/api-key")
 EXPIRED_TOKEN=$(printf '%s' "$EXPIRED_JSON" | jq -r .token)
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  -H "Authorization: Bearer $EXPIRED_TOKEN" "$API/auth/me"   # 401
+  -H "Authorization: Bearer $EXPIRED_TOKEN" "$API/auth/v1/me"   # 401
 
 # listagem não expõe hash/segredo
-curl -sS -b "$COOKIE" "$API/auth/admin/api-key" | jq
+curl -sS -b "$COOKIE" "$API/auth/v1/admin/api-key" | jq
 
 # AC9: revogada (soft-delete) deixa de autenticar
-curl -i -X DELETE -b "$COOKIE" "$API/auth/admin/api-key/$KEY_ID"  # 204
+curl -i -X DELETE -b "$COOKIE" "$API/auth/v1/admin/api-key/$KEY_ID"  # 204
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  -H "Authorization: Bearer $TOKEN" "$API/auth/me"                 # 401
+  -H "Authorization: Bearer $TOKEN" "$API/auth/v1/me"                 # 401
 ```
 
 ### Logout
 
 ```bash
-curl -i -X POST -b "$COOKIE" -c "$COOKIE" "$API/auth/logout"  # 204
-curl -sS -o /dev/null -w '%{http_code}\n' -b "$COOKIE" "$API/auth/me"  # 401
+curl -i -X POST -b "$COOKIE" -c "$COOKIE" "$API/auth/v1/logout"  # 204
+curl -sS -o /dev/null -w '%{http_code}\n' -b "$COOKIE" "$API/auth/v1/me"  # 401
 ```
 
 ### AC3 — Google inalterado
 
 ```bash
-curl -sS -D - -o /dev/null "$API/auth/google/login" | grep -i '^location:'
+curl -sS -D - -o /dev/null "$API/auth/v1/google/login" | grep -i '^location:'
 # 302 para https://accounts.google.com/... e Set-Cookie: bussola_oauth=...
 ```
 
@@ -587,14 +587,14 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 
 | Critério | Como verificar |
 |---|---|
-| AC1 | login por senha `200` + `/auth/me` com cookie `200` |
+| AC1 | login por senha `200` + `/auth/v1/me` com cookie `200` |
 | AC2 | senha errada e e-mail inexistente retornam `401` idênticos e sem sessão |
-| AC3 | `/auth/google/login` continua redirecionando ao Google com pending cookie |
+| AC3 | `/auth/v1/google/login` continua redirecionando ao Google com pending cookie |
 | AC4 | banco guarda apenas hash Argon2id em `auth.user_passwords`; respostas/logs sem senha |
 | AC5 | não há rota pública de criação de conta; só `cmd/auth-passwd` |
 | AC6 | `git status --porcelain services/web` vazio |
 | AC7 | `just api test` e `just api test-race` verdes |
-| AC8 | `/auth/me` com `Authorization: Bearer` e sem cookie retorna `200` |
+| AC8 | `/auth/v1/me` com `Authorization: Bearer` e sem cookie retorna `200` |
 | AC9 | Bearer desconhecido/expirado/revogado retorna `401` |
 | AC10 | `POST /auth/admin/api-key` exige `name`, aceita `null`, devolve `token` uma vez |
 | AC11 | múltiplas keys por usuário; listagem sem hash/segredo |
@@ -613,8 +613,8 @@ TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disabl
 - API Keys não têm escopos/permissões granulares nem rotação automática; a key
   herda o acesso do usuário dono.
 - O RBAC desta etapa não aplica `Enforce(obj, act)` às rotas de negócio
-  (`registry`, `lattes`, `search` e `/auth/admin/api-key*`). A gestão de roles
-  em `/auth/admin/roles/*` é a única checagem nova; a matriz `p, role, obj, act`
+  (`registry`, `lattes`, `search` e `/auth/v1/admin/api-key*`). A gestão de roles
+  em `/auth/v1/admin/roles/*` é a única checagem nova; a matriz `p, role, obj, act`
   permanece vazia para um plano futuro.
 - A emissão de keys é restrita a contas locais com senha; usuários apenas
   Google recebem `403` ao tentar criar.

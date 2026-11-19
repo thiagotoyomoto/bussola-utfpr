@@ -41,7 +41,7 @@ Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/bussola.*) ──A
 | `SEARCH_GRAPH` | `urn:bussola:search` | grafo alvo do consumidor e default da reconciliação |
 | `GRAPH_WRITER_HTTP_PORT` | `8082` | `/healthz` e `/metrics` |
 
-O lag fim a fim percebido pelo `GET /search` é, na prática, o tempo de
+O lag fim a fim percebido pelo `GET /search/v1` é, na prática, o tempo de
 propagação Postgres → CDC → fila + tempo de aplicação no Fuseki (milissegundos
 em operação normal, sem polling). O prefetch 1 serializa o consumo: throughput
 menor em troca de ordem garantida.
@@ -328,10 +328,10 @@ SELECT * WHERE {
 } LIMIT 10
 ```
 
-3. Valide `GET /search` com os filtros:
+3. Valide `GET /search/v1` com os filtros:
 
 ```bash
-curl --get 'http://localhost:8080/search' \
+curl --get 'http://localhost:8080/search/v1' \
   --data-urlencode 'name=<nome>' \
   --data-urlencode 'available=true' \
   --data-urlencode 'organization=<uuid-da-unidade>' \
@@ -356,7 +356,7 @@ FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
 
 | Sintoma | Verificação |
 |---|---|
-| `/search` vazio ou desatualizado | `/healthz`: `broker`, `last_applied_at`; profundidade das filas no RabbitMQ; depois `--reconcile --reconcile-repair=false` |
+| `/search/v1` vazio ou desatualizado | `/healthz`: `broker`, `last_applied_at`; profundidade das filas no RabbitMQ; depois `--reconcile --reconcile-repair=false` |
 | `rejected_total` crescendo | DLQ do agregado (`bussola.*.dlq`); credenciais do Fuseki; payload inválido |
 | consumo parado com filas crescendo | `broker_connected` no `/metrics`; conectividade com o RabbitMQ; credenciais do usuário `graph-writer` |
 | `broker_errors_total` subindo | `RABBITMQ_URL`, disponibilidade do RabbitMQ, permissões do usuário `graph-writer` |

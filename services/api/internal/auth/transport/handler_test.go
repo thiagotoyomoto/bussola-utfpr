@@ -108,7 +108,7 @@ func TestLoginRedirectsAndSetsPendingCookie(t *testing.T) {
 	mux, handler := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/google/login", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/google/login", nil))
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
@@ -138,7 +138,7 @@ func TestLoginReturnsNotFoundForUnknownProvider(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/github/login", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/github/login", nil))
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -152,7 +152,7 @@ func TestCallbackExchangesCodeAndRedirects(t *testing.T) {
 	}}
 	mux, handler := newTestHandler(svc)
 
-	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?code=code-1&state=state-1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/auth/v1/google/callback?code=code-1&state=state-1", nil)
 	req.AddCookie(&http.Cookie{
 		Name:  handler.cfg.PendingCookieName,
 		Value: encodePending(domain.PendingLogin{Provider: "google", State: "state-1", Nonce: "nonce-1", PKCEVerifier: "verifier-1"}),
@@ -180,7 +180,7 @@ func TestCallbackRedirectsWithDomainError(t *testing.T) {
 	svc := &fakeService{completeErr: domain.ErrEmailNotAllowed}
 	mux, handler := newTestHandler(svc)
 
-	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?code=code-1&state=state-1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/auth/v1/google/callback?code=code-1&state=state-1", nil)
 	req.AddCookie(&http.Cookie{
 		Name:  handler.cfg.PendingCookieName,
 		Value: encodePending(domain.PendingLogin{Provider: "google", State: "state-1", Nonce: "nonce-1", PKCEVerifier: "verifier-1"}),
@@ -201,7 +201,7 @@ func TestCallbackRejectsMissingPendingCookie(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/google/callback?code=code-1&state=state-1", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/google/callback?code=code-1&state=state-1", nil))
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
@@ -222,7 +222,7 @@ func TestMeReturnsAuthenticatedUser(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -242,7 +242,7 @@ func TestMeWithoutSessionReturnsUnauthorized(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil))
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
@@ -258,7 +258,7 @@ func TestMeIncludesSortedRoles(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/me", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -282,7 +282,7 @@ func TestRolesMeReturnsGuestWithoutAuthentication(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/roles/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/roles/me", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -302,7 +302,7 @@ func TestRolesMeReturnsSortedRoles(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/roles/me", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/roles/me", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -323,7 +323,7 @@ func TestLogoutCallsService(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/auth/logout", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/auth/v1/logout", nil))
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNoContent)
@@ -344,7 +344,7 @@ func TestPasswordLoginReturnsAuthenticatedUser(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+	req := httptest.NewRequest(http.MethodPost, "/auth/v1/password/login",
 		strings.NewReader(`{"email":" aluno@utfpr.edu.br ","password":"senha-correta"}`))
 	mux.ServeHTTP(rec, req)
 
@@ -389,7 +389,7 @@ func TestPasswordLoginRejectsInvalidCredentialsGenerically(t *testing.T) {
 			mux, _ := newTestHandler(svc)
 
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+			req := httptest.NewRequest(http.MethodPost, "/auth/v1/password/login",
 				strings.NewReader(`{"email":"fantasma@utfpr.edu.br","password":"errada"}`))
 			mux.ServeHTTP(rec, req)
 
@@ -431,7 +431,7 @@ func TestPasswordLoginRejectsInvalidBody(t *testing.T) {
 			mux, _ := newTestHandler(svc)
 
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/auth/password/login", strings.NewReader(tc.body))
+			req := httptest.NewRequest(http.MethodPost, "/auth/v1/password/login", strings.NewReader(tc.body))
 			mux.ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusBadRequest {
@@ -452,7 +452,7 @@ func TestPasswordLoginDoesNotLeakInternalErrors(t *testing.T) {
 	mux, _ := newTestHandler(svc)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+	req := httptest.NewRequest(http.MethodPost, "/auth/v1/password/login",
 		strings.NewReader(`{"email":"aluno@utfpr.edu.br","password":"senha"}`))
 	mux.ServeHTTP(rec, req)
 
@@ -474,7 +474,7 @@ func TestPasswordLoginRouteHonorsPasswordEnabled(t *testing.T) {
 	handler.Register(mux)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/auth/password/login",
+	req := httptest.NewRequest(http.MethodPost, "/auth/v1/password/login",
 		strings.NewReader(`{"email":"aluno@utfpr.edu.br","password":"senha"}`))
 	mux.ServeHTTP(rec, req)
 
@@ -487,7 +487,7 @@ func TestCallbackRejectsProviderErrorQuery(t *testing.T) {
 	svc := &fakeService{}
 	mux, handler := newTestHandler(svc)
 
-	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?error=access_denied&state=state-1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/auth/v1/google/callback?error=access_denied&state=state-1", nil)
 	req.AddCookie(&http.Cookie{
 		Name:  handler.cfg.PendingCookieName,
 		Value: encodePending(domain.PendingLogin{Provider: "google", State: "state-1"}),
@@ -507,7 +507,7 @@ func TestCompleteErrorIsNotLeakedToClient(t *testing.T) {
 	svc := &fakeService{completeErr: errors.New("database exploded")}
 	mux, handler := newTestHandler(svc)
 
-	req := httptest.NewRequest(http.MethodGet, "/auth/google/callback?code=code-1&state=state-1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/auth/v1/google/callback?code=code-1&state=state-1", nil)
 	req.AddCookie(&http.Cookie{
 		Name:  handler.cfg.PendingCookieName,
 		Value: encodePending(domain.PendingLogin{Provider: "google", State: "state-1"}),
@@ -534,7 +534,7 @@ func TestPendingCookieHonorsConfig(t *testing.T) {
 	})
 
 	rec := httptest.NewRecorder()
-	handler.login(rec, httptest.NewRequest(http.MethodGet, "/auth/google/login", nil))
+	handler.login(rec, httptest.NewRequest(http.MethodGet, "/auth/v1/google/login", nil))
 
 	cookie := findCookie(t, rec, handler.cfg.PendingCookieName)
 	if !cookie.Secure {

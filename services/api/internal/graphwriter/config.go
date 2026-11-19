@@ -210,7 +210,7 @@ func (c Config) Validate() error {
 }
 
 // ReconcileGraphResolved devolve o grafo alvo da reconciliação: RECONCILE_GRAPH
-// quando definido, ou o SEARCH_GRAPH consumido pelo GET /search.
+// quando definido, ou o SEARCH_GRAPH consumido pelo GET /search/v1.
 func (c Config) ReconcileGraphResolved() string {
 	if strings.TrimSpace(c.ReconcileGraph) != "" {
 		return c.ReconcileGraph

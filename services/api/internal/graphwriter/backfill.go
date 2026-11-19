@@ -16,7 +16,7 @@ const (
 	// recriado à vontade durante a validação.
 	BackfillTestGraph = "urn:bussola:test-search"
 
-	// BackfillProductionGraph é o grafo consumido por GET /search. O backfill
+	// BackfillProductionGraph é o grafo consumido por GET /search/v1. O backfill
 	// só deve apontar para ele depois de validar o resultado no grafo de teste
 	// (fixture data/examples/search.ttl + integration_test.go).
 	BackfillProductionGraph = "urn:bussola:search"

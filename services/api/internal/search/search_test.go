@@ -40,7 +40,7 @@ func TestModuleServesEmptySearch(t *testing.T) {
 	module.Register(mux)
 
 	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/search", nil)
+	request := httptest.NewRequest(http.MethodGet, "/search/v1", nil)
 	mux.ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusOK {

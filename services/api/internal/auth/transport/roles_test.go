@@ -200,9 +200,9 @@ func TestAdminRoleEndpointsRequireAuthentication(t *testing.T) {
 		path   string
 		body   string
 	}{
-		{method: http.MethodGet, path: "/auth/admin/roles?user_id=" + roleTargetID.String()},
-		{method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"admin"}`},
-		{method: http.MethodPost, path: "/auth/admin/roles/revoke", body: `{"user_id":"` + roleTargetID.String() + `","role":"student"}`},
+		{method: http.MethodGet, path: "/auth/v1/admin/roles?user_id=" + roleTargetID.String()},
+		{method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"admin"}`},
+		{method: http.MethodPost, path: "/auth/v1/admin/roles/revoke", body: `{"user_id":"` + roleTargetID.String() + `","role":"student"}`},
 	}
 
 	for _, tc := range cases {
@@ -233,9 +233,9 @@ func TestAdminRoleEndpointsRequireAdmin(t *testing.T) {
 		path   string
 		body   string
 	}{
-		{method: http.MethodGet, path: "/auth/admin/roles?user_id=" + roleTargetID.String()},
-		{method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"admin"}`},
-		{method: http.MethodPost, path: "/auth/admin/roles/revoke", body: `{"user_id":"` + roleTargetID.String() + `","role":"student"}`},
+		{method: http.MethodGet, path: "/auth/v1/admin/roles?user_id=" + roleTargetID.String()},
+		{method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"admin"}`},
+		{method: http.MethodPost, path: "/auth/v1/admin/roles/revoke", body: `{"user_id":"` + roleTargetID.String() + `","role":"student"}`},
 	}
 
 	for _, tc := range cases {
@@ -251,7 +251,7 @@ func TestAdminRoleEndpointsRequireAdmin(t *testing.T) {
 func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	_, authz, mux := rolesFixture(t, rbac.RoleProfessor)
 
-	rec := doRoleRequest(t, mux, http.MethodGet, "/auth/admin/roles?user_id="+roleTargetID.String(), "")
+	rec := doRoleRequest(t, mux, http.MethodGet, "/auth/v1/admin/roles?user_id="+roleTargetID.String(), "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("listar: status = %d, want %d; body=%s", rec.Code, http.StatusOK, rec.Body.String())
 	}
@@ -263,7 +263,7 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 
 	// grant tcc-professor garante professor (já presente) e acumula com admin.
 	for _, role := range []string{rbac.RoleTCCProfessor, rbac.RoleCoordinator, rbac.RoleAdmin} {
-		rec = doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/grant",
+		rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/grant",
 			`{"user_id":"`+roleTargetID.String()+`","role":"`+role+`"}`)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("grant %s: status = %d, want %d; body=%s", role, rec.Code, http.StatusOK, rec.Body.String())
@@ -275,7 +275,7 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 
 	// Revogar professor com tcc-professor ativo retorna 400 e não altera nada.
 	before := authz.snapshot(roleTargetID.String())
-	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/revoke",
+	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"professor"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("revoke professor com tcc-professor: status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -283,7 +283,7 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	assertRoleSet(t, authz.snapshot(roleTargetID.String()), before...)
 
 	// Revogar tcc-professor mantém a base professor.
-	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/revoke",
+	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"tcc-professor"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("revoke tcc-professor: status = %d; body=%s", rec.Code, rec.Body.String())
@@ -292,7 +292,7 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 		rbac.RoleAdmin, rbac.RoleCoordinator, rbac.RoleProfessor)
 
 	// Sem outra base, revogar professor viola a última base.
-	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/revoke",
+	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"professor"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("revoke última base: status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -301,7 +301,7 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 		rbac.RoleAdmin, rbac.RoleCoordinator, rbac.RoleProfessor)
 
 	// Roles manuais podem ser revogadas livremente.
-	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/revoke",
+	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"coordinator"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("revoke coordinator: status = %d; body=%s", rec.Code, rec.Body.String())
@@ -314,7 +314,7 @@ func TestGrantTCCProfessorImpliesProfessor(t *testing.T) {
 	// grouping policy professor sem remover a base existente.
 	_, authz, mux := rolesFixture(t, rbac.RoleStudent)
 
-	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/grant",
+	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/grant",
 		`{"user_id":"`+roleTargetID.String()+`","role":"tcc-professor"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
@@ -330,14 +330,14 @@ func TestGrantTCCProfessorImpliesProfessor(t *testing.T) {
 func TestRevokeBaseRoleAllowedWhenOtherBaseRemains(t *testing.T) {
 	_, authz, mux := rolesFixture(t, rbac.RoleStudent, rbac.RoleProfessor)
 
-	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/revoke",
+	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"student"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("revoke student com professor restante: status = %d; body=%s", rec.Code, rec.Body.String())
 	}
 	assertRoleSet(t, authz.snapshot(roleTargetID.String()), rbac.RoleProfessor)
 
-	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/admin/roles/revoke",
+	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"professor"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("revoke última base: status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -356,18 +356,18 @@ func TestAdminRoleEndpointsValidateInput(t *testing.T) {
 		body       string
 		wantStatus int
 	}{
-		{name: "list missing user_id", method: http.MethodGet, path: "/auth/admin/roles", wantStatus: http.StatusBadRequest},
-		{name: "list invalid user_id", method: http.MethodGet, path: "/auth/admin/roles?user_id=nao-e-uuid", wantStatus: http.StatusBadRequest},
-		{name: "list unknown user", method: http.MethodGet, path: "/auth/admin/roles?user_id=" + roleGhostID.String(), wantStatus: http.StatusNotFound},
-		{name: "grant malformed json", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{`, wantStatus: http.StatusBadRequest},
-		{name: "grant trailing data", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"admin"}x`, wantStatus: http.StatusBadRequest},
-		{name: "grant invalid user_id", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"nao-e-uuid","role":"admin"}`, wantStatus: http.StatusBadRequest},
-		{name: "grant unknown user", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleGhostID.String() + `","role":"admin"}`, wantStatus: http.StatusNotFound},
-		{name: "grant missing role", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `"}`, wantStatus: http.StatusBadRequest},
-		{name: "grant guest", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"guest"}`, wantStatus: http.StatusBadRequest},
-		{name: "grant unknown role", method: http.MethodPost, path: "/auth/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"superuser"}`, wantStatus: http.StatusBadRequest},
-		{name: "revoke unknown user", method: http.MethodPost, path: "/auth/admin/roles/revoke", body: `{"user_id":"` + roleGhostID.String() + `","role":"student"}`, wantStatus: http.StatusNotFound},
-		{name: "revoke unknown role", method: http.MethodPost, path: "/auth/admin/roles/revoke", body: `{"user_id":"` + roleTargetID.String() + `","role":"superuser"}`, wantStatus: http.StatusBadRequest},
+		{name: "list missing user_id", method: http.MethodGet, path: "/auth/v1/admin/roles", wantStatus: http.StatusBadRequest},
+		{name: "list invalid user_id", method: http.MethodGet, path: "/auth/v1/admin/roles?user_id=nao-e-uuid", wantStatus: http.StatusBadRequest},
+		{name: "list unknown user", method: http.MethodGet, path: "/auth/v1/admin/roles?user_id=" + roleGhostID.String(), wantStatus: http.StatusNotFound},
+		{name: "grant malformed json", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{`, wantStatus: http.StatusBadRequest},
+		{name: "grant trailing data", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"admin"}x`, wantStatus: http.StatusBadRequest},
+		{name: "grant invalid user_id", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"nao-e-uuid","role":"admin"}`, wantStatus: http.StatusBadRequest},
+		{name: "grant unknown user", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleGhostID.String() + `","role":"admin"}`, wantStatus: http.StatusNotFound},
+		{name: "grant missing role", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `"}`, wantStatus: http.StatusBadRequest},
+		{name: "grant guest", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"guest"}`, wantStatus: http.StatusBadRequest},
+		{name: "grant unknown role", method: http.MethodPost, path: "/auth/v1/admin/roles/grant", body: `{"user_id":"` + roleTargetID.String() + `","role":"superuser"}`, wantStatus: http.StatusBadRequest},
+		{name: "revoke unknown user", method: http.MethodPost, path: "/auth/v1/admin/roles/revoke", body: `{"user_id":"` + roleGhostID.String() + `","role":"student"}`, wantStatus: http.StatusNotFound},
+		{name: "revoke unknown role", method: http.MethodPost, path: "/auth/v1/admin/roles/revoke", body: `{"user_id":"` + roleTargetID.String() + `","role":"superuser"}`, wantStatus: http.StatusBadRequest},
 	}
 
 	for _, tc := range cases {

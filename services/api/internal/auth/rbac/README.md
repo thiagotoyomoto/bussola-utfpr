@@ -50,7 +50,7 @@ No login (OIDC ou senha local), `BaseRoleForEmail` normaliza o e-mail com
 
 `EnsureBaseRole` garante a base e remove a base oposta (`student` ↔
 `professor`); roles manuais nunca são tocadas. `tcc-professor`, `coordinator` e
-`admin` são concedidas manualmente via `/auth/admin/roles/*` (exigem `admin`).
+`admin` são concedidas manualmente via `/auth/v1/admin/roles/*` (exigem `admin`).
 
 Invariantes da gestão manual:
 
@@ -64,8 +64,8 @@ Invariantes da gestão manual:
 
 `transport.RequireRole(role)` reutiliza o `authenticate` (Bearer antes de
 sessão) e devolve `401` sem autenticação ou `403` sem a role. Ele é aplicado
-somente aos endpoints `/auth/admin/roles/*`. As rotas de `registry`, `lattes`,
-`search` e `/auth/admin/api-key*` permanecem sem `Enforce`, preservando o
+somente aos endpoints `/auth/v1/admin/roles/*`. As rotas de `registry`, `lattes`,
+`search` e `/auth/v1/admin/api-key*` permanecem sem `Enforce`, preservando o
 comportamento anterior. O helper é o ponto de evolução para uma matriz
 `p, role, obj, act` futura.
 
@@ -134,7 +134,7 @@ normalização ocorre apenas no limite Go ↔ banco.
 
 ## Bootstrap do primeiro `admin`
 
-Em banco zerado ninguém consegue chamar os endpoints `/auth/admin/roles/*`.
+Em banco zerado ninguém consegue chamar os endpoints `/auth/v1/admin/roles/*`.
 `AUTH_ADMIN_EMAILS` (lista separada por vírgula) é lida no boot de `cmd/api` e,
 para cada e-mail **já existente** em `auth.users`, garante `g, <auth.users.id>, admin` de
 forma idempotente. E-mails ausentes apenas aparecem no log: o bootstrap nunca

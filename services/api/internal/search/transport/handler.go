@@ -46,10 +46,10 @@ func NewHandler(svc Service, defaultPageSize int) *Handler {
 
 // Register registra as rotas do módulo no mux informado.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /search", h.Search)
+	mux.HandleFunc("GET /search/v1", h.Search)
 }
 
-// Search atende GET /search. O parse dos parâmetros é estrito: parâmetros
+// Search atende GET /search/v1. O parse dos parâmetros é estrito: parâmetros
 // repetidos (exceto knowledge_area) devolvem 400 e parâmetros desconhecidos são
 // ignorados. A validação de UUIDs, booleano e paginação é delegada ao caso de
 // uso, que devolve domain.ErrInvalidInput.
