@@ -199,9 +199,9 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	missing := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-dddddddddddd")
 
 	body := resultsJSON(t,
-		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", institution, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
-		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", institution, "UTFPR", areaB, "Ciência da Computação", "exatas/comp"),
-		detailsRow(professorA, "Maria Silva", otherUnit, "Campus Curitiba", institution, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
+		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
+		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp"),
+		detailsRow(professorA, "Maria Silva", otherUnit, "Campus Curitiba", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
 		sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
 			"name":        literalBinding("Maria Silva"),
@@ -250,7 +250,7 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if maria.Organizations[0].ID != unit || maria.Organizations[0].Name != "Departamento de Informática" {
 		t.Fatalf("primeira organização inesperada: %+v", maria.Organizations[0])
 	}
-	if maria.Organizations[0].InstitutionID != institution || maria.Organizations[0].InstitutionName != "UTFPR" {
+	if maria.Organizations[0].InstitutionID != organization || maria.Organizations[0].InstitutionName != "UTFPR" {
 		t.Fatalf("instituição inesperada: %+v", maria.Organizations[0])
 	}
 	if maria.Organizations[1].ID != otherUnit {
@@ -336,7 +336,7 @@ func TestDecodeDetailsMalformed(t *testing.T) {
 		{name: "instituição inválida", body: resultsJSON(t, sparqlRow{
 			"professor":    uriBinding(entityIRI(entityProfessor, professorA)),
 			"organization": uriBinding(entityIRI(entityOrganizationalUnit, unit)),
-			"institution":  uriBinding("urn:bussola:organizational-unit:" + institution.String()),
+			"institution":  uriBinding("urn:bussola:organizational-unit:" + organization.String()),
 		})},
 		{name: "área inválida", body: resultsJSON(t, sparqlRow{
 			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
@@ -362,6 +362,41 @@ func TestDecodeDetailsEmptyResponse(t *testing.T) {
 	}
 	if len(items[0].Organizations) != 0 || len(items[0].KnowledgeAreas) != 0 {
 		t.Fatalf("listas deveriam ser vazias: %+v", items[0])
+	}
+}
+
+func TestDecodeFilterEntitiesMalformed(t *testing.T) {
+	filters := domain.Filters{KnowledgeAreas: []uuid.UUID{areaA}}
+
+	if _, err := decodeFilterEntities(resultsJSON(t, sparqlRow{
+		"label": literalBinding("Sem entidade"),
+	}), filters); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+	}
+
+	if _, err := decodeFilterEntities(resultsJSON(t, sparqlRow{
+		"entity": uriBinding("urn:bussola:professor:" + professorA.String()),
+		"label":  literalBinding("Tipo errado"),
+	}), filters); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+	}
+}
+
+func TestDecodeFilterLinksMalformed(t *testing.T) {
+	from := []string{entityKnowledgeArea}
+	to := []string{entityKnowledgeArea}
+
+	if _, err := decodeFilterLinks(resultsJSON(t, sparqlRow{
+		"selectedArea": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+	}), "area", "selectedArea", domain.FilterLinkBroader, from, to); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+	}
+
+	if _, err := decodeFilterLinks(resultsJSON(t, sparqlRow{
+		"area":         uriBinding(entityIRI(entityKnowledgeArea, areaA)),
+		"selectedArea": uriBinding("urn:bussola:professor:" + professorA.String()),
+	}), "area", "selectedArea", domain.FilterLinkBroader, from, to); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
 	}
 }
 

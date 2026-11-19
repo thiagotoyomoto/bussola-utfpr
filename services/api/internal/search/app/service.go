@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"br.edu.utfpr.bussola/api/internal/graph_events"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
@@ -15,7 +14,9 @@ const (
 	defaultPageSize    = 20
 	defaultPageSizeMax = 100
 
-	maxKnowledgeAreas = 20
+	maxKnowledgeAreas      = 20
+	maxOrganizations       = 20
+	maxOrganizationalUnits = 20
 )
 
 type Config struct {
@@ -24,13 +25,12 @@ type Config struct {
 }
 
 type SearchInput struct {
-	Name           string
-	KnowledgeAreas []string
-	Available      string
-	Institution    string
-	Organization   string
-	Page           string
-	PageSize       string
+	KnowledgeAreas      []string
+	Available           string
+	Organizations       []string
+	OrganizationalUnits []string
+	Page                string
+	PageSize            string
 }
 
 type Service struct {
@@ -76,11 +76,38 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 	return result, nil
 }
 
-func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) {
-	filters := domain.Filters{
-
-		Name: graph_events.NormalizePersonName(input.Name),
+func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Result, error) {
+	filters, page, err := s.build(input)
+	if err != nil {
+		return domain.Result{}, err
 	}
+
+	result, err := s.graph.SearchProfessors(ctx, filters, page)
+	if err != nil {
+		return domain.Result{}, err
+	}
+	if result.Items == nil {
+		result.Items = []domain.Professor{}
+	}
+
+	if hasEntityFilters(filters) {
+		filterGraph, err := s.graph.ResolveFilterGraph(ctx, filters, result.Items)
+		if err != nil {
+			return domain.Result{}, err
+		}
+		result.FilterGraph = filterGraph
+	}
+	return result, nil
+}
+
+func hasEntityFilters(filters domain.Filters) bool {
+	return len(filters.KnowledgeAreas) > 0 ||
+		len(filters.Organization) > 0 ||
+		len(filters.OrganizationalUnits) > 0
+}
+
+func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) {
+	filters := domain.Filters{}
 
 	if len(input.KnowledgeAreas) > maxKnowledgeAreas {
 		return domain.Filters{}, domain.Page{}, fmt.Errorf(
@@ -105,20 +132,38 @@ func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) 
 	}
 	filters.Available = available
 
-	if input.Institution != "" {
-		id, err := parseUUID("institution", input.Institution)
-		if err != nil {
-			return domain.Filters{}, domain.Page{}, err
+	if len(input.Organizations) > maxOrganizations {
+		return domain.Filters{}, domain.Page{}, fmt.Errorf(
+			"%w: organization aceita no máximo %d valores",
+			domain.ErrInvalidInput, maxOrganizations,
+		)
+	}
+	if len(input.Organizations) > 0 {
+		filters.Organization = make([]uuid.UUID, 0, len(input.Organizations))
+		for _, raw := range input.Organizations {
+			id, err := parseUUID("organization", raw)
+			if err != nil {
+				return domain.Filters{}, domain.Page{}, err
+			}
+			filters.Organization = append(filters.Organization, id)
 		}
-		filters.Institution = &id
 	}
 
-	if input.Organization != "" {
-		id, err := parseUUID("organization", input.Organization)
-		if err != nil {
-			return domain.Filters{}, domain.Page{}, err
+	if len(input.OrganizationalUnits) > maxOrganizationalUnits {
+		return domain.Filters{}, domain.Page{}, fmt.Errorf(
+			"%w: organizational_unit aceita no máximo %d valores",
+			domain.ErrInvalidInput, maxOrganizationalUnits,
+		)
+	}
+	if len(input.OrganizationalUnits) > 0 {
+		filters.OrganizationalUnits = make([]uuid.UUID, 0, len(input.OrganizationalUnits))
+		for _, raw := range input.OrganizationalUnits {
+			id, err := parseUUID("organizational_unit", raw)
+			if err != nil {
+				return domain.Filters{}, domain.Page{}, err
+			}
+			filters.OrganizationalUnits = append(filters.OrganizationalUnits, id)
 		}
-		filters.Organization = &id
 	}
 
 	page, err := s.parsePage(input.Page, input.PageSize)

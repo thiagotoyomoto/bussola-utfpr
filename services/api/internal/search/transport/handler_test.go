@@ -1,18 +1,17 @@
 package transport_test
 
 import (
-	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -22,12 +21,14 @@ import (
 )
 
 var (
-	testAreaA        = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-111111111111")
-	testAreaB        = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-222222222222")
-	testInstitution  = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000001")
-	testOrganization = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb")
-	testProfessor    = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60")
-	testProfessor2   = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-0a1b2c3d4e5f")
+	testAreaA               = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-111111111111")
+	testAreaB               = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-222222222222")
+	testOrganization        = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000001")
+	testOrganizationB       = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000002")
+	testOrganizationalUnit  = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb")
+	testOrganizationalUnitB = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa")
+	testProfessor           = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60")
+	testProfessor2          = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-0a1b2c3d4e5f")
 )
 
 type fakeGraph struct {
@@ -36,6 +37,9 @@ type fakeGraph struct {
 	page    domain.Page
 	result  domain.Result
 	err     error
+
+	filterResult domain.FilterGraph
+	filterErr    error
 }
 
 func (f *fakeGraph) SearchProfessors(_ context.Context, filters domain.Filters, page domain.Page) (domain.Result, error) {
@@ -46,6 +50,14 @@ func (f *fakeGraph) SearchProfessors(_ context.Context, filters domain.Filters, 
 		return domain.Result{}, f.err
 	}
 	return f.result, nil
+}
+
+func (f *fakeGraph) ResolveFilterGraph(_ context.Context, filters domain.Filters, _ []domain.Professor) (domain.FilterGraph, error) {
+	f.filters = filters
+	if f.filterErr != nil {
+		return domain.FilterGraph{}, f.filterErr
+	}
+	return f.filterResult, nil
 }
 
 func defaultAppConfig() app.Config {
@@ -101,12 +113,13 @@ func TestSearchParsesAllFilters(t *testing.T) {
 	mux := newMux(graph, defaultAppConfig(), 20)
 
 	query := url.Values{}
-	query.Set("name", "  JOÃO   da Silva ")
 	query.Add("knowledge_area", testAreaA.String())
 	query.Add("knowledge_area", testAreaB.String())
 	query.Set("available", "true")
-	query.Set("institution", testInstitution.String())
-	query.Set("organization", testOrganization.String())
+	query.Add("organization", testOrganization.String())
+	query.Add("organization", testOrganizationB.String())
+	query.Add("organizational_unit", testOrganizationalUnit.String())
+	query.Add("organizational_unit", testOrganizationalUnitB.String())
 	query.Set("page", "2")
 	query.Set("page_size", "50")
 	query.Set("parametro_desconhecido", "ignorado")
@@ -119,9 +132,6 @@ func TestSearchParsesAllFilters(t *testing.T) {
 	if graph.calls != 1 {
 		t.Fatalf("Graph chamado %d vez(es), esperado 1", graph.calls)
 	}
-	if graph.filters.Name != "joao da silva" {
-		t.Errorf("filters.Name = %q, esperado %q", graph.filters.Name, "joao da silva")
-	}
 	if len(graph.filters.KnowledgeAreas) != 2 ||
 		graph.filters.KnowledgeAreas[0] != testAreaA ||
 		graph.filters.KnowledgeAreas[1] != testAreaB {
@@ -130,11 +140,15 @@ func TestSearchParsesAllFilters(t *testing.T) {
 	if graph.filters.Available == nil || !*graph.filters.Available {
 		t.Errorf("filters.Available = %v, esperado true", graph.filters.Available)
 	}
-	if graph.filters.Institution == nil || *graph.filters.Institution != testInstitution {
-		t.Errorf("filters.Institution = %v, esperado %s", graph.filters.Institution, testInstitution)
+	if len(graph.filters.Organization) != 2 ||
+		graph.filters.Organization[0] != testOrganization ||
+		graph.filters.Organization[1] != testOrganizationB {
+		t.Errorf("filters.Organization = %v", graph.filters.Organization)
 	}
-	if graph.filters.Organization == nil || *graph.filters.Organization != testOrganization {
-		t.Errorf("filters.Organization = %v, esperado %s", graph.filters.Organization, testOrganization)
+	if len(graph.filters.OrganizationalUnits) != 2 ||
+		graph.filters.OrganizationalUnits[0] != testOrganizationalUnit ||
+		graph.filters.OrganizationalUnits[1] != testOrganizationalUnitB {
+		t.Errorf("filters.OrganizationalUnits = %v", graph.filters.OrganizationalUnits)
 	}
 	if graph.page != (domain.Page{Page: 2, PageSize: 50}) {
 		t.Errorf("page = %+v, esperado {2 50}", graph.page)
@@ -156,24 +170,9 @@ func TestSearchRejectsRepeatedNonRepeatableParams(t *testing.T) {
 		field string
 	}{
 		{
-			name:  "name",
-			query: url.Values{"name": {"maria", "joao"}},
-			field: "name",
-		},
-		{
 			name:  "available",
 			query: url.Values{"available": {"true", "false"}},
 			field: "available",
-		},
-		{
-			name:  "institution",
-			query: url.Values{"institution": {testInstitution.String(), testOrganization.String()}},
-			field: "institution",
-		},
-		{
-			name:  "organization",
-			query: url.Values{"organization": {testOrganization.String(), testInstitution.String()}},
-			field: "organization",
 		},
 		{
 			name:  "page",
@@ -211,6 +210,14 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 	for index := 0; index < 21; index++ {
 		tooManyAreas.Add("knowledge_area", testAreaA.String())
 	}
+	tooManyUnits := make(url.Values)
+	for index := 0; index < 21; index++ {
+		tooManyUnits.Add("organizational_unit", testOrganizationalUnit.String())
+	}
+	tooManyOrgs := make(url.Values)
+	for index := 0; index < 21; index++ {
+		tooManyOrgs.Add("organization", testOrganization.String())
+	}
 
 	tests := []struct {
 		name  string
@@ -238,14 +245,44 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 			field: "knowledge_area",
 		},
 		{
-			name:  "institution inválida",
-			query: url.Values{"institution": {"utfpr"}},
-			field: "institution",
+			name:  "organization inválida",
+			query: url.Values{"organization": {"utfpr"}},
+			field: "organization",
 		},
 		{
-			name:  "organization inválida",
-			query: url.Values{"organization": {"urn:bussola:organizational-unit:" + testOrganization.String()}},
+			name:  "organization com IRI",
+			query: url.Values{"organization": {"urn:bussola:organization:" + testOrganization.String()}},
 			field: "organization",
+		},
+		{
+			name:  "organization vazia",
+			query: url.Values{"organization": {""}},
+			field: "organization",
+		},
+		{
+			name:  "uma das organizations inválida",
+			query: url.Values{"organization": {testOrganization.String(), "invalido"}},
+			field: "organization",
+		},
+		{
+			name:  "excesso de organization",
+			query: tooManyOrgs,
+			field: "organization",
+		},
+		{
+			name:  "organizational_unit inválida",
+			query: url.Values{"organizational_unit": {"departamento"}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "organizational_unit com IRI",
+			query: url.Values{"organizational_unit": {"urn:bussola:organizational-unit:" + testOrganizationalUnit.String()}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "excesso de organizational_unit",
+			query: tooManyUnits,
+			field: "organizational_unit",
 		},
 		{
 			name:  "available não booleano",
@@ -370,9 +407,9 @@ func TestSearchSerializesProfessors(t *testing.T) {
 				ID:   testProfessor,
 				Name: "Maria Silva",
 				Organizations: []domain.Organization{{
-					ID:              testOrganization,
+					ID:              testOrganizationalUnit,
 					Name:            "Departamento de Informática",
-					InstitutionID:   testInstitution,
+					InstitutionID:   testOrganization,
 					InstitutionName: "Universidade Tecnológica Federal do Paraná",
 				}},
 				KnowledgeAreas: []domain.KnowledgeArea{{
@@ -439,9 +476,9 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	if len(organizations) != 1 {
 		t.Fatalf("len(organizations) = %d, esperado 1", len(organizations))
 	}
-	if organizations[0].ID != testOrganization.String() ||
+	if organizations[0].ID != testOrganizationalUnit.String() ||
 		organizations[0].Name != "Departamento de Informática" ||
-		organizations[0].InstitutionID != testInstitution.String() ||
+		organizations[0].InstitutionID != testOrganization.String() ||
 		organizations[0].InstitutionName != "Universidade Tecnológica Federal do Paraná" {
 		t.Errorf("organization = %+v", organizations[0])
 	}
@@ -482,25 +519,15 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 }
 
-func TestSearchTruncatesNameTo200Runes(t *testing.T) {
-	graph := &fakeGraph{result: domain.Result{Total: 0}}
-	mux := newMux(graph, defaultAppConfig(), 20)
-
-	query := url.Values{"name": {strings.Repeat("á", 250)}}
-	recorder := doGet(t, mux, "/search/v1?"+query.Encode())
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, esperado 200", recorder.Code)
-	}
-	if got := utf8.RuneCountInString(graph.filters.Name); got != 200 {
-		t.Fatalf("len(filters.Name) = %d runas, esperado 200", got)
-	}
-}
-
 type failingService struct {
 	err error
 }
 
 func (s failingService) Search(context.Context, app.SearchInput) (domain.Result, error) {
+	return domain.Result{}, s.err
+}
+
+func (s failingService) SearchGraph(context.Context, app.SearchInput) (domain.Result, error) {
 	return domain.Result{}, s.err
 }
 
@@ -578,5 +605,328 @@ func TestSearchRejectsNonGetMethod(t *testing.T) {
 	}
 	if message := decodeErrorMessage(t, recorder); message == "" {
 		t.Fatal("corpo de erro sem campo error")
+	}
+
+	recorder = httptest.NewRecorder()
+	request = httptest.NewRequest(http.MethodPost, "/search/v1/graph", nil)
+	handler.SearchGraph(recorder, request)
+
+	if recorder.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("graph status = %d, esperado 405", recorder.Code)
+	}
+	if message := decodeErrorMessage(t, recorder); message == "" {
+		t.Fatal("corpo de erro do graph sem campo error")
+	}
+}
+
+type graphBody struct {
+	Metadata struct {
+		Total    int `json:"total"`
+		Page     int `json:"page"`
+		PageSize int `json:"page_size"`
+	} `json:"metadata"`
+	Data struct {
+		Nodes []map[string]json.RawMessage `json:"nodes"`
+		Edges []map[string]json.RawMessage `json:"edges"`
+	} `json:"data"`
+}
+
+func decodeGraphBody(t *testing.T, recorder *httptest.ResponseRecorder) graphBody {
+	t.Helper()
+	var body graphBody
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("JSON de grafo inválido (%q): %v", recorder.Body.String(), err)
+	}
+	return body
+}
+
+func rawString(t *testing.T, item map[string]json.RawMessage, key string) string {
+	t.Helper()
+	raw, ok := item[key]
+	if !ok {
+		t.Fatalf("chave %q ausente em %v", key, item)
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		t.Fatalf("chave %q não é string (%s): %v", key, string(raw), err)
+	}
+	return value
+}
+
+func TestListRouteMatchesRoot(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Total: 0}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	for _, target := range []string{"/search/v1", "/search/v1/", "/search/v1/list"} {
+		recorder := doGet(t, mux, target)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s status = %d, esperado 200 (corpo: %s)", target, recorder.Code, recorder.Body.String())
+		}
+		body := decodeSearchBody(t, recorder)
+		if body.Data == nil {
+			t.Fatalf("%s data = null, esperado []", target)
+		}
+	}
+}
+
+func TestGraphReturnsNodesAndEdges(t *testing.T) {
+	available := true
+	maxStudents := 2
+	graph := &fakeGraph{result: domain.Result{
+		Total: 2,
+		Items: []domain.Professor{
+			{
+				ID:   testProfessor,
+				Name: "Maria Silva",
+				Organizations: []domain.Organization{
+					{
+						ID:              testOrganizationalUnit,
+						Name:            "Departamento de Informática",
+						InstitutionID:   testOrganization,
+						InstitutionName: "UTFPR",
+					},
+					{
+						ID:              testOrganizationalUnitB,
+						Name:            "Campus Curitiba",
+						InstitutionID:   testOrganization,
+						InstitutionName: "UTFPR",
+					},
+				},
+				KnowledgeAreas: []domain.KnowledgeArea{{
+					ID:   testAreaA,
+					Name: "Engenharia de Software",
+					Path: "exatas/comp/eng",
+				}},
+				Available:   &available,
+				MaxStudents: &maxStudents,
+				LattesURL:   "http://lattes.cnpq.br/1234567890123456",
+			},
+			{
+				ID:   testProfessor2,
+				Name: "João Souza",
+				Organizations: []domain.Organization{{
+					ID:              testOrganizationalUnit,
+					Name:            "Departamento de Informática",
+					InstitutionID:   testOrganization,
+					InstitutionName: "UTFPR",
+				}},
+				KnowledgeAreas: []domain.KnowledgeArea{{
+					ID:   testAreaA,
+					Name: "Engenharia de Software",
+					Path: "exatas/comp/eng",
+				}},
+			},
+		},
+	}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	recorder := doGet(t, mux, "/search/v1/graph")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200 (corpo: %s)", recorder.Code, recorder.Body.String())
+	}
+
+	body := decodeGraphBody(t, recorder)
+	if body.Metadata.Total != 2 {
+		t.Fatalf("metadata.total = %d, esperado 2", body.Metadata.Total)
+	}
+	if body.Data.Nodes == nil || body.Data.Edges == nil {
+		t.Fatal("nodes ou edges nulos, esperado []")
+	}
+
+	nodesByID := make(map[string]map[string]json.RawMessage, len(body.Data.Nodes))
+	for _, node := range body.Data.Nodes {
+		nodesByID[rawString(t, node, "id")] = node
+	}
+	if len(nodesByID) != len(body.Data.Nodes) {
+		t.Fatal("ids de nós duplicados")
+	}
+	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área = 6.
+	if len(body.Data.Nodes) != 6 {
+		t.Fatalf("len(nodes) = %d, esperado 6 (%s)", len(body.Data.Nodes), recorder.Body.String())
+	}
+
+	professor := nodesByID[testProfessor.String()]
+	if got := rawString(t, professor, "type"); got != "professor" {
+		t.Errorf("nó professor type = %q", got)
+	}
+	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id"} {
+		if _, ok := professor[forbidden]; ok {
+			t.Errorf("nó professor contém FK %q", forbidden)
+		}
+	}
+
+	unit := nodesByID[testOrganizationalUnit.String()]
+	if got := rawString(t, unit, "type"); got != "organizational_unit" {
+		t.Errorf("nó unidade type = %q", got)
+	}
+	for _, forbidden := range []string{"institution_id", "organization_id"} {
+		if _, ok := unit[forbidden]; ok {
+			t.Errorf("nó unidade contém FK %q", forbidden)
+		}
+	}
+
+	institution := nodesByID[testOrganization.String()]
+	if got := rawString(t, institution, "type"); got != "organization" {
+		t.Errorf("nó organização type = %q", got)
+	}
+
+	area := nodesByID[testAreaA.String()]
+	if got := rawString(t, area, "type"); got != "knowledge_area" {
+		t.Errorf("nó área type = %q", got)
+	}
+
+	wantEdges := map[string]string{
+		testProfessor.String() + "-" + testOrganizationalUnit.String():     "facultyMemberIn",
+		testProfessor.String() + "-" + testOrganizationalUnitB.String():    "facultyMemberIn",
+		testOrganizationalUnit.String() + "-" + testOrganization.String():  "organizationalUnitOf",
+		testOrganizationalUnitB.String() + "-" + testOrganization.String(): "organizationalUnitOf",
+		testProfessor.String() + "-" + testAreaA.String():                  "hasKnowledgeArea",
+		testProfessor2.String() + "-" + testOrganizationalUnit.String():    "facultyMemberIn",
+		testProfessor2.String() + "-" + testAreaA.String():                 "hasKnowledgeArea",
+	}
+
+	if len(body.Data.Edges) != len(wantEdges) {
+		t.Fatalf("len(edges) = %d, esperado %d (%s)", len(body.Data.Edges), len(wantEdges), recorder.Body.String())
+	}
+	for _, edge := range body.Data.Edges {
+		id := rawString(t, edge, "id")
+		source := rawString(t, edge, "source")
+		target := rawString(t, edge, "target")
+		label := rawString(t, edge, "label")
+		if want, ok := wantEdges[id]; !ok {
+			t.Errorf("aresta inesperada %q (%s->%s %s)", id, source, target, label)
+			continue
+		} else if label != want {
+			t.Errorf("aresta %q label = %q, esperado %q", id, label, want)
+		}
+		if id != source+"-"+target {
+			t.Errorf("aresta id = %q, esperado %q", id, source+"-"+target)
+		}
+	}
+}
+
+func TestGraphReturnsEmptyArrays(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Total: 0}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	recorder := doGet(t, mux, "/search/v1/graph")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200", recorder.Code)
+	}
+	if !strings.Contains(recorder.Body.String(), `"nodes":[]`) || !strings.Contains(recorder.Body.String(), `"edges":[]`) {
+		t.Errorf("corpo = %s, esperado nodes:[] e edges:[]", recorder.Body.String())
+	}
+}
+
+func TestGraphSharesFiltersAndErrorsWithList(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Total: 0}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	recorder := doGet(t, mux, "/search/v1/graph?organization=nao-uuid")
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, esperado 400 (corpo: %s)", recorder.Code, recorder.Body.String())
+	}
+	if message := decodeErrorMessage(t, recorder); !strings.Contains(message, "organization") {
+		t.Errorf("mensagem = %q, esperado mencionar organization", message)
+	}
+	if graph.calls != 0 {
+		t.Fatalf("Graph chamado %d vez(es), esperado 0", graph.calls)
+	}
+}
+
+func TestGraphIncludesFilterNodesAndLinks(t *testing.T) {
+	unknownUnit := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-ffffffffffff")
+	graph := &fakeGraph{
+		result: domain.Result{
+			Total: 1,
+			Items: []domain.Professor{{
+				ID:   testProfessor,
+				Name: "Maria Silva",
+				Organizations: []domain.Organization{{
+					ID:              testOrganizationalUnit,
+					Name:            "Departamento de Informática",
+					InstitutionID:   testOrganization,
+					InstitutionName: "UTFPR",
+				}},
+				KnowledgeAreas: []domain.KnowledgeArea{{
+					ID:   testAreaA,
+					Name: "Engenharia de Software",
+					Path: "exatas/comp/eng",
+				}},
+			}},
+		},
+		filterResult: domain.FilterGraph{
+			Nodes: []domain.FilterNode{
+				{ID: testAreaA, Kind: domain.FilterNodeKnowledgeArea, Name: "Engenharia de Software", Path: "exatas/comp/eng"},
+				{ID: testAreaB, Kind: domain.FilterNodeKnowledgeArea, Name: "Ciência da Computação", Path: "exatas/comp"},
+				{ID: testOrganization, Kind: domain.FilterNodeOrganization, Name: "UTFPR"},
+				{ID: unknownUnit, Kind: domain.FilterNodeOrganizationalUnit},
+			},
+			Links: []domain.FilterLink{
+				{From: testAreaA, To: testAreaB, Label: "broader"},
+				{From: testOrganizationalUnit, To: testOrganization, Label: "organizationalUnitOf"},
+			},
+		},
+	}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	query := url.Values{}
+	query.Add("knowledge_area", testAreaB.String())
+	query.Add("organization", testOrganization.String())
+	query.Add("organizational_unit", unknownUnit.String())
+	recorder := doGet(t, mux, "/search/v1/graph?"+query.Encode())
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200 (corpo: %s)", recorder.Code, recorder.Body.String())
+	}
+
+	body := decodeGraphBody(t, recorder)
+	nodesByID := make(map[string]map[string]json.RawMessage, len(body.Data.Nodes))
+	for _, node := range body.Data.Nodes {
+		nodesByID[rawString(t, node, "id")] = node
+	}
+	if len(nodesByID) != len(body.Data.Nodes) {
+		t.Fatal("ids de nós duplicados")
+	}
+	// professor + unidade + organização + 2 áreas + unidade desconhecida = 6
+	// (área do filtro com mesmo ID da área da página não duplica).
+	if len(body.Data.Nodes) != 6 {
+		t.Fatalf("len(nodes) = %d, esperado 6", len(body.Data.Nodes))
+	}
+
+	area := nodesByID[testAreaB.String()]
+	if got := rawString(t, area, "type"); got != "knowledge_area" {
+		t.Errorf("nó área do filtro type = %q", got)
+	}
+	if got := rawString(t, area, "label"); got != "Ciência da Computação" {
+		t.Errorf("nó área do filtro label = %q", got)
+	}
+
+	unknown := nodesByID[unknownUnit.String()]
+	if got := rawString(t, unknown, "type"); got != "organizational_unit" {
+		t.Errorf("nó desconhecido type = %q", got)
+	}
+	if got := rawString(t, unknown, "label"); got != unknownUnit.String() {
+		t.Errorf("nó desconhecido label = %q, esperado fallback para o ID", got)
+	}
+
+	edgesByID := make(map[string]map[string]json.RawMessage, len(body.Data.Edges))
+	for _, edge := range body.Data.Edges {
+		edgesByID[rawString(t, edge, "id")] = edge
+	}
+	for id, wantLabel := range map[string]string{
+		testAreaA.String() + "-" + testAreaB.String():                     "broader",
+		testOrganizationalUnit.String() + "-" + testOrganization.String(): "organizationalUnitOf",
+	} {
+		edge, ok := edgesByID[id]
+		if !ok {
+			t.Errorf("aresta do filtro %q ausente", id)
+			continue
+		}
+		if got := rawString(t, edge, "label"); got != wantLabel {
+			t.Errorf("aresta %q label = %q, esperado %q", id, got, wantLabel)
+		}
+		if got := rawString(t, edge, "source") + "-" + rawString(t, edge, "target"); got != id {
+			t.Errorf("aresta id = %q inconsistente com source-target", id)
+		}
 	}
 }

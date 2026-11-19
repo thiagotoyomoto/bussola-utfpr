@@ -160,6 +160,76 @@ func (f *Fuseki) SearchProfessors(ctx context.Context, filters domain.Filters, p
 	return result, nil
 }
 
+func (f *Fuseki) ResolveFilterGraph(ctx context.Context, filters domain.Filters, professors []domain.Professor) (domain.FilterGraph, error) {
+	graph := domain.FilterGraph{}
+	if len(filters.KnowledgeAreas) == 0 && len(filters.Organization) == 0 && len(filters.OrganizationalUnits) == 0 {
+		return graph, nil
+	}
+
+	describeBody, err := f.execute(ctx, f.builder.FilterDescribeQuery(filters))
+	if err != nil {
+		return domain.FilterGraph{}, err
+	}
+	nodes, err := decodeFilterEntities(describeBody, filters)
+	if err != nil {
+		return domain.FilterGraph{}, err
+	}
+	graph.Nodes = nodes
+
+	areas, units := pageEntities(professors)
+
+	if len(filters.KnowledgeAreas) > 0 && len(areas) > 0 {
+		areaBody, err := f.execute(ctx, f.builder.FilterAreaLinksQuery(filters, areas))
+		if err != nil {
+			return domain.FilterGraph{}, err
+		}
+		links, err := decodeFilterLinks(areaBody, "area", "selectedArea", domain.FilterLinkBroader,
+			[]string{entityKnowledgeArea}, []string{entityKnowledgeArea})
+		if err != nil {
+			return domain.FilterGraph{}, err
+		}
+		graph.Links = append(graph.Links, links...)
+	}
+
+	if (len(filters.Organization) > 0 || len(filters.OrganizationalUnits) > 0) && len(units) > 0 {
+		unitBody, err := f.execute(ctx, f.builder.FilterUnitLinksQuery(filters, units))
+		if err != nil {
+			return domain.FilterGraph{}, err
+		}
+		links, err := decodeFilterLinks(unitBody, "unit", "selected", domain.FilterLinkOrganizationalUnitOf,
+			[]string{entityOrganizationalUnit, entityOrganization},
+			[]string{entityOrganization, entityOrganizationalUnit})
+		if err != nil {
+			return domain.FilterGraph{}, err
+		}
+		graph.Links = append(graph.Links, links...)
+	}
+
+	return graph, nil
+}
+
+func pageEntities(professors []domain.Professor) (areas, units []uuid.UUID) {
+	areaSeen := make(map[uuid.UUID]struct{})
+	unitSeen := make(map[uuid.UUID]struct{})
+	for _, professor := range professors {
+		for _, area := range professor.KnowledgeAreas {
+			if _, duplicate := areaSeen[area.ID]; duplicate {
+				continue
+			}
+			areaSeen[area.ID] = struct{}{}
+			areas = append(areas, area.ID)
+		}
+		for _, organization := range professor.Organizations {
+			if _, duplicate := unitSeen[organization.ID]; duplicate {
+				continue
+			}
+			unitSeen[organization.ID] = struct{}{}
+			units = append(units, organization.ID)
+		}
+	}
+	return areas, units
+}
+
 func (f *Fuseki) resolveTerms(ctx context.Context) ([]uuid.UUID, *uuid.UUID, error) {
 	if f.academicTerm != nil {
 		term := *f.academicTerm

@@ -13,11 +13,13 @@ import (
 )
 
 var (
-	testAreaA        = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-111111111111")
-	testAreaB        = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-222222222222")
-	testInstitution  = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000001")
-	testOrganization = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb")
-	testProfessor    = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60")
+	testAreaA               = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-111111111111")
+	testAreaB               = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-222222222222")
+	testOrganization        = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000001")
+	testOrganizationB       = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000002")
+	testOrganizationalUnit  = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb")
+	testOrganizationalUnitB = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa")
+	testProfessor           = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60")
 )
 
 type fakeGraph struct {
@@ -27,6 +29,11 @@ type fakeGraph struct {
 	page    domain.Page
 	result  domain.Result
 	err     error
+
+	filterCalls      int
+	filterProfessors []domain.Professor
+	filterResult     domain.FilterGraph
+	filterErr        error
 }
 
 func (f *fakeGraph) SearchProfessors(ctx context.Context, filters domain.Filters, page domain.Page) (domain.Result, error) {
@@ -40,10 +47,28 @@ func (f *fakeGraph) SearchProfessors(ctx context.Context, filters domain.Filters
 	return f.result, nil
 }
 
+func (f *fakeGraph) ResolveFilterGraph(_ context.Context, filters domain.Filters, professors []domain.Professor) (domain.FilterGraph, error) {
+	f.filterCalls++
+	f.filters = filters
+	f.filterProfessors = professors
+	if f.filterErr != nil {
+		return domain.FilterGraph{}, f.filterErr
+	}
+	return f.filterResult, nil
+}
+
 func TestServiceRejectsInvalidInputBeforeCallingGraph(t *testing.T) {
 	tooManyAreas := make([]string, maxKnowledgeAreas+1)
 	for index := range tooManyAreas {
 		tooManyAreas[index] = testAreaA.String()
+	}
+	tooManyUnits := make([]string, maxOrganizationalUnits+1)
+	for index := range tooManyUnits {
+		tooManyUnits[index] = testOrganizationalUnit.String()
+	}
+	tooManyOrgs := make([]string, maxOrganizations+1)
+	for index := range tooManyOrgs {
+		tooManyOrgs[index] = testOrganization.String()
 	}
 
 	tests := []struct {
@@ -87,29 +112,59 @@ func TestServiceRejectsInvalidInputBeforeCallingGraph(t *testing.T) {
 			field: "knowledge_area",
 		},
 		{
-			name:  "institution com IRI",
-			input: SearchInput{Institution: "urn:bussola:organization:" + testInstitution.String()},
-			field: "institution",
-		},
-		{
-			name:  "institution com slug",
-			input: SearchInput{Institution: "utfpr"},
-			field: "institution",
-		},
-		{
-			name:  "institution nula",
-			input: SearchInput{Institution: uuid.Nil.String()},
-			field: "institution",
-		},
-		{
 			name:  "organization com IRI",
-			input: SearchInput{Organization: "urn:bussola:organizational-unit:" + testOrganization.String()},
+			input: SearchInput{Organizations: []string{"urn:bussola:organization:" + testOrganization.String()}},
 			field: "organization",
 		},
 		{
-			name:  "organization com texto livre",
-			input: SearchInput{Organization: "departamento"},
+			name:  "organization com slug",
+			input: SearchInput{Organizations: []string{"utfpr"}},
 			field: "organization",
+		},
+		{
+			name:  "organization nula",
+			input: SearchInput{Organizations: []string{uuid.Nil.String()}},
+			field: "organization",
+		},
+		{
+			name:  "uma das organizations inválida",
+			input: SearchInput{Organizations: []string{testOrganization.String(), "invalido"}},
+			field: "organization",
+		},
+		{
+			name:  "excesso de organizations",
+			input: SearchInput{Organizations: tooManyOrgs},
+			field: "organization",
+		},
+		{
+			name:  "organizational_unit com IRI",
+			input: SearchInput{OrganizationalUnits: []string{"urn:bussola:organizational-unit:" + testOrganizationalUnit.String()}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "organizational_unit com texto livre",
+			input: SearchInput{OrganizationalUnits: []string{"departamento"}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "organizational_unit vazio",
+			input: SearchInput{OrganizationalUnits: []string{""}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "organizational_unit nulo",
+			input: SearchInput{OrganizationalUnits: []string{uuid.Nil.String()}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "uma das organizational_units inválida",
+			input: SearchInput{OrganizationalUnits: []string{testOrganizationalUnit.String(), "invalido"}},
+			field: "organizational_unit",
+		},
+		{
+			name:  "excesso de organizational_units",
+			input: SearchInput{OrganizationalUnits: tooManyUnits},
+			field: "organizational_unit",
 		},
 		{
 			name:  "available não booleano",
@@ -190,13 +245,12 @@ func TestServicePassesValidatedFiltersToGraph(t *testing.T) {
 	service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
 
 	result, err := service.Search(context.Background(), SearchInput{
-		Name:           "  JOÃO   da Silva ",
-		KnowledgeAreas: []string{testAreaA.String(), testAreaB.String()},
-		Available:      "true",
-		Institution:    testInstitution.String(),
-		Organization:   testOrganization.String(),
-		Page:           "2",
-		PageSize:       "50",
+		KnowledgeAreas:      []string{testAreaA.String(), testAreaB.String()},
+		Available:           "true",
+		Organizations:       []string{testOrganization.String(), testOrganizationB.String()},
+		OrganizationalUnits: []string{testOrganizationalUnit.String(), testOrganizationalUnitB.String()},
+		Page:                "2",
+		PageSize:            "50",
 	})
 	if err != nil {
 		t.Fatalf("Search() erro = %v", err)
@@ -204,9 +258,6 @@ func TestServicePassesValidatedFiltersToGraph(t *testing.T) {
 
 	if graph.called != 1 {
 		t.Fatalf("Graph chamado %d vez(es), esperado 1", graph.called)
-	}
-	if graph.filters.Name != "joao da silva" {
-		t.Errorf("filters.Name = %q, esperado %q", graph.filters.Name, "joao da silva")
 	}
 	if len(graph.filters.KnowledgeAreas) != 2 {
 		t.Fatalf("len(filters.KnowledgeAreas) = %d, esperado 2", len(graph.filters.KnowledgeAreas))
@@ -217,33 +268,23 @@ func TestServicePassesValidatedFiltersToGraph(t *testing.T) {
 	if graph.filters.Available == nil || !*graph.filters.Available {
 		t.Errorf("filters.Available = %v, esperado true", graph.filters.Available)
 	}
-	if graph.filters.Institution == nil || *graph.filters.Institution != testInstitution {
-		t.Errorf("filters.Institution = %v, esperado %s", graph.filters.Institution, testInstitution)
+	if len(graph.filters.Organization) != 2 {
+		t.Fatalf("len(filters.Organization) = %d, esperado 2", len(graph.filters.Organization))
 	}
-	if graph.filters.Organization == nil || *graph.filters.Organization != testOrganization {
-		t.Errorf("filters.Organization = %v, esperado %s", graph.filters.Organization, testOrganization)
+	if graph.filters.Organization[0] != testOrganization || graph.filters.Organization[1] != testOrganizationB {
+		t.Errorf("Organization = %v", graph.filters.Organization)
+	}
+	if len(graph.filters.OrganizationalUnits) != 2 {
+		t.Fatalf("len(filters.OrganizationalUnits) = %d, esperado 2", len(graph.filters.OrganizationalUnits))
+	}
+	if graph.filters.OrganizationalUnits[0] != testOrganizationalUnit || graph.filters.OrganizationalUnits[1] != testOrganizationalUnitB {
+		t.Errorf("OrganizationalUnits = %v", graph.filters.OrganizationalUnits)
 	}
 	if graph.page != (domain.Page{Page: 2, PageSize: 50}) {
 		t.Errorf("page = %+v, esperado {2 50}", graph.page)
 	}
 	if result.Total != 1 || len(result.Items) != 1 || result.Items[0].ID != testProfessor {
 		t.Errorf("result = %+v, esperado professor %s", result, testProfessor)
-	}
-}
-
-func TestServiceIgnoresEmptyName(t *testing.T) {
-	for _, name := range []string{"", "   ", "\t\n"} {
-		t.Run(fmt.Sprintf("nome=%q", name), func(t *testing.T) {
-			graph := &fakeGraph{}
-			service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
-
-			if _, err := service.Search(context.Background(), SearchInput{Name: name}); err != nil {
-				t.Fatalf("Search() erro = %v", err)
-			}
-			if graph.filters.Name != "" {
-				t.Fatalf("filters.Name = %q, esperado vazio", graph.filters.Name)
-			}
-		})
 	}
 }
 
@@ -399,4 +440,64 @@ func TestServicePassesContextToGraph(t *testing.T) {
 
 func boolPointer(value bool) *bool {
 	return &value
+}
+
+func TestServiceSearchGraphResolvesFilterEntities(t *testing.T) {
+	graph := &fakeGraph{
+		result: domain.Result{
+			Items: []domain.Professor{{ID: testProfessor, Name: "Maria Silva"}},
+			Total: 1,
+		},
+		filterResult: domain.FilterGraph{
+			Nodes: []domain.FilterNode{{ID: testAreaA, Kind: domain.FilterNodeKnowledgeArea, Name: "Engenharia de Software"}},
+			Links: []domain.FilterLink{{From: testAreaA, To: testAreaB, Label: domain.FilterLinkBroader}},
+		},
+	}
+	service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
+
+	result, err := service.SearchGraph(context.Background(), SearchInput{
+		KnowledgeAreas: []string{testAreaB.String()},
+	})
+	if err != nil {
+		t.Fatalf("SearchGraph() erro = %v", err)
+	}
+	if graph.called != 1 {
+		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 1", graph.called)
+	}
+	if graph.filterCalls != 1 {
+		t.Fatalf("ResolveFilterGraph chamado %d vez(es), esperado 1", graph.filterCalls)
+	}
+	if len(graph.filterProfessors) != 1 || graph.filterProfessors[0].ID != testProfessor {
+		t.Fatalf("professores do filtro = %+v, esperado professor da página", graph.filterProfessors)
+	}
+	if len(result.FilterGraph.Nodes) != 1 || result.FilterGraph.Nodes[0].ID != testAreaA {
+		t.Fatalf("FilterGraph.Nodes = %+v", result.FilterGraph.Nodes)
+	}
+	if len(result.FilterGraph.Links) != 1 || result.FilterGraph.Links[0].Label != domain.FilterLinkBroader {
+		t.Fatalf("FilterGraph.Links = %+v", result.FilterGraph.Links)
+	}
+}
+
+func TestServiceSearchGraphSkipsResolveWithoutEntityFilters(t *testing.T) {
+	graph := &fakeGraph{}
+	service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
+
+	if _, err := service.SearchGraph(context.Background(), SearchInput{Available: "true"}); err != nil {
+		t.Fatalf("SearchGraph() erro = %v", err)
+	}
+	if graph.filterCalls != 0 {
+		t.Fatalf("ResolveFilterGraph chamado %d vez(es), esperado 0", graph.filterCalls)
+	}
+}
+
+func TestServiceSearchGraphPropagatesResolveError(t *testing.T) {
+	graph := &fakeGraph{filterErr: fmt.Errorf("%w: fuseki fora do ar", domain.ErrUnavailable)}
+	service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
+
+	_, err := service.SearchGraph(context.Background(), SearchInput{
+		Organizations: []string{testOrganization.String()},
+	})
+	if !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("SearchGraph() erro = %v, esperado ErrUnavailable", err)
+	}
 }

@@ -10,22 +10,21 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/search/app"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
 var nonRepeatableParams = []string{
-	"name",
 	"available",
-	"institution",
-	"organization",
 	"page",
 	"page_size",
 }
 
 type Service interface {
 	Search(ctx context.Context, input app.SearchInput) (domain.Result, error)
+	SearchGraph(ctx context.Context, input app.SearchInput) (domain.Result, error)
 }
 
 type Handler struct {
@@ -55,6 +54,8 @@ func (h *Handler) Routes() chi.Router {
 func (h *Handler) registerV1(r chi.Router) {
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/", h.Search)
+		r.Get("/list", h.Search)
+		r.Get("/graph", h.SearchGraph)
 	})
 }
 
@@ -94,6 +95,37 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) SearchGraph(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		h.writeJSON(w, http.StatusMethodNotAllowed, errorResponse{Error: http.StatusText(http.StatusMethodNotAllowed)})
+		return
+	}
+
+	input, err := h.parseInput(r.URL.Query())
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+
+	result, err := h.svc.SearchGraph(r.Context(), input)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+
+	page, pageSize := effectivePage(input)
+
+	h.writeJSON(w, http.StatusOK, graphResponse{
+		Metadata: metadataResponse{
+			Total:    result.Total,
+			Page:     page,
+			PageSize: pageSize,
+		},
+		Data: newGraphData(result),
+	})
+}
+
 func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 	for _, key := range nonRepeatableParams {
 		if len(query[key]) > 1 {
@@ -104,13 +136,12 @@ func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 	}
 
 	return app.SearchInput{
-		Name:           query.Get("name"),
-		KnowledgeAreas: append([]string(nil), query["knowledge_area"]...),
-		Available:      query.Get("available"),
-		Institution:    query.Get("institution"),
-		Organization:   query.Get("organization"),
-		Page:           valueOrDefault(query, "page", "1"),
-		PageSize:       valueOrDefault(query, "page_size", strconv.Itoa(h.defaultPageSize)),
+		KnowledgeAreas:      append([]string(nil), query["knowledge_area"]...),
+		Available:           query.Get("available"),
+		Organizations:       append([]string(nil), query["organization"]...),
+		OrganizationalUnits: append([]string(nil), query["organizational_unit"]...),
+		Page:                valueOrDefault(query, "page", "1"),
+		PageSize:            valueOrDefault(query, "page_size", strconv.Itoa(h.defaultPageSize)),
 	}, nil
 }
 
@@ -227,4 +258,136 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		MaxStudents:    professor.MaxStudents,
 		LattesURL:      professor.LattesURL,
 	}
+}
+
+const (
+	graphNodeProfessor          = "professor"
+	graphNodeOrganizationalUnit = "organizational_unit"
+	graphNodeOrganization       = "organization"
+	graphNodeKnowledgeArea      = "knowledge_area"
+
+	graphEdgeFacultyMemberIn      = "facultyMemberIn"
+	graphEdgeOrganizationalUnitOf = "organizationalUnitOf"
+	graphEdgeHasKnowledgeArea     = "hasKnowledgeArea"
+)
+
+type graphNode struct {
+	ID          string `json:"id"`
+	Type        string `json:"type"`
+	Label       string `json:"label"`
+	Name        string `json:"name"`
+	Path        string `json:"path,omitempty"`
+	Available   *bool  `json:"available,omitempty"`
+	MaxStudents *int   `json:"max_students,omitempty"`
+	LattesURL   string `json:"lattes_url,omitempty"`
+}
+
+type graphEdge struct {
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Target string `json:"target"`
+	Label  string `json:"label"`
+}
+
+type graphData struct {
+	Nodes []graphNode `json:"nodes"`
+	Edges []graphEdge `json:"edges"`
+}
+
+type graphResponse struct {
+	Metadata metadataResponse `json:"metadata"`
+	Data     graphData        `json:"data"`
+}
+
+func newGraphData(result domain.Result) graphData {
+	nodes := make([]graphNode, 0, len(result.Items)*3)
+	edges := make([]graphEdge, 0, len(result.Items)*3)
+	seenNodes := make(map[string]struct{}, len(result.Items)*3)
+	seenEdges := make(map[string]struct{}, len(result.Items)*3)
+
+	addNode := func(node graphNode) {
+		if _, duplicate := seenNodes[node.ID]; duplicate {
+			return
+		}
+		seenNodes[node.ID] = struct{}{}
+		nodes = append(nodes, node)
+	}
+	addEdge := func(source, target, label string) {
+		id := source + "-" + target
+		if _, duplicate := seenEdges[id]; duplicate {
+			return
+		}
+		seenEdges[id] = struct{}{}
+		edges = append(edges, graphEdge{ID: id, Source: source, Target: target, Label: label})
+	}
+
+	for _, professor := range result.Items {
+		professorID := professor.ID.String()
+		addNode(graphNode{
+			ID:          professorID,
+			Type:        graphNodeProfessor,
+			Label:       professor.Name,
+			Name:        professor.Name,
+			Available:   professor.Available,
+			MaxStudents: professor.MaxStudents,
+			LattesURL:   professor.LattesURL,
+		})
+
+		for _, organization := range professor.Organizations {
+			unitID := organization.ID.String()
+			addNode(graphNode{
+				ID:    unitID,
+				Type:  graphNodeOrganizationalUnit,
+				Label: organization.Name,
+				Name:  organization.Name,
+			})
+			addEdge(professorID, unitID, graphEdgeFacultyMemberIn)
+
+			if organization.InstitutionID != uuid.Nil {
+				institutionID := organization.InstitutionID.String()
+				addNode(graphNode{
+					ID:    institutionID,
+					Type:  graphNodeOrganization,
+					Label: organization.InstitutionName,
+					Name:  organization.InstitutionName,
+				})
+				addEdge(unitID, institutionID, graphEdgeOrganizationalUnitOf)
+			}
+		}
+
+		for _, area := range professor.KnowledgeAreas {
+			areaID := area.ID.String()
+			addNode(graphNode{
+				ID:    areaID,
+				Type:  graphNodeKnowledgeArea,
+				Label: area.Name,
+				Name:  area.Name,
+				Path:  area.Path,
+			})
+			addEdge(professorID, areaID, graphEdgeHasKnowledgeArea)
+		}
+	}
+
+	for _, node := range result.FilterGraph.Nodes {
+		label := node.Name
+		if label == "" {
+			label = node.ID.String()
+		}
+		entry := graphNode{
+			ID:    node.ID.String(),
+			Type:  string(node.Kind),
+			Label: label,
+			Name:  node.Name,
+		}
+		if node.Path != "" {
+			entry.Path = node.Path
+		}
+		addNode(entry)
+	}
+
+	for _, link := range result.FilterGraph.Links {
+		addEdge(link.From.String(), link.To.String(), link.Label)
+	}
+
+	return graphData{Nodes: nodes, Edges: edges}
 }

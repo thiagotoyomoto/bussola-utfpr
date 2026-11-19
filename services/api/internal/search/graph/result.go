@@ -292,3 +292,109 @@ func parseEntityIRI(value string, entities ...string) (uuid.UUID, error) {
 func malformedResult(format string, args ...any) error {
 	return fmt.Errorf("%w: resposta SPARQL inválida: %s", domain.ErrUnavailable, fmt.Sprintf(format, args...))
 }
+
+func parseFilterEntityIRI(value string) (uuid.UUID, string, error) {
+	for _, entity := range []string{entityKnowledgeArea, entityOrganization, entityOrganizationalUnit} {
+		if id, err := parseEntityIRI(value, entity); err == nil {
+			return id, entity, nil
+		}
+	}
+	return uuid.Nil, "", fmt.Errorf("IRI de entidade inválido %q", value)
+}
+
+func decodeFilterEntities(body []byte, filters domain.Filters) ([]domain.FilterNode, error) {
+	rows, err := decodeSPARQLResults(body)
+	if err != nil {
+		return nil, err
+	}
+
+	type described struct {
+		label    string
+		notation string
+	}
+	byIRI := make(map[string]described, len(rows))
+	for _, row := range rows {
+		raw, ok := bindingValue(row, "entity")
+		if !ok {
+			return nil, malformedResult("binding ?entity ausente nos detalhes do filtro")
+		}
+		if _, _, err := parseFilterEntityIRI(raw); err != nil {
+			return nil, malformedResult("IRI de entidade do filtro inválido %q: %v", raw, err)
+		}
+		entry := byIRI[raw]
+		if label, ok := bindingValue(row, "label"); ok && entry.label == "" {
+			entry.label = label
+		}
+		if notation, ok := bindingValue(row, "notation"); ok && entry.notation == "" {
+			entry.notation = notation
+		}
+		byIRI[raw] = entry
+	}
+
+	nodes := make([]domain.FilterNode, 0,
+		len(filters.KnowledgeAreas)+len(filters.Organization)+len(filters.OrganizationalUnits))
+	for _, area := range filters.KnowledgeAreas {
+		entry := byIRI[entityIRI(entityKnowledgeArea, area)]
+		nodes = append(nodes, domain.FilterNode{
+			ID:   area,
+			Kind: domain.FilterNodeKnowledgeArea,
+			Name: entry.label,
+			Path: entry.notation,
+		})
+	}
+	for _, org := range filters.Organization {
+		entry := byIRI[entityIRI(entityOrganization, org)]
+		nodes = append(nodes, domain.FilterNode{
+			ID:   org,
+			Kind: domain.FilterNodeOrganization,
+			Name: entry.label,
+		})
+	}
+	for _, unit := range filters.OrganizationalUnits {
+		entry := byIRI[entityIRI(entityOrganizationalUnit, unit)]
+		nodes = append(nodes, domain.FilterNode{
+			ID:   unit,
+			Kind: domain.FilterNodeOrganizationalUnit,
+			Name: entry.label,
+		})
+	}
+	return nodes, nil
+}
+
+func decodeFilterLinks(body []byte, fromVar, toVar, label string, fromEntities, toEntities []string) ([]domain.FilterLink, error) {
+	rows, err := decodeSPARQLResults(body)
+	if err != nil {
+		return nil, err
+	}
+
+	links := make([]domain.FilterLink, 0, len(rows))
+	seen := make(map[[2]uuid.UUID]struct{}, len(rows))
+	for _, row := range rows {
+		rawFrom, ok := bindingValue(row, fromVar)
+		if !ok {
+			return nil, malformedResult("binding ?%s ausente nos vínculos do filtro", fromVar)
+		}
+		rawTo, ok := bindingValue(row, toVar)
+		if !ok {
+			return nil, malformedResult("binding ?%s ausente nos vínculos do filtro", toVar)
+		}
+		from, err := parseEntityIRI(rawFrom, fromEntities...)
+		if err != nil {
+			return nil, malformedResult("IRI de origem do filtro inválido %q: %v", rawFrom, err)
+		}
+		to, err := parseEntityIRI(rawTo, toEntities...)
+		if err != nil {
+			return nil, malformedResult("IRI de destino do filtro inválido %q: %v", rawTo, err)
+		}
+		if from == to {
+			continue
+		}
+		key := [2]uuid.UUID{from, to}
+		if _, duplicate := seen[key]; duplicate {
+			continue
+		}
+		seen[key] = struct{}{}
+		links = append(links, domain.FilterLink{From: from, To: to, Label: label})
+	}
+	return links, nil
+}

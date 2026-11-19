@@ -169,6 +169,107 @@ func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UU
 	return queryPrefixes + "\n\n" + builder.String()
 }
 
+func (b *QueryBuilder) FilterDescribeQuery(filters domain.Filters) string {
+	var entities strings.Builder
+	entities.WriteString("VALUES ?entity {\n")
+	for _, area := range filters.KnowledgeAreas {
+		entities.WriteString("    <")
+		entities.WriteString(entityIRI(entityKnowledgeArea, area))
+		entities.WriteString(">\n")
+	}
+	for _, org := range filters.Organization {
+		entities.WriteString("    <")
+		entities.WriteString(entityIRI(entityOrganization, org))
+		entities.WriteString(">\n")
+	}
+	for _, unit := range filters.OrganizationalUnits {
+		entities.WriteString("    <")
+		entities.WriteString(entityIRI(entityOrganizationalUnit, unit))
+		entities.WriteString(">\n")
+	}
+	entities.WriteString("}")
+	body := strings.Join([]string{
+		"SELECT DISTINCT ?entity ?label ?notation",
+		"WHERE {",
+		"    GRAPH <" + b.graph + "> {",
+		indentBlock(entities.String(), "        "),
+		"        OPTIONAL { ?entity skos:prefLabel ?label . }",
+		"        OPTIONAL { ?entity rdfs:label ?label . }",
+		"        OPTIONAL { ?entity skos:notation ?notation . }",
+		"    }",
+		"}",
+	}, "\n")
+	return queryPrefixes + "\n\n" + body
+}
+
+func (b *QueryBuilder) FilterAreaLinksQuery(filters domain.Filters, areas []uuid.UUID) string {
+	var from, to strings.Builder
+	from.WriteString("VALUES ?area {\n")
+	for _, area := range areas {
+		from.WriteString("    <")
+		from.WriteString(entityIRI(entityKnowledgeArea, area))
+		from.WriteString(">\n")
+	}
+	from.WriteString("}")
+	to.WriteString("VALUES ?selectedArea {\n")
+	for _, area := range filters.KnowledgeAreas {
+		to.WriteString("    <")
+		to.WriteString(entityIRI(entityKnowledgeArea, area))
+		to.WriteString(">\n")
+	}
+	to.WriteString("}")
+	body := strings.Join([]string{
+		"SELECT DISTINCT ?area ?selectedArea",
+		"WHERE {",
+		"    GRAPH <" + b.graph + "> {",
+		indentBlock(from.String(), "        "),
+		indentBlock(to.String(), "        "),
+		"        ?area skos:broader* ?selectedArea .",
+		"        FILTER(?area != ?selectedArea)",
+		"    }",
+		"}",
+	}, "\n")
+	return queryPrefixes + "\n\n" + body
+}
+
+func (b *QueryBuilder) FilterUnitLinksQuery(filters domain.Filters, units []uuid.UUID) string {
+	var from, to strings.Builder
+	from.WriteString("VALUES ?unit {\n")
+	for _, unit := range units {
+		from.WriteString("    <")
+		from.WriteString(entityIRI(entityOrganizationalUnit, unit))
+		from.WriteString(">\n")
+		from.WriteString("    <")
+		from.WriteString(entityIRI(entityOrganization, unit))
+		from.WriteString(">\n")
+	}
+	from.WriteString("}")
+	to.WriteString("VALUES ?selected {\n")
+	for _, org := range filters.Organization {
+		to.WriteString("    <")
+		to.WriteString(entityIRI(entityOrganization, org))
+		to.WriteString(">\n")
+	}
+	for _, unit := range filters.OrganizationalUnits {
+		to.WriteString("    <")
+		to.WriteString(entityIRI(entityOrganizationalUnit, unit))
+		to.WriteString(">\n")
+	}
+	to.WriteString("}")
+	body := strings.Join([]string{
+		"SELECT DISTINCT ?unit ?selected",
+		"WHERE {",
+		"    GRAPH <" + b.graph + "> {",
+		indentBlock(from.String(), "        "),
+		indentBlock(to.String(), "        "),
+		"        ?unit bussola:organizationalUnitOf* ?selected .",
+		"        FILTER(?unit != ?selected)",
+		"    }",
+		"}",
+	}, "\n")
+	return queryPrefixes + "\n\n" + body
+}
+
 func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, terms []uuid.UUID, suffix string) string {
 	where := graphWhere(b.graph, filterBlocks(filters, terms))
 	query := header + "\nWHERE {\n" + where + "\n}"
@@ -180,10 +281,6 @@ func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, term
 
 func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 	blocks := []string{baseBlock}
-
-	if filters.Name != "" {
-		blocks = append(blocks, `FILTER(CONTAINS(?sortName, "`+escapeLiteral(filters.Name)+`"))`)
-	}
 
 	if len(filters.KnowledgeAreas) > 0 {
 		var areas strings.Builder
@@ -199,26 +296,35 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 		blocks = append(blocks, areas.String())
 	}
 
-	if filters.Institution != nil || filters.Organization != nil {
+	if len(filters.Organization) > 0 || len(filters.OrganizationalUnits) > 0 {
 		blocks = append(blocks, "?professor bussola:facultyMemberIn ?memberUnit .")
 	}
 
-	if filters.Institution != nil {
-		blocks = append(blocks, strings.Join([]string{
-			"VALUES ?institution { <" + entityIRI(entityOrganization, *filters.Institution) + "> }",
-			"?memberUnit bussola:organizationalUnitOf* ?institution .",
-			"FILTER NOT EXISTS { ?institution bussola:organizationalUnitOf ?parent . }",
-		}, "\n"))
+	if len(filters.Organization) > 0 {
+		var orgs strings.Builder
+		orgs.WriteString("VALUES ?organization {\n")
+		for _, org := range filters.Organization {
+			orgs.WriteString("    <")
+			orgs.WriteString(entityIRI(entityOrganization, org))
+			orgs.WriteString(">\n")
+		}
+		orgs.WriteString("}\n")
+		orgs.WriteString("?memberUnit bussola:organizationalUnitOf* ?organization .\n")
+		orgs.WriteString("FILTER NOT EXISTS { ?organization bussola:organizationalUnitOf ?parent . }")
+		blocks = append(blocks, orgs.String())
 	}
 
-	if filters.Organization != nil {
-		blocks = append(blocks, strings.Join([]string{
-			"VALUES ?organization {",
-			"    <" + entityIRI(entityOrganization, *filters.Organization) + ">",
-			"    <" + entityIRI(entityOrganizationalUnit, *filters.Organization) + ">",
-			"}",
-			"?memberUnit bussola:organizationalUnitOf* ?organization .",
-		}, "\n"))
+	if len(filters.OrganizationalUnits) > 0 {
+		var units strings.Builder
+		units.WriteString("VALUES ?organizationalUnit {\n")
+		for _, unit := range filters.OrganizationalUnits {
+			units.WriteString("    <")
+			units.WriteString(entityIRI(entityOrganizationalUnit, unit))
+			units.WriteString(">\n")
+		}
+		units.WriteString("}\n")
+		units.WriteString("?memberUnit bussola:organizationalUnitOf* ?organizationalUnit .")
+		blocks = append(blocks, units.String())
 	}
 
 	if filters.Available != nil {
@@ -310,16 +416,6 @@ func indentBlock(block, prefix string) string {
 		lines[i] = prefix + line
 	}
 	return strings.Join(lines, "\n")
-}
-
-func escapeLiteral(value string) string {
-	return strings.NewReplacer(
-		`\`, `\\`,
-		`"`, `\"`,
-		"\n", `\n`,
-		"\r", `\r`,
-		"\t", `\t`,
-	).Replace(value)
 }
 
 func entityIRI(entity string, id uuid.UUID) string {

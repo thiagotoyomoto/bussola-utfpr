@@ -3,15 +3,13 @@ package domain
 import "github.com/google/uuid"
 
 type Filters struct {
-	Name string
-
 	KnowledgeAreas []uuid.UUID
 
 	Available *bool
 
-	Institution *uuid.UUID
+	Organization []uuid.UUID
 
-	Organization *uuid.UUID
+	OrganizationalUnits []uuid.UUID
 }
 
 type Page struct {
@@ -48,4 +46,37 @@ type Professor struct {
 type Result struct {
 	Items []Professor
 	Total int
+
+	FilterGraph FilterGraph
+}
+
+type FilterNodeKind string
+
+const (
+	FilterNodeKnowledgeArea      FilterNodeKind = "knowledge_area"
+	FilterNodeOrganization       FilterNodeKind = "organization"
+	FilterNodeOrganizationalUnit FilterNodeKind = "organizational_unit"
+)
+
+type FilterNode struct {
+	ID   uuid.UUID
+	Kind FilterNodeKind
+	Name string
+	Path string
+}
+
+const (
+	FilterLinkBroader              = "broader"
+	FilterLinkOrganizationalUnitOf = "organizationalUnitOf"
+)
+
+type FilterLink struct {
+	From  uuid.UUID
+	To    uuid.UUID
+	Label string
+}
+
+type FilterGraph struct {
+	Nodes []FilterNode
+	Links []FilterLink
 }

@@ -37,11 +37,11 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 			},
 		},
 	}
-	maria1 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", institution, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng")
+	maria1 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng")
 	maria1["available"] = typedBinding("true", xsdBoolean)
 	maria1["maxStudents"] = typedBinding("3", xsdInteger)
 	maria1["lattesURL"] = literalBinding("http://lattes.cnpq.br/1234567890123456")
-	maria2 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", institution, "UTFPR", areaB, "Ciência da Computação", "exatas/comp")
+	maria2 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp")
 	maria2["available"] = typedBinding("true", xsdBoolean)
 	maria2["maxStudents"] = typedBinding("3", xsdInteger)
 	joaoRow := detailsRow(professorB, "João da Silva", uuid.Nil, "", uuid.Nil, "", uuid.Nil, "", "")
@@ -134,7 +134,7 @@ func TestFusekiResolvesCurrentTermsWithInjectedClock(t *testing.T) {
 			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
 			"name":      literalBinding("Maria Silva"),
 		}},
-		details: []sparqlRow{detailsRow(professorA, "Maria Silva", unit, "Dept", institution, "UTFPR", areaA, "Eng", "a/b")},
+		details: []sparqlRow{detailsRow(professorA, "Maria Silva", unit, "Dept", organization, "UTFPR", areaA, "Eng", "a/b")},
 	}
 	server := httptest.NewServer(fake)
 	defer server.Close()
@@ -492,6 +492,10 @@ type fakeFuseki struct {
 	page    []sparqlRow
 	details []sparqlRow
 
+	describe  []sparqlRow
+	areaLinks []sparqlRow
+	unitLinks []sparqlRow
+
 	mu      sync.Mutex
 	queries []string
 }
@@ -547,6 +551,12 @@ func (f *fakeFuseki) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rows = f.page
 	case strings.Contains(query, "?organizationName"):
 		rows = f.details
+	case strings.Contains(query, "SELECT DISTINCT ?entity ?label"):
+		rows = f.describe
+	case strings.Contains(query, "SELECT DISTINCT ?area ?selectedArea"):
+		rows = f.areaLinks
+	case strings.Contains(query, "SELECT DISTINCT ?unit ?selected"):
+		rows = f.unitLinks
 	default:
 		f.t.Errorf("consulta inesperada:\n%s", query)
 		http.Error(w, "consulta inesperada", http.StatusBadRequest)
@@ -563,4 +573,162 @@ func (f *fakeFuseki) recordedQueries() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.queries...)
+}
+
+func TestFusekiResolveFilterGraph(t *testing.T) {
+	fake := &fakeFuseki{
+		t: t,
+		describe: []sparqlRow{
+			{
+				"entity":   uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+				"label":    literalBinding("Ciência da Computação"),
+				"notation": literalBinding("exatas/comp"),
+			},
+			{
+				"entity": uriBinding(entityIRI(entityOrganization, organization)),
+				"label":  literalBinding("UTFPR"),
+			},
+			{
+				"entity": uriBinding(entityIRI(entityOrganizationalUnit, unit)),
+				"label":  literalBinding("Departamento de Informática"),
+			},
+		},
+		areaLinks: []sparqlRow{
+			{
+				"area":         uriBinding(entityIRI(entityKnowledgeArea, areaA)),
+				"selectedArea": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+			},
+		},
+		unitLinks: []sparqlRow{
+			{
+				"unit":     uriBinding(entityIRI(entityOrganizationalUnit, unit)),
+				"selected": uriBinding(entityIRI(entityOrganization, organization)),
+			},
+		},
+	}
+	server := httptest.NewServer(fake)
+	defer server.Close()
+
+	fuseki := newTestFuseki(t, server.URL)
+
+	professors := []domain.Professor{
+		{
+			ID:   professorA,
+			Name: "Maria Silva",
+			Organizations: []domain.Organization{{
+				ID:              unit,
+				Name:            "Departamento de Informática",
+				InstitutionID:   organization,
+				InstitutionName: "UTFPR",
+			}},
+			KnowledgeAreas: []domain.KnowledgeArea{{
+				ID:   areaA,
+				Name: "Engenharia de Software",
+				Path: "exatas/comp/eng",
+			}},
+		},
+	}
+
+	filterGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+		KnowledgeAreas:      []uuid.UUID{areaB},
+		Organization:        []uuid.UUID{organization},
+		OrganizationalUnits: []uuid.UUID{unit},
+	}, professors)
+	if err != nil {
+		t.Fatalf("ResolveFilterGraph erro = %v", err)
+	}
+
+	if len(filterGraph.Nodes) != 3 {
+		t.Fatalf("nodes = %+v, esperado 3", filterGraph.Nodes)
+	}
+	byID := make(map[uuid.UUID]domain.FilterNode, len(filterGraph.Nodes))
+	for _, node := range filterGraph.Nodes {
+		byID[node.ID] = node
+	}
+	if node := byID[areaB]; node.Kind != domain.FilterNodeKnowledgeArea || node.Name != "Ciência da Computação" || node.Path != "exatas/comp" {
+		t.Errorf("nó área = %+v", node)
+	}
+	if node := byID[organization]; node.Kind != domain.FilterNodeOrganization || node.Name != "UTFPR" {
+		t.Errorf("nó organização = %+v", node)
+	}
+	if node := byID[unit]; node.Kind != domain.FilterNodeOrganizationalUnit || node.Name != "Departamento de Informática" {
+		t.Errorf("nó unidade = %+v", node)
+	}
+
+	if len(filterGraph.Links) != 2 {
+		t.Fatalf("links = %+v, esperado 2", filterGraph.Links)
+	}
+	wantLinks := map[[2]uuid.UUID]string{
+		{areaA, areaB}:       domain.FilterLinkBroader,
+		{unit, organization}: domain.FilterLinkOrganizationalUnitOf,
+	}
+	for _, link := range filterGraph.Links {
+		want, ok := wantLinks[[2]uuid.UUID{link.From, link.To}]
+		if !ok {
+			t.Errorf("link inesperado %+v", link)
+			continue
+		}
+		if link.Label != want {
+			t.Errorf("link %+v label = %q, esperado %q", link, link.Label, want)
+		}
+	}
+
+	queries := fake.recordedQueries()
+	if len(queries) != 3 {
+		t.Fatalf("consultas = %d, esperado 3 (describe + 2 links)", len(queries))
+	}
+}
+
+func TestFusekiResolveFilterGraphWithoutFiltersSkipsQueries(t *testing.T) {
+	fake := &fakeFuseki{t: t}
+	server := httptest.NewServer(fake)
+	defer server.Close()
+
+	fuseki := newTestFuseki(t, server.URL)
+
+	filterGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{}, []domain.Professor{{
+		ID:             professorA,
+		KnowledgeAreas: []domain.KnowledgeArea{{ID: areaA}},
+	}})
+	if err != nil {
+		t.Fatalf("ResolveFilterGraph erro = %v", err)
+	}
+	if len(filterGraph.Nodes) != 0 || len(filterGraph.Links) != 0 {
+		t.Fatalf("filterGraph = %+v, esperado vazio", filterGraph)
+	}
+	if queries := fake.recordedQueries(); len(queries) != 0 {
+		t.Fatalf("consultas = %d, esperado 0", len(queries))
+	}
+}
+
+func TestFusekiResolveFilterGraphWithoutPageEntitiesSkipsLinks(t *testing.T) {
+	fake := &fakeFuseki{
+		t: t,
+		describe: []sparqlRow{
+			{
+				"entity": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+				"label":  literalBinding("Ciência da Computação"),
+			},
+		},
+	}
+	server := httptest.NewServer(fake)
+	defer server.Close()
+
+	fuseki := newTestFuseki(t, server.URL)
+
+	filterGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+		KnowledgeAreas: []uuid.UUID{areaB},
+	}, nil)
+	if err != nil {
+		t.Fatalf("ResolveFilterGraph erro = %v", err)
+	}
+	if len(filterGraph.Nodes) != 1 || filterGraph.Nodes[0].ID != areaB {
+		t.Fatalf("nodes = %+v, esperado área selecionada", filterGraph.Nodes)
+	}
+	if len(filterGraph.Links) != 0 {
+		t.Fatalf("links = %+v, esperado vazio", filterGraph.Links)
+	}
+	if queries := fake.recordedQueries(); len(queries) != 1 {
+		t.Fatalf("consultas = %d, esperado 1 (só describe)", len(queries))
+	}
 }

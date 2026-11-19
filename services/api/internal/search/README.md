@@ -22,50 +22,51 @@ graph/
   result.go            # decoder do SPARQL Results JSON e agrupamento em Go
   integration_test.go  # teste opcional contra Fuseki real (TEST_FUSEKI_URL)
 transport/
-  handler.go           # GET /search
+  handler.go           # GET /search/v1/list e GET /search/v1/graph
 ```
 
 O módulo não acessa o Postgres e não importa `registry` ou `lattes`. A
 integração acontece exclusivamente pelo grafo.
 
-## Rota
+## Rotas
 
-| Método | Rota | Autenticação |
-|---|---|---|
-| `GET` | `/search/v1` | pública, sem sessão ou permissão (RF-05) |
+| Método | Rota | Autenticação | Retorno |
+|---|---|---|---|
+| `GET` | `/search/v1/list` | pública, sem sessão ou permissão (RF-05) | lista de professores (formato original) |
+| `GET` | `/search/v1/graph` | pública, sem sessão ou permissão (RF-05) | nós + arestas (Reagraph) |
+| `GET` | `/search/v1` | pública, sem sessão ou permissão (RF-05) | alias de `/list` |
 
-A rota é registrada com chi como subrouter versionado (`r.Route("/search", ... r.Route("/v1", ... r.Get("/", ...)))`),
-que atende tanto `/search/v1` quanto `/search/v1/`.
+As rotas são registradas com chi como subrouter versionado (`/search` -> `/v1`
+-> `/list`, `/graph`), com `/` mantido como alias de `/list`.
+`/search/v1/list` e `/search/v1/graph` aceitam os mesmos parâmetros e a mesma
+semântica de filtros/paginação; muda só o formato de `data`.
 
 ### Parâmetros
 
 | Nome | Tipo | Repetível | Obrigatório | Semântica |
 |---|---|---|---|---|
-| `name` | string | não | não | Parte do nome; busca por substring, sem diferenciar maiúsculas/minúsculas e, com `bussola:normalizedName`, sem diferenciar acentos. |
 | `knowledge_area` | UUID | sim | não | Área de conhecimento; valores repetidos são combinados com **OR** e cada área inclui suas descendentes. Máximo de 20 valores. |
 | `available` | boolean | não | não | `true` filtra professores disponíveis no período considerado; `false` inclui disponibilidade falsa explícita **ou** ausência de registro no período; ausente não filtra. |
-| `institution` | UUID | não | não | Organização raiz (instituição); inclui a própria organização e todas as unidades descendentes. |
-| `organization` | UUID | não | não | Organização ou unidade em qualquer nível; inclui a própria unidade e suas descendentes. |
+| `organization` | UUID | sim | não | Organização raiz; valores repetidos são combinados com **OR** e cada organização inclui todas as unidades descendentes. Máximo de 20 valores. |
+| `organizational_unit` | UUID | sim | não | Unidade organizacional; valores repetidos são combinados com **OR** e cada unidade inclui suas descendentes. Máximo de 20 valores. |
 | `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
 | `page_size` | inteiro | não | não | Itens por página, entre `1` e `SEARCH_PAGE_SIZE_MAX`. Default: `20`. |
 
 Regras de combinação e validação:
 
-- Parâmetros diferentes são combinados com **AND**; `knowledge_area` repetido
-  é combinado com **OR**.
-- `institution` e `organization` podem ser usados juntos: o professor precisa
+- Parâmetros diferentes são combinados com **AND**; `knowledge_area`,
+  `organization` e `organizational_unit` repetidos são combinados com **OR**.
+- `organization` e `organizational_unit` podem ser usados juntos: o professor precisa
   satisfazer as duas árvores.
-- `knowledge_area`, `institution` e `organization` aceitam apenas UUIDs
+- `knowledge_area`, `organization` e `organizational_unit` aceitam apenas UUIDs
   canônicos. IRIs, slugs, caminhos e texto livre retornam `400`.
-- `name` vazio ou só com espaços é ignorado; o valor é limitado a 200
-  caracteres e caracteres de controle são removidos.
-- Parâmetros não repetíveis (`name`, `available`, `institution`,
-  `organization`, `page`, `page_size`) rejeitam repetição com `400`.
+- Parâmetros não repetíveis (`available`,
+  `page`, `page_size`) rejeitam repetição com `400`.
 - Parâmetros desconhecidos são ignorados nesta versão.
 - `page` deve ser `>= 1`; `page_size` deve estar entre `1` e
   `SEARCH_PAGE_SIZE_MAX`. Valores fora da faixa retornam `400`.
 
-### Resposta
+### Resposta `/list` (e `/` alias)
 
 ```http
 HTTP/1.1 200 OK
@@ -125,6 +126,36 @@ Ordenação: nome normalizado ascendente (`bussola:normalizedName`, com fallback
 para `LCASE(foaf:name)`) e, como desempate estável, o IRI/UUID do professor.
 Isso evita repetir ou pular registros na paginação quando há nomes iguais.
 
+### Resposta `/graph` (Reagraph)
+
+Mesmos `metadata` e filtros/paginação do `/list`; muda só o `data`:
+
+```json
+{
+  "metadata": { "total": 1, "page": 1, "page_size": 20 },
+  "data": {
+    "nodes": [
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "type": "professor", "label": "Maria Silva", "name": "Maria Silva", "available": true, "max_students": 3, "lattes_url": "http://lattes.cnpq.br/1234567890123456" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "type": "organizational_unit", "label": "Departamento de Informática", "name": "Departamento de Informática" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-000000000001", "type": "organization", "label": "Universidade Tecnológica Federal do Paraná", "name": "Universidade Tecnológica Federal do Paraná" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "type": "knowledge_area", "label": "Engenharia de Software", "name": "Engenharia de Software", "path": "ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software" }
+    ],
+    "edges": [
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "label": "facultyMemberIn" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb-018f4f2a-3c1b-7d2e-9a4f-000000000001", "source": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "target": "018f4f2a-3c1b-7d2e-9a4f-000000000001", "label": "organizationalUnitOf" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-111111111111", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "label": "hasKnowledgeArea" }
+    ]
+  }
+}
+```
+
+Regras:
+
+- Nós: `professor` (`id`, `type`, `label=name`, `name`, `available`, `max_students`, `lattes_url`), `organizational_unit` (`id`, `type`, `label`, `name`), `organization` (`id`, `type`, `label`, `name`), `knowledge_area` (`id`, `type`, `label`, `name`, `path`). Nós não carregam FKs (`organizations`, `knowledge_areas`, `institution_id` ficam nas arestas).
+- Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`).
+- Tudo que aparece nos filtros também aparece no grafo: cada `knowledge_area`, `organization` e `organizational_unit` filtrado vira um nó (com `label`/`name`/`path` resolvidos no Fuseki; sem `label` usa o próprio ID), mesmo sem resultados na página. Vínculos verificados no grafo ligam o resultado ao filtro: área da página→área selecionada (`broader`, `skos:broader`) e unidade da página→organização/unidade selecionada (`organizationalUnitOf`). Auto-vínculos são omitidos (o nó já está ligado por outra aresta).
+- Listas sempre presentes; `[]` quando vazio (nunca `null`/`404`).
+
 ### Erros
 
 Corpo:
@@ -135,7 +166,7 @@ Corpo:
 
 | Status | Quando |
 |---|---|
-| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; parâmetro não repetível repetido; mais de 20 áreas. |
+| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
 | `503 Service Unavailable` | Fuseki indisponível, credenciais inválidas, resposta malformada ou status 5xx do grafo. |
 | `504 Gateway Timeout` | Timeout da consulta SPARQL ou do cliente HTTP. |
 | `500 Internal Server Error` | Erro inesperado ou consulta rejeitada pelo Fuseki por bug interno. |
@@ -146,11 +177,14 @@ timeout e erros inesperados devolvem a mensagem padrão do status HTTP.
 ## Exemplos `curl`
 
 ```bash
-# Nome + múltiplas áreas (OR)
-curl --get 'http://localhost:8080/search/v1' \
-  --data-urlencode 'name=maria' \
+# Múltiplas áreas (OR) — vale para /list e /graph
+curl --get 'http://localhost:8080/search/v1/list' \
   --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-111111111111' \
   --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-222222222222'
+
+# Grafo pronto para o Reagraph
+curl --get 'http://localhost:8080/search/v1/graph' \
+  --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-111111111111'
 
 # Somente professores disponíveis
 curl --get 'http://localhost:8080/search/v1' --data-urlencode 'available=true'
@@ -158,10 +192,11 @@ curl --get 'http://localhost:8080/search/v1' --data-urlencode 'available=true'
 # Professores indisponíveis ou sem registro no período
 curl --get 'http://localhost:8080/search/v1' --data-urlencode 'available=false'
 
-# Instituição + organização + paginação
+# Organização + unidades (OR) + paginação
 curl --get 'http://localhost:8080/search/v1' \
-  --data-urlencode 'institution=018f4f2a-3c1b-7d2e-9a4f-000000000001' \
-  --data-urlencode 'organization=018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa' \
+  --data-urlencode 'organization=018f4f2a-3c1b-7d2e-9a4f-000000000001' \
+  --data-urlencode 'organizational_unit=018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa' \
+  --data-urlencode 'organizational_unit=018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb' \
   --data-urlencode 'page=1' \
   --data-urlencode 'page_size=20'
 ```
@@ -283,8 +318,8 @@ go test -race ./...
 go vet ./...
 ```
 
-Os testes unitários cobrem normalização de nome, validação de filtros e
-paginação, golden files das consultas SPARQL, escape de literais, decoder do
+Os testes unitários cobrem validação de filtros e
+paginação, estrutura das consultas SPARQL, decoder do
 SPARQL Results JSON, cliente Fuseki com `httptest` (Basic Auth, status, timeout,
 cancelamento e limite de corpo) e o handler HTTP.
 
@@ -293,9 +328,9 @@ cancelamento e limite de corpo) e o handler HTTP.
 - **Materialização:** a visão `urn:bussola:search` é produzida por um pipeline
   externo, fora do escopo deste módulo. Sem ele, o endpoint fica vazio em
   produção; a fixture cobre apenas desenvolvimento e testes.
-- **Nome sem acento:** dados antigos sem `bussola:normalizedName` usam o
-  fallback `LCASE(foaf:name)` e não garantem busca sem acentos. A visão
-  materializada deve preencher o campo.
+- **Nome sem acento na ordenação:** dados antigos sem `bussola:normalizedName`
+  usam o fallback `LCASE(foaf:name)` na ordenação. A visão materializada deve
+  preencher o campo.
 - **Cache e rate limiting:** não implementados no MVP. O endpoint é público e
   deve ser reavaliado após medição de carga e abuso.
 - **Busca textual livre, semântica, embeddings, BM25 e re-ranking**

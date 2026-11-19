@@ -52,16 +52,6 @@ func TestFusekiIntegration(t *testing.T) {
 		t.Fatalf("NewFuseki erro = %v", err)
 	}
 
-	t.Run("nome sem acento encontra nome acentuado", func(t *testing.T) {
-
-		result := integrationSearch(t, fuseki, domain.Filters{Name: "joao"}, domain.Page{Page: 1, PageSize: 20})
-		requireIntegrationTotal(t, result, 1)
-		joao := requireIntegrationProfessor(t, result, professorB)
-		if joao.Name != "João da Silva" {
-			t.Fatalf("nome = %q, esperado %q", joao.Name, "João da Silva")
-		}
-	})
-
 	t.Run("area pai retorna professores de areas filhas", func(t *testing.T) {
 
 		result := integrationSearch(t, fuseki, domain.Filters{KnowledgeAreas: []uuid.UUID{areaB}}, domain.Page{Page: 1, PageSize: 20})
@@ -100,12 +90,12 @@ func TestFusekiIntegration(t *testing.T) {
 		if len(maria.Organizations) != 1 {
 			t.Fatalf("organizações = %+v, esperada 1", maria.Organizations)
 		}
-		organization := maria.Organizations[0]
-		if organization.ID != unit || organization.Name != "Departamento de Informática" {
-			t.Fatalf("organização = %+v", organization)
+		org := maria.Organizations[0]
+		if org.ID != unit || org.Name != "Departamento de Informática" {
+			t.Fatalf("organização = %+v", org)
 		}
-		if organization.InstitutionID != institution || organization.InstitutionName != "Universidade Tecnológica Federal do Paraná" {
-			t.Fatalf("instituição = (%s, %q)", organization.InstitutionID, organization.InstitutionName)
+		if org.InstitutionID != organization || org.InstitutionName != "Universidade Tecnológica Federal do Paraná" {
+			t.Fatalf("instituição = (%s, %q)", org.InstitutionID, org.InstitutionName)
 		}
 		if len(maria.KnowledgeAreas) != 1 || maria.KnowledgeAreas[0].ID != areaA {
 			t.Fatalf("áreas = %+v", maria.KnowledgeAreas)
@@ -138,43 +128,94 @@ func TestFusekiIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("instituicao e organizacao em niveis diferentes", func(t *testing.T) {
-		byInstitution := integrationSearch(t, fuseki, domain.Filters{Institution: &institution}, domain.Page{Page: 1, PageSize: 20})
-		requireIntegrationTotal(t, byInstitution, 3)
+	t.Run("organizacao e unidades em niveis diferentes", func(t *testing.T) {
+		byOrganization := integrationSearch(t, fuseki, domain.Filters{Organization: []uuid.UUID{organization}}, domain.Page{Page: 1, PageSize: 20})
+		requireIntegrationTotal(t, byOrganization, 3)
 
-		byCampus := integrationSearch(t, fuseki, domain.Filters{Organization: &integrationCampus}, domain.Page{Page: 1, PageSize: 20})
+		byMultipleOrganizations := integrationSearch(t, fuseki, domain.Filters{Organization: []uuid.UUID{organization, organizationB}}, domain.Page{Page: 1, PageSize: 20})
+		requireIntegrationTotal(t, byMultipleOrganizations, 3)
+		requireIntegrationProfessor(t, byMultipleOrganizations, professorA)
+		requireIntegrationProfessor(t, byMultipleOrganizations, professorB)
+		requireIntegrationProfessor(t, byMultipleOrganizations, integrationAna)
+
+		byCampus := integrationSearch(t, fuseki, domain.Filters{OrganizationalUnits: []uuid.UUID{integrationCampus}}, domain.Page{Page: 1, PageSize: 20})
 		requireIntegrationTotal(t, byCampus, 3)
 
-		byDepartment := integrationSearch(t, fuseki, domain.Filters{Organization: &unit}, domain.Page{Page: 1, PageSize: 20})
+		byDepartment := integrationSearch(t, fuseki, domain.Filters{OrganizationalUnits: []uuid.UUID{unit}}, domain.Page{Page: 1, PageSize: 20})
 		requireIntegrationTotal(t, byDepartment, 2)
 		requireIntegrationProfessor(t, byDepartment, professorA)
 		requireIntegrationProfessor(t, byDepartment, professorB)
 		requireIntegrationAbsent(t, byDepartment, integrationAna)
+
+		byMultipleUnits := integrationSearch(t, fuseki, domain.Filters{OrganizationalUnits: []uuid.UUID{unit, integrationCampus}}, domain.Page{Page: 1, PageSize: 20})
+		requireIntegrationTotal(t, byMultipleUnits, 3)
 	})
 
 	t.Run("combinacao de filtros usa AND", func(t *testing.T) {
 		available := true
-		byNameAndAvailability := integrationSearch(t, fuseki, domain.Filters{
-			Name:      "silva",
-			Available: &available,
+		byAreaAndAvailability := integrationSearch(t, fuseki, domain.Filters{
+			KnowledgeAreas: []uuid.UUID{areaA},
+			Available:      &available,
 		}, domain.Page{Page: 1, PageSize: 20})
-		requireIntegrationTotal(t, byNameAndAvailability, 1)
-		requireIntegrationProfessor(t, byNameAndAvailability, professorA)
+		requireIntegrationTotal(t, byAreaAndAvailability, 1)
+		requireIntegrationProfessor(t, byAreaAndAvailability, professorA)
 
 		byAreaAndOrganization := integrationSearch(t, fuseki, domain.Filters{
-			KnowledgeAreas: []uuid.UUID{areaA},
-			Organization:   &unit,
+			KnowledgeAreas:      []uuid.UUID{areaA},
+			OrganizationalUnits: []uuid.UUID{unit},
 		}, domain.Page{Page: 1, PageSize: 20})
 		requireIntegrationTotal(t, byAreaAndOrganization, 1)
 		requireIntegrationProfessor(t, byAreaAndOrganization, professorA)
 
-		byInstitutionAndOrganization := integrationSearch(t, fuseki, domain.Filters{
-			Institution:  &institution,
-			Organization: &unit,
+		byOrganizationAndUnit := integrationSearch(t, fuseki, domain.Filters{
+			Organization:        []uuid.UUID{organization},
+			OrganizationalUnits: []uuid.UUID{unit},
 		}, domain.Page{Page: 1, PageSize: 20})
-		requireIntegrationTotal(t, byInstitutionAndOrganization, 2)
-		requireIntegrationProfessor(t, byInstitutionAndOrganization, professorA)
-		requireIntegrationProfessor(t, byInstitutionAndOrganization, professorB)
+		requireIntegrationTotal(t, byOrganizationAndUnit, 2)
+		requireIntegrationProfessor(t, byOrganizationAndUnit, professorA)
+		requireIntegrationProfessor(t, byOrganizationAndUnit, professorB)
+	})
+
+	t.Run("grafo do filtro inclui entidades e vinculos", func(t *testing.T) {
+		all := integrationSearch(t, fuseki, domain.Filters{}, domain.Page{Page: 1, PageSize: 20})
+		requireIntegrationTotal(t, all, 3)
+
+		areaGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+			KnowledgeAreas: []uuid.UUID{areaB},
+		}, all.Items)
+		if err != nil {
+			t.Fatalf("ResolveFilterGraph(área) erro = %v", err)
+		}
+		areaNode := requireFilterNode(t, areaGraph, areaB)
+		if areaNode.Kind != domain.FilterNodeKnowledgeArea || areaNode.Name != "Ciência da Computação" {
+			t.Fatalf("nó área = %+v", areaNode)
+		}
+		requireFilterLink(t, areaGraph, areaA, areaB, domain.FilterLinkBroader)
+
+		orgGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+			Organization: []uuid.UUID{organization},
+		}, all.Items)
+		if err != nil {
+			t.Fatalf("ResolveFilterGraph(organização) erro = %v", err)
+		}
+		orgNode := requireFilterNode(t, orgGraph, organization)
+		if orgNode.Kind != domain.FilterNodeOrganization || orgNode.Name != "Universidade Tecnológica Federal do Paraná" {
+			t.Fatalf("nó organização = %+v", orgNode)
+		}
+		requireFilterLink(t, orgGraph, unit, organization, domain.FilterLinkOrganizationalUnitOf)
+		requireFilterLink(t, orgGraph, integrationCampus, organization, domain.FilterLinkOrganizationalUnitOf)
+
+		unitGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+			OrganizationalUnits: []uuid.UUID{integrationCampus},
+		}, all.Items)
+		if err != nil {
+			t.Fatalf("ResolveFilterGraph(unidade) erro = %v", err)
+		}
+		campusNode := requireFilterNode(t, unitGraph, integrationCampus)
+		if campusNode.Kind != domain.FilterNodeOrganizationalUnit || campusNode.Name != "Campus Curitiba" {
+			t.Fatalf("nó campus = %+v", campusNode)
+		}
+		requireFilterLink(t, unitGraph, unit, integrationCampus, domain.FilterLinkOrganizationalUnitOf)
 	})
 
 	t.Run("paginacao e total", func(t *testing.T) {
@@ -329,4 +370,25 @@ func integrationIDs(items []domain.Professor) []string {
 		ids = append(ids, professor.ID.String())
 	}
 	return ids
+}
+
+func requireFilterNode(t *testing.T, graph domain.FilterGraph, id uuid.UUID) domain.FilterNode {
+	t.Helper()
+	for _, node := range graph.Nodes {
+		if node.ID == id {
+			return node
+		}
+	}
+	t.Fatalf("nó %s ausente do grafo do filtro %+v", id, graph.Nodes)
+	return domain.FilterNode{}
+}
+
+func requireFilterLink(t *testing.T, graph domain.FilterGraph, from, to uuid.UUID, label string) {
+	t.Helper()
+	for _, link := range graph.Links {
+		if link.From == from && link.To == to && link.Label == label {
+			return
+		}
+	}
+	t.Fatalf("vínculo %s->%s (%s) ausente do grafo do filtro %+v", from, to, label, graph.Links)
 }
