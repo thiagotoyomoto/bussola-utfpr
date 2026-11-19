@@ -58,7 +58,7 @@ func TestPostgresUpsertKnowledgeAreaIsIdempotent(t *testing.T) {
 	if second.Name != "Ciências Exatas e da Terra (atualizado)" {
 		t.Fatalf("upsert não atualizou: %+v", second)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "knowledge_area"`); got != 2 {
+	if got := countRows(t, pool, `SELECT count(*) FROM registry."knowledge_area"`); got != 2 {
 		t.Fatalf("linhas em knowledge_area = %d; esperava 2", got)
 	}
 }

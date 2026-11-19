@@ -19,12 +19,12 @@ import (
 //	    go test ./internal/graphwriter -run TestIntegrationReconcile -count=1
 //
 // O grafo é um fake vazio: todos os registros ativos do Postgres devem ser
-// reemitidos nas outboxes (public.outbox para agregados do `registry`,
+// reemitidos nas outboxes (registry.outbox para agregados do `registry`,
 // lattes.outbox para os do `lattes`) para o Worker hidratar o grafo.
 func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 	pool := backfillIntegrationPool(t)
 	if _, err := pool.Exec(context.Background(), `
-		TRUNCATE outbox, lattes.outbox`); err != nil {
+		TRUNCATE registry.outbox, lattes.outbox`); err != nil {
 		t.Fatalf("limpar outboxes: %v", err)
 	}
 	insertBackfillFixture(t, pool)
@@ -53,7 +53,7 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 
 	var pending int64
 	if err := pool.QueryRow(context.Background(), `
-		SELECT (SELECT count(*) FROM outbox) +
+		SELECT (SELECT count(*) FROM registry.outbox) +
 		       (SELECT count(*) FROM lattes.outbox)`).Scan(&pending); err != nil {
 		t.Fatalf("contar outboxes: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 	}
 
 	// Reparos de agregados do `lattes` vão para lattes.outbox; os demais,
-	// para public.outbox.
+	// para registry.outbox.
 	var lattesPending int64
 	if err := pool.QueryRow(context.Background(), `
 		SELECT count(*) FROM lattes.outbox`).Scan(&lattesPending); err != nil {
@@ -74,7 +74,7 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 
 	rows, err := pool.Query(context.Background(), `
 		SELECT DISTINCT type FROM (
-			SELECT type FROM outbox
+			SELECT type FROM registry.outbox
 			UNION ALL
 			SELECT type FROM lattes.outbox
 		) all_repairs ORDER BY type`)

@@ -68,13 +68,15 @@ migrations no boot):
   `CREATE TABLE IF NOT EXISTS lattes.*`, incluindo `lattes.outbox`). No
   monólito é idempotente (no-op após a 0029); em um futuro microsserviço cria
   tudo do zero.
+- O `just api migrate up` aplica os quatro chains na ordem obrigatória
+  (shared, auth, lattes, registry).
 
 > `just api migrate` sem argumentos lista as ações; com argumentos, executa o
 > CLI `golang-migrate`.
 
 ```bash
 just api migrate              # lista as ações
-just api migrate up           # shared up + auth up + lattes up (ordem obrigatória)
+just api migrate up           # shared up + auth up + lattes up + registry up (ordem obrigatória)
 just api shared migrate up 1  # aplica 1 migration do shared
 just api lattes migrate up    # aplica pendências do lattes
 just api lattes migrate version  # versão do chain lattes
@@ -106,7 +108,7 @@ go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.
   `just api lattes migrate create <nome>` dentro do módulo); para tabelas fora
   do módulo, em `internal/shared/db/migrations/`.
 - Se uma migration falhar, a versão fica *dirty*; corrija e use
-  `migrate [shared|auth|lattes] force <versão>` se necessário.
+  `migrate [shared|auth|lattes|registry] force <versão>` se necessário.
 
 ## Payloads
 

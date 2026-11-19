@@ -1,0 +1,50 @@
+# Pipeline bussola-registry-outbox: Postgres (outbox do `registry` + heartbeat) -> RabbitMQ (cdc).
+#
+# Le SOMENTE `registry.outbox` + `conduit.heartbeat`, nada mais.
+# Topologia resultante:
+#   routing key bussola.registry.<aggregate_type> no exchange `cdc` (topic),
+#   ex.: bussola.registry.professor ->
+#        bussola.graph-writer.registry.professor (consumida pelo graph-writer).
+#
+# Pipeline dedicado (slot e publication próprios, conduit_registry_outbox_*):
+# o conector resolve cada entrada de `tables` via `search_path` da url, então
+# a `outbox` do `registry` (mesmo nome da antiga `public.outbox`) exige
+# search_path próprio (conduit,registry). Ver os comentários de mapeamento em
+# lattes-outbox.yaml — valem aqui também (template do body, drop-heartbeat,
+# skipDeclare, headers).
+#
+# Valores de credenciais = defaults do compose (dev). Em prod, alinhar com o
+# .env (ou migrar para env.allow + ${VAR} no pipeline).
+version: "2.2"
+pipelines:
+  - id: bussola-registry-outbox
+    status: running
+    connectors:
+      - id: pg-registry-outbox
+        type: source
+        plugin: "builtin:postgres"
+        settings:
+          url: "postgres://postgres:postgres@postgresql:5432/postgres?sslmode=disable&search_path=conduit,registry"
+          tables: "outbox,heartbeat"
+          cdcMode: "logrepl"
+          logrepl.slotName: "conduit_registry_outbox_slot"
+          logrepl.publicationName: "conduit_registry_outbox_pub"
+          snapshotMode: "never"
+      - id: rabbitmq-out
+        type: destination
+        plugin: "standalone:rabbitmq"
+        processors:
+          - id: drop-heartbeat
+            plugin: "filter"
+            condition: '{{ eq (index .Metadata "opencdc.collection") "heartbeat" }}'
+        settings:
+          url: "amqp://conduit:change-me-conduit@rabbitmq:5672/"
+          exchange.name: "cdc"
+          exchange.skipDeclare: "true"
+          queue.name: "unused"
+          queue.skipDeclare: "true"
+          routingKey: "bussola.registry.{{ .Payload.After.aggregate_type }}"
+          sdk.record.format: "template"
+          sdk.record.format.options: '{{ printf "%s" .Payload.After.payload }}'
+          delivery.contentType: "application/json"
+          delivery.deliveryMode: "2"

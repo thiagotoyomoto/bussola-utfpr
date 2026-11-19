@@ -39,13 +39,13 @@ func backfillIntegrationPool(t *testing.T) *pgxpool.Pool {
 		         lattes.lattes_knowledge_areas,
 		         lattes.professor_lattes_curriculum,
 		         lattes.professor_lattes_identity,
-		         "professor_tcc_themes",
-		         "professor_tcc_availability",
-		         "professors",
-		         "academic_terms",
-		         "organizational_unit",
-		         "organizational_unit_type",
-		         "organization"
+		         registry."professor_tcc_themes",
+		         registry."professor_tcc_availability",
+		         registry."professors",
+		         registry."academic_terms",
+		         registry."organizational_unit",
+		         registry."organizational_unit_type",
+		         registry."organization"
 		CASCADE`); err != nil {
 		t.Fatalf("limpar tabelas: %v", err)
 	}
@@ -86,26 +86,26 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO "organization" (id, kind, name, acronym, description, created_at, updated_at)
+		{`INSERT INTO registry."organization" (id, kind, name, acronym, description, created_at, updated_at)
 		  VALUES ($1, 'university', 'Universidade Tecnológica Federal do Paraná', 'UTFPR', '', now(), now())`,
 			[]any{fixture.organization}},
-		{`INSERT INTO "organizational_unit_type" (id, organization_id, name)
+		{`INSERT INTO registry."organizational_unit_type" (id, organization_id, name)
 		  VALUES ($1, $2, 'Departamento')`,
 			[]any{fixture.unitType, fixture.organization}},
-		{`INSERT INTO "organizational_unit" (id, organization_id, type_id, name, acronym, description)
+		{`INSERT INTO registry."organizational_unit" (id, organization_id, type_id, name, acronym, description)
 		  VALUES ($1, $2, $3, 'Departamento de Informática', 'DAINF', '')`,
 			[]any{fixture.unit, fixture.organization, fixture.unitType}},
-		{`INSERT INTO "academic_terms" (id, organization_id, year, term, name, starts_on, ends_on)
+		{`INSERT INTO registry."academic_terms" (id, organization_id, year, term, name, starts_on, ends_on)
 		  VALUES ($1, $2, 2026, 2, '2026/2', '2026-08-03', '2026-12-12')`,
 			[]any{fixture.term, fixture.organization}},
-		{`INSERT INTO "professors" (id, organizational_unit_id, full_name)
+		{`INSERT INTO registry."professors" (id, organizational_unit_id, full_name)
 		  VALUES ($1, $2, 'Ana Beatriz Conceição')`,
 			[]any{fixture.professor, fixture.unit}},
-		{`INSERT INTO "professor_tcc_availability"
+		{`INSERT INTO registry."professor_tcc_availability"
 		    (id, professor_id, academic_term_id, available, max_students, notes)
 		  VALUES ($1, $2, $3, true, 3, 'notas')`,
 			[]any{fixture.availability, fixture.professor, fixture.term}},
-		{`INSERT INTO "professor_tcc_themes" (id, professor_id, title, description, active)
+		{`INSERT INTO registry."professor_tcc_themes" (id, professor_id, title, description, active)
 		  VALUES ($1, $2, 'Busca semântica', 'descrição', true)`,
 			[]any{fixture.theme, fixture.professor}},
 		{`INSERT INTO lattes.professor_lattes_identity
@@ -272,7 +272,7 @@ func TestBackfillPostgresIgnoresSoftDeletedRows(t *testing.T) {
 
 	ctx := context.Background()
 	if _, err := pool.Exec(ctx, `
-		UPDATE "professors"
+		UPDATE registry."professors"
 		   SET deleted_at = now()
 		 WHERE id = $1`, fixture.professor); err != nil {
 		t.Fatalf("soft-delete professor: %v", err)

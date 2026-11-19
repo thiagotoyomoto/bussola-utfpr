@@ -1,5 +1,6 @@
-# Módulo `shared` — tabelas fora do `auth`/`lattes` + a `0028` e a `0029`,
-# que movem as tabelas do `auth` e do `lattes` para os schemas próprios.
+# Módulo `shared` — tabelas fora do `auth`/`lattes`/`registry` + as migrations
+# que movem as tabelas do `auth` (0028), do `lattes` (0029) e do `registry`
+# (0031) para os schemas próprios, além da réplica `knowledge_area` (0030).
 #
 # As receitas deste arquivo rodam com o CWD neste diretório, por isso o
 # caminho das migrations é relativo (`./db/migrations`).

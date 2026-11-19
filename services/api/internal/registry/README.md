@@ -45,7 +45,7 @@ transport/   handlers HTTP
 
 ## Réplica de áreas do conhecimento
 
-`knowledge_area` (migration `shared/0030`) é a cópia local dos nós de
+`knowledge_area` (migration `registry/0009`) é a cópia local dos nós de
 `lattes.lattes_knowledge_areas`, sem FKs entre schemas. O `lattes` publica
 cada nó como `KnowledgeAreaUpserted` (`aggregate_type knowledge_area`) em
 `lattes.outbox`; o Conduit roteia `bussola.lattes.knowledge_area` para a fila
@@ -54,6 +54,57 @@ cada nó como `KnowledgeAreaUpserted` (`aggregate_type knowledge_area`) em
 tolerar entrega fora de ordem. Env: `RABBITMQ_URL` (mesmo do graph-writer),
 `REGISTRY_KNOWLEDGE_AREA_QUEUE` (default da fila) e
 `REGISTRY_KNOWLEDGE_AREA_ENABLED=false` para desligar.
+
+## Migrations
+
+As tabelas do módulo vivem no schema próprio `registry` (`registry.organization`,
+`registry.organizational_unit`, `registry.organizational_unit_type`,
+`registry.academic_terms`, `registry.professors`,
+`registry.professor_tcc_availability`, `registry.professor_tcc_themes`,
+`registry.knowledge_area`, `registry.outbox`), sem FKs para fora do schema —
+todas as FKs internas apontam para `registry.*`. Isso permite extrair o módulo
+para um microsserviço próprio.
+
+Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
+migrations no boot):
+
+- `internal/shared/db/migrations` (controle `schema_migrations`): chain
+  principal; `0031_move_registry_to_registry_schema` cria o schema `registry`
+  e move as tabelas de `public` (dados preservados).
+- `internal/registry/db/migrations` (controle `registry.schema_migrations`,
+  dentro do schema do módulo):
+  baseline standalone do módulo (`0001` schema + `0002..0010` tabelas com
+  `CREATE TABLE IF NOT EXISTS registry.*`, incluindo `registry.outbox`). No
+  monólito é idempotente (no-op após a 0031); em um futuro microsserviço cria
+  tudo do zero.
+
+Cada escrita de domínio do registry publica o evento em `registry.outbox` na
+mesma transação; o Conduit (pipeline `registry-outbox.yaml`) publica no
+exchange `cdc` com routing key `bussola.registry.<aggregate_type>`, e o
+graph-writer consome as filas `bussola.graph-writer.registry.<aggregate_type>`.
+
+> `just api migrate` sem argumentos lista as ações; com argumentos, executa o
+> CLI `golang-migrate`.
+
+```bash
+just api migrate                 # lista as ações
+just api migrate up              # shared up + auth up + lattes up + registry up (ordem obrigatória)
+just api registry migrate up    # aplica pendências do registry
+just api registry migrate version  # versão do chain registry
+just api migrate down            # desfaz 1 migration do shared
+just api migrate force 3         # limpa estado dirty marcando versão 3 (shared)
+```
+
+- Tabelas de controle: `schema_migrations` (shared, no `public`) e
+  `registry.schema_migrations` (registry, dentro do schema do módulo — não compartilhada).
+- Antes de qualquer comando do chain registry (exceto `create`), o bootstrap
+  `go run ./db/ensure` garante o schema e a tabela de versão.
+- Para uma migration nova do módulo, adicione `NNNN_nome.up.sql` e
+  `NNNN_nome.down.sql` em `internal/registry/db/migrations/` (ou use
+  `just api registry migrate create <nome>` dentro do módulo); para tabelas fora
+  do módulo, em `internal/shared/db/migrations/`.
+- Se uma migration falhar, a versão fica *dirty*; corrija e use
+  `migrate [shared|auth|lattes|registry] force <versão>` se necessário.
 
 ## Endpoints
 

@@ -92,7 +92,7 @@ func ensureOrganization(
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
-		  FROM "organization"
+		  FROM registry."organization"
 		 WHERE name = $1
 		   AND deleted_at IS NULL
 		 ORDER BY created_at
@@ -107,7 +107,7 @@ func ensureOrganization(
 
 	id = generator.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "organization" (id, kind, name, created_at, updated_at)
+		INSERT INTO registry."organization" (id, kind, name, created_at, updated_at)
 		VALUES ($1, 'university', $2, now(), now())
 	`, id, name); err != nil {
 		return uuid.Nil, false, fmt.Errorf("inserir organização %q: %w", name, err)
@@ -124,7 +124,7 @@ func ensureOrganizationalUnitType(
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
-		  FROM "organizational_unit_type"
+		  FROM registry."organizational_unit_type"
 		 WHERE organization_id = $1
 		   AND lower(name) = lower($2)
 		   AND parent_type_id IS NULL
@@ -141,7 +141,7 @@ func ensureOrganizationalUnitType(
 
 	id = generator.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "organizational_unit_type"
+		INSERT INTO registry."organizational_unit_type"
 			(id, organization_id, parent_type_id, name, created_at, updated_at)
 		VALUES ($1, $2, NULL, $3, now(), now())
 	`, id, organizationID, defaultUnitTypeName); err != nil {
@@ -160,7 +160,7 @@ func ensureOrganizationalUnit(
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
-		  FROM "organizational_unit"
+		  FROM registry."organizational_unit"
 		 WHERE organization_id = $1
 		   AND name = $2
 		   AND deleted_at IS NULL
@@ -176,7 +176,7 @@ func ensureOrganizationalUnit(
 
 	id = generator.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "organizational_unit"
+		INSERT INTO registry."organizational_unit"
 			(id, organization_id, parent_id, type_id, name, created_at, updated_at)
 		VALUES ($1, $2, NULL, $3, $4, now(), now())
 	`, id, organizationID, typeID, name); err != nil {
@@ -195,7 +195,7 @@ func ensureProfessor(
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		SELECT id
-		  FROM "professors"
+		  FROM registry."professors"
 		 WHERE organizational_unit_id = $1
 		   AND full_name = $2
 		   AND deleted_at IS NULL
@@ -210,7 +210,7 @@ func ensureProfessor(
 	}
 
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO "professors" (id, organizational_unit_id, full_name, created_at, updated_at)
+		INSERT INTO registry."professors" (id, organizational_unit_id, full_name, created_at, updated_at)
 		VALUES ($1, $2, $3, now(), now())
 	`, generator.New(), organizationalUnitID, fullName); err != nil {
 		return false, fmt.Errorf("inserir professor %q: %w", fullName, err)

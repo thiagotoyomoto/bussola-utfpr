@@ -33,7 +33,7 @@ SELECT gen_random_uuid(),
        'pending',
        NULL,
        now()
-  FROM "professors" p
+  FROM registry."professors" p
   JOIN "departments" d ON d.id = p.department_id
   JOIN "institutions" i ON i.id = d.institution_id
  WHERE p.deleted_at IS NULL

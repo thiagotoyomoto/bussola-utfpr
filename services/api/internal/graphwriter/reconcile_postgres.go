@@ -12,11 +12,12 @@ import (
 )
 
 // ReconcileStore grava os eventos de reparo nas outboxes. O reconciliador
-// nunca escreve no Fuseki: os eventos entram na fila do CDC e o consumidor
-// AMQP os aplica com o mesmo tradutor e a mesma idempotência.
+// gera Created/Updated e nunca escreve no Fuseki: os eventos entram na fila
+// do CDC e o consumidor AMQP os aplica com o mesmo tradutor e a mesma
+// idempotência.
 //
 // Roteamento por módulo: eventos de agregados do `lattes` vão para
-// lattes.outbox, os demais (registry) para public.outbox — o mesmo critério
+// lattes.outbox, os demais (registry) para registry.outbox — o mesmo critério
 // dos stores de domínio, para a routing key do Conduit
 // (bussola.<module>.<aggregate_type>) continuar válida no reparo.
 type ReconcileStore struct {
@@ -80,13 +81,13 @@ func (s *ReconcileStore) Enqueue(
 
 // reconcileOutboxTable escolhe a outbox do módulo dono do agregado, com o
 // mesmo critério dos stores de domínio: `lattes` publica em lattes.outbox,
-// `registry` em public.outbox.
+// `registry` em registry.outbox.
 func reconcileOutboxTable(aggregateType string) string {
 	switch graph_events.AggregateType(aggregateType) {
 	case graph_events.AggregateProfessorLattesIdentity,
 		graph_events.AggregateProfessorLattesCurriculum:
 		return "lattes.outbox"
 	default:
-		return "outbox"
+		return "registry.outbox"
 	}
 }

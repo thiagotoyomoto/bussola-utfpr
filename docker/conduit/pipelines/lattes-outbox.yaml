@@ -8,9 +8,9 @@
 #
 # Pipeline dedicado (slot e publication próprios, conduit_lattes_outbox_*):
 # o conector resolve cada entrada de `tables` via `search_path` da url, então
-# a `outbox` do `lattes` (mesmo nome da `public.outbox` do `registry`) exige
+# a `outbox` do `lattes` (mesmo nome da `registry.outbox` do `registry`) exige
 # search_path próprio (conduit,lattes). Ver os comentários de mapeamento em
-# outbox.yaml — valem aqui também (template do body, drop-heartbeat,
+# registry-outbox.yaml — valem aqui também (template do body, drop-heartbeat,
 # skipDeclare, headers).
 #
 # Valores de credenciais = defaults do compose (dev). Em prod, alinhar com o

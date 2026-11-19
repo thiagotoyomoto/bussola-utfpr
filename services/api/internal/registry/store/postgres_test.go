@@ -41,16 +41,16 @@ func registryTestPool(t *testing.T) *pgxpool.Pool {
 func truncateRegistryTables(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
-		TRUNCATE "outbox",
+		TRUNCATE registry.outbox,
 		         lattes.lattes_request,
-		         "professor_tcc_themes",
-		         "professor_tcc_availability",
-		         "professors",
-		         "academic_terms",
-		         "organizational_unit",
-		         "organizational_unit_type",
-		         "organization",
-		         "knowledge_area"
+		         registry."professor_tcc_themes",
+		         registry."professor_tcc_availability",
+		         registry."professors",
+		         registry."academic_terms",
+		         registry."organizational_unit",
+		         registry."organizational_unit_type",
+		         registry."organization",
+		         registry."knowledge_area"
 		CASCADE`)
 	if err != nil {
 		t.Fatalf("limpar tabelas do registry: %v", err)
@@ -108,7 +108,7 @@ func createRegistryFixtures(t *testing.T, store *Postgres) (domain.Organization,
 
 func truncateOutbox(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `TRUNCATE "outbox" CASCADE`); err != nil {
+	if _, err := pool.Exec(context.Background(), `TRUNCATE registry.outbox CASCADE`); err != nil {
 		t.Fatalf("limpar outbox: %v", err)
 	}
 }
@@ -124,7 +124,7 @@ func loadOutboxEvents(t *testing.T, pool *pgxpool.Pool) []storedOutboxEvent {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
 		SELECT aggregate_type, aggregate_id, type, payload
-		  FROM outbox
+		  FROM registry.outbox
 		 ORDER BY created_at, id`)
 	if err != nil {
 		t.Fatalf("listar outbox: %v", err)
@@ -218,7 +218,7 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 		t.Fatalf("updated_at do evento = %v; esperava %v", professorData.UpdatedAt, professor.UpdatedAt)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM "professor_tcc_availability"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM registry."professor_tcc_availability"`); got != 0 {
 		t.Fatalf("disponibilidades = %d; esperava 0", got)
 	}
 
@@ -282,13 +282,13 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 		t.Fatalf("publicações = %d; esperava 1", calls)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM "professors"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM registry."professors"`); got != 0 {
 		t.Fatalf("professores após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "professor_tcc_availability"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM registry."professor_tcc_availability"`); got != 0 {
 		t.Fatalf("disponibilidades após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM "outbox"`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM registry.outbox`); got != 0 {
 		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_request`); got != 0 {
@@ -358,7 +358,7 @@ func TestPostgresCRUDWritesPublishOutboxEvents(t *testing.T) {
 
 	rows, err := pool.Query(context.Background(), `
 		SELECT type, count(*)
-		  FROM outbox
+		  FROM registry.outbox
 		 GROUP BY type`)
 	if err != nil {
 		t.Fatalf("agrupar outbox: %v", err)
@@ -400,7 +400,7 @@ func TestPostgresCRUDWritesPublishOutboxEvents(t *testing.T) {
 	// agregado não pode ser confundido com uma unidade organizacional.
 	var payload []byte
 	if err := pool.QueryRow(context.Background(), `
-		SELECT payload FROM outbox WHERE type = $1`,
+		SELECT payload FROM registry.outbox WHERE type = $1`,
 		string(graph_events.OrganizationalUnitTypeDeleted),
 	).Scan(&payload); err != nil {
 		t.Fatalf("consultar evento de tipo removido: %v", err)

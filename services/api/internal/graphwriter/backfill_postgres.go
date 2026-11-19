@@ -35,7 +35,7 @@ func (s *BackfillStore) OrganizationEvents(ctx context.Context) ([]graph_events.
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
 		       created_at, updated_at
-		  FROM "organization"
+		  FROM registry."organization"
 		 WHERE deleted_at IS NULL
 		 ORDER BY name, created_at, id`)
 	if err != nil {
@@ -78,20 +78,20 @@ func (s *BackfillStore) OrganizationalUnitEvents(ctx context.Context) ([]graph_e
 	rows, err := s.pool.Query(ctx, `
 		WITH RECURSIVE unit_type_level AS (
 			SELECT id, parent_type_id, 1 AS level
-			  FROM "organizational_unit_type"
+			  FROM registry."organizational_unit_type"
 			UNION
 			SELECT parent.id, parent.parent_type_id, child.level + 1
-			  FROM "organizational_unit_type" parent
+			  FROM registry."organizational_unit_type" parent
 			  JOIN unit_type_level child ON parent.id = child.parent_type_id
 			 WHERE child.level < 64
 		),
 		unit_depth AS (
 			SELECT id, 0 AS depth
-			  FROM "organizational_unit"
+			  FROM registry."organizational_unit"
 			 WHERE parent_id IS NULL
 			UNION
 			SELECT unit.id, depth.depth + 1
-			  FROM "organizational_unit" unit
+			  FROM registry."organizational_unit" unit
 			  JOIN unit_depth depth ON unit.parent_id = depth.id
 			 WHERE depth.depth < 64
 		)
@@ -100,8 +100,8 @@ func (s *BackfillStore) OrganizationalUnitEvents(ctx context.Context) ([]graph_e
 		       u.created_at, u.updated_at,
 		       t.name,
 		       COALESCE((SELECT max(ut.level) FROM unit_type_level ut WHERE ut.id = u.type_id), 1)
-		  FROM "organizational_unit" u
-		  JOIN "organizational_unit_type" t ON t.id = u.type_id
+		  FROM registry."organizational_unit" u
+		  JOIN registry."organizational_unit_type" t ON t.id = u.type_id
 		  LEFT JOIN unit_depth d ON d.id = u.id
 		 WHERE u.deleted_at IS NULL
 		 ORDER BY COALESCE(d.depth, 0), u.name, u.created_at, u.id`)
@@ -149,7 +149,7 @@ func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organization_id, year, term, name, starts_on, ends_on,
 		       created_at, updated_at
-		  FROM "academic_terms"
+		  FROM registry."academic_terms"
 		 WHERE deleted_at IS NULL
 		 ORDER BY year, term, name, id`)
 	if err != nil {
@@ -189,7 +189,7 @@ func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.
 func (s *BackfillStore) ProfessorEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organizational_unit_id, full_name, created_at, updated_at
-		  FROM "professors"
+		  FROM registry."professors"
 		 WHERE deleted_at IS NULL
 		 ORDER BY full_name, created_at, id`)
 	if err != nil {
@@ -230,7 +230,7 @@ func (s *BackfillStore) AvailabilityEvents(ctx context.Context) ([]graph_events.
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, academic_term_id::text, available, max_students,
 		       notes, created_at, updated_at
-		  FROM "professor_tcc_availability"
+		  FROM registry."professor_tcc_availability"
 		 WHERE deleted_at IS NULL
 		 ORDER BY professor_id, academic_term_id NULLS FIRST, created_at, id`)
 	if err != nil {
@@ -275,7 +275,7 @@ func (s *BackfillStore) AvailabilityEvents(ctx context.Context) ([]graph_events.
 func (s *BackfillStore) ThemeEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, title, description, active, created_at, updated_at
-		  FROM "professor_tcc_themes"
+		  FROM registry."professor_tcc_themes"
 		 WHERE deleted_at IS NULL
 		 ORDER BY professor_id, title, created_at, id`)
 	if err != nil {
@@ -486,12 +486,12 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 	var counts BackfillCounts
 	err := s.pool.QueryRow(ctx, `
 		SELECT
-		    (SELECT count(*) FROM "organization" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM "organizational_unit" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM "academic_terms" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM "professors" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM "professor_tcc_availability" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM "professor_tcc_themes" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."organization" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."organizational_unit" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."academic_terms" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."professors" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."professor_tcc_availability" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."professor_tcc_themes" WHERE deleted_at IS NULL),
 		    (SELECT count(DISTINCT lattes_knowledge_area_id)
 		       FROM lattes.professor_lattes_curriculum_knowledge_areas),
 		    (SELECT count(*) FROM lattes.professor_lattes_identity),

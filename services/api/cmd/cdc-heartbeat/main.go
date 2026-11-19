@@ -3,7 +3,7 @@
 // A cada HEARTBEAT_INTERVAL, executa `UPDATE conduit.heartbeat SET ts=now()`.
 // Esse UPDATE vira um record no slot logico, o Conduit o consome e confirma,
 // e o restart_lsn avanca — reciclando WAL que ficaria preso sem trafego.
-// O filtro drop-heartbeat da pipeline (docker/conduit/pipelines/outbox.yaml)
+// O filtro drop-heartbeat da pipeline (docker/conduit/pipelines/registry-outbox.yaml)
 // descarta esses records antes do RabbitMQ.
 //
 // Propositalmente burro: um ticker, um UPDATE, /healthz e /metrics. Nao ha

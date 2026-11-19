@@ -18,7 +18,7 @@ import (
 // comprovem o rollback atômico do write.
 type eventPublisher func(ctx context.Context, tx pgx.Tx, event graph_events.Event) error
 
-// insertOutboxEvent grava o envelope em outbox na mesma transação do write.
+// insertOutboxEvent grava o envelope em registry.outbox na mesma transação do write.
 // As colunas aggregate_type/aggregate_id/type espelham o envelope e servem ao
 // roteamento do CDC (routing key bussola.registry.<aggregate_type> para os
 // agregados deste módulo); o contrato completo fica em payload.
@@ -29,7 +29,7 @@ func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event)
 
 	aggregateType, aggregateID, eventType := event.Outbox()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO outbox (id, aggregate_type, aggregate_id, type, payload)
+		INSERT INTO registry.outbox (id, aggregate_type, aggregate_id, type, payload)
 		VALUES ($1, $2, $3, $4, $5)`,
 		event.ID, aggregateType, aggregateID, eventType, event.Payload,
 	); err != nil {
@@ -69,15 +69,15 @@ func loadOrganizationalUnitTypeInfo(ctx context.Context, db queryRower, typeID u
 	err := db.QueryRow(ctx, `
 		WITH RECURSIVE ancestors AS (
 			SELECT id, parent_type_id, 1 AS level
-			  FROM "organizational_unit_type"
+			  FROM registry."organizational_unit_type"
 			 WHERE id = $1
 			UNION ALL
 			SELECT parent.id, parent.parent_type_id, ancestors.level + 1
-			  FROM "organizational_unit_type" parent
+			  FROM registry."organizational_unit_type" parent
 			  JOIN ancestors ON parent.id = ancestors.parent_type_id
 		)
 		SELECT t.name, COALESCE((SELECT max(level) FROM ancestors), 1)
-		  FROM "organizational_unit_type" t
+		  FROM registry."organizational_unit_type" t
 		 WHERE t.id = $1`, typeID).Scan(&info.Name, &info.Level)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return info, domain.ErrNotFound

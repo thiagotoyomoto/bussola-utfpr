@@ -8,7 +8,7 @@ Endpoints internos (Bearer admin, via `RequireRole("admin")`):
   aggregate_id, event_type, payload inline, occurred_at).
 - `POST /internal/reconcile/repair`
   `{"aggregate": ..., "key": "<uuid>", "event_type": ...}` → 201 com o
-  evento reemitido na outbox do módulo dono (`public.outbox` para agregados do
+  evento reemitido na outbox do módulo dono (`registry.outbox` para agregados do
   `registry`, `lattes.outbox` para os do `lattes`; novo id, `occurred_at`
   novo, dados preservados do Postgres). 400 para agregado/chave/evento
   inválidos (inclusive `event_type` que não pertence ao agregado), 404 para

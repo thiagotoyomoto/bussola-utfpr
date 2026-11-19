@@ -103,7 +103,7 @@ services:
     # so no loopback do host.
     #   export CONDUIT_API_TOKEN="$(openssl rand -hex 32)"
     # Pin v0.21.2 (nao v0.21.0 do exemplo): v0.21.0 recusa pipelines sem
-    # bloco DLQ, e o nosso outbox.yaml nao tem um.
+    # bloco DLQ, e as nossas pipelines de outbox nao tem um.
     build:
       context: .
       dockerfile: docker/conduit/Dockerfile
