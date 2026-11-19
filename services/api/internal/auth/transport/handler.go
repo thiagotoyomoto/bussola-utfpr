@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/auth/app"
@@ -92,35 +93,52 @@ func NewHandler(svc Service, keys ApiKeyService, roles RoleService, authorizer r
 	}
 }
 
-const basePath = "/auth/v1"
+// Register monta as rotas do módulo auth no roteador compartilhado.
+// O versionamento usa subrouters chi: /auth -> /v1. Uma futura /v2 é um
+// novo bloco r.Route("/v2", ...) sem tocar na v1.
+func (h *Handler) Register(r chi.Router) {
+	r.Route("/auth", func(r chi.Router) {
+		h.registerV1(r)
+	})
+}
 
-func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET "+basePath+"/{provider}/login", h.login)
-	mux.HandleFunc("GET "+basePath+"/{provider}/callback", h.callback)
-	mux.Handle("GET "+basePath+"/me", h.authenticate(http.HandlerFunc(h.me)))
+// Routes devolve um roteador standalone do módulo auth, para rodar como
+// microsserviço sem mudar código.
+func (h *Handler) Routes() chi.Router {
+	r := chi.NewRouter()
+	h.Register(r)
+	return r
+}
 
-	mux.HandleFunc("GET "+basePath+"/roles/me", h.myRoles)
-	mux.HandleFunc("POST "+basePath+"/logout", h.logout)
-	if h.cfg.PasswordEnabled {
-		mux.HandleFunc("POST "+basePath+"/password/login", h.passwordLogin)
-	}
-	if h.keys != nil {
-		mux.Handle("POST "+basePath+"/admin/api-key", h.authenticate(http.HandlerFunc(h.createApiKey)))
-		mux.Handle("GET "+basePath+"/admin/api-key", h.authenticate(http.HandlerFunc(h.listApiKeys)))
-		mux.Handle("DELETE "+basePath+"/admin/api-key/{id}", h.authenticate(http.HandlerFunc(h.revokeApiKey)))
-	}
+func (h *Handler) registerV1(r chi.Router) {
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/{provider}/login", h.login)
+		r.Get("/{provider}/callback", h.callback)
+		r.With(h.authenticate).Get("/me", h.me)
 
-	if h.roles != nil && h.authorizer != nil {
-		mux.Handle("GET "+basePath+"/admin/roles", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.listUserRoles)))
-		mux.Handle("POST "+basePath+"/admin/roles/grant", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.grantUserRole)))
-		mux.Handle("POST "+basePath+"/admin/roles/revoke", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.revokeUserRole)))
-	}
+		r.Get("/roles/me", h.myRoles)
+		r.Post("/logout", h.logout)
+		if h.cfg.PasswordEnabled {
+			r.Post("/password/login", h.passwordLogin)
+		}
+		if h.keys != nil {
+			r.With(h.authenticate).Post("/admin/api-key", h.createApiKey)
+			r.With(h.authenticate).Get("/admin/api-key", h.listApiKeys)
+			r.With(h.authenticate).Delete("/admin/api-key/{id}", h.revokeApiKey)
+		}
+
+		if h.roles != nil && h.authorizer != nil {
+			r.With(h.RequireRole(rbac.RoleAdmin)).Get("/admin/roles", h.listUserRoles)
+			r.With(h.RequireRole(rbac.RoleAdmin)).Post("/admin/roles/grant", h.grantUserRole)
+			r.With(h.RequireRole(rbac.RoleAdmin)).Post("/admin/roles/revoke", h.revokeUserRole)
+		}
+	})
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
-	result, err := h.svc.Begin(r.PathValue("provider"))
+	result, err := h.svc.Begin(chi.URLParam(r, "provider"))
 	if err != nil {
 		if errors.Is(err, domain.ErrUnknownProvider) {
 			http.NotFound(w, r)
@@ -151,7 +169,7 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := h.svc.Complete(r.Context(), app.CompleteInput{
-		Provider: r.PathValue("provider"),
+		Provider: chi.URLParam(r, "provider"),
 		Code:     query.Get("code"),
 		State:    query.Get("state"),
 		Pending:  pending,
@@ -321,7 +339,7 @@ func (h *Handler) revokeApiKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	keyID, err := uuid.Parse(r.PathValue("id"))
+	keyID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		h.writeError(w, http.StatusBadRequest)
 		return

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -27,9 +28,25 @@ func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-func (h *Handler) Register(mux *http.ServeMux, admin func(http.Handler) http.Handler) {
-	mux.Handle("GET /reconcile/v1/snapshot", admin(http.HandlerFunc(h.snapshot)))
-	mux.Handle("POST /reconcile/v1/repair", admin(http.HandlerFunc(h.repair)))
+// Register monta as rotas do módulo reconcile no roteador compartilhado.
+// O versionamento usa subrouters chi: /reconcile -> /v1. O middleware
+// admin (ex.: RequireRole("admin")) é aplicado por rota via With, o que
+// mantém o módulo desacoplado de quem provê a autorização.
+func (h *Handler) Register(r chi.Router, admin func(http.Handler) http.Handler) {
+	r.Route("/reconcile", func(r chi.Router) {
+		r.Route("/v1", func(r chi.Router) {
+			r.With(admin).Get("/snapshot", h.snapshot)
+			r.With(admin).Post("/repair", h.repair)
+		})
+	})
+}
+
+// Routes devolve um roteador standalone do módulo reconcile, para rodar
+// como microsserviço sem mudar código.
+func (h *Handler) Routes(admin func(http.Handler) http.Handler) chi.Router {
+	r := chi.NewRouter()
+	h.Register(r, admin)
+	return r
 }
 
 type eventResponse struct {
@@ -148,12 +165,18 @@ func New(pool *pgxpool.Pool) (*Module, error) {
 	return &Module{handler: NewHandler(NewStore(pool))}, nil
 }
 
-func (m *Module) Register(mux *http.ServeMux, admin func(http.Handler) http.Handler) {
-	m.handler.Register(mux, admin)
+func (m *Module) Register(r chi.Router, admin func(http.Handler) http.Handler) {
+	m.handler.Register(r, admin)
 }
 
-func (m *Module) Routes(admin func(http.Handler) http.Handler) http.Handler {
-	mux := http.NewServeMux()
-	m.Register(mux, admin)
-	return mux
+// Mount registra as rotas do módulo reconcile no roteador compartilhado.
+// É o ponto de integração do monolito.
+func (m *Module) Mount(r chi.Router, admin func(http.Handler) http.Handler) {
+	m.handler.Register(r, admin)
+}
+
+// Routes devolve um roteador standalone do módulo reconcile, para rodar
+// como microsserviço sem mudar código.
+func (m *Module) Routes(admin func(http.Handler) http.Handler) chi.Router {
+	return m.handler.Routes(admin)
 }

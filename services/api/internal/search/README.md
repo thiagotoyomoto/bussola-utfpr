@@ -1,13 +1,14 @@
 # Módulo `search`
 
 Busca pública e multicritério de docentes. O módulo consulta a visão
-materializada `urn:bussola:search` no Fuseki e expõe `GET /search/v1` no mesmo
-`http.ServeMux` dos demais módulos da API.
+materializada `urn:bussola:search` no Fuseki e expõe `GET /search/v1` via
+subrouters chi (`/search` -> `/v1`) no roteador compartilhado
+(`internal/httpapi`).
 
 O módulo segue a arquitetura modular do serviço:
 
 ```text
-search.go              # composição: Module, New, Register
+search.go              # composição: Module, New, Mount, Routes (chi)
 config.go              # Config, DefaultConfig, ConfigFromEnv, Validate
 domain/
   entities.go          # Filters, Professor, Organization, KnowledgeArea, Page, Result
@@ -33,7 +34,8 @@ integração acontece exclusivamente pelo grafo.
 |---|---|---|
 | `GET` | `/search/v1` | pública, sem sessão ou permissão (RF-05) |
 
-A rota é registrada como `mux.HandleFunc("GET /search/v1", ...)`.
+A rota é registrada com chi como subrouter versionado (`r.Route("/search", ... r.Route("/v1", ... r.Get("/", ...)))`),
+que atende tanto `/search/v1` quanto `/search/v1/`.
 
 ### Parâmetros
 

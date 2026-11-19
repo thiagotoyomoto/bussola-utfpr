@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
 	"errors"
@@ -64,13 +65,13 @@ func (f *fakeApiKeyService) Revoke(_ context.Context, user *domain.User, keyID u
 	return f.revokeErr
 }
 
-func newTestHandlerWithKeys(svc Service, keys ApiKeyService) *http.ServeMux {
+func newTestHandlerWithKeys(svc Service, keys ApiKeyService) http.Handler {
 	handler := NewHandler(svc, keys, nil, nil, Config{
 		PostLoginURL:    "/app",
 		PostErrorURL:    "/login",
 		PasswordEnabled: true,
 	})
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	handler.Register(mux)
 	return mux
 }

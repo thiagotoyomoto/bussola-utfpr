@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/go-chi/chi/v5"
+
 	"br.edu.utfpr.bussola/api/internal/search/app"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
@@ -38,8 +40,27 @@ func NewHandler(svc Service, defaultPageSize int) *Handler {
 	return &Handler{svc: svc, defaultPageSize: defaultPageSize}
 }
 
-func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /search/v1", h.Search)
+// Register monta as rotas do módulo search no roteador compartilhado.
+// O versionamento usa subrouters chi: /search -> /v1. O chi casa tanto
+// /search/v1 quanto /search/v1/ para o GET raiz da v1.
+func (h *Handler) Register(r chi.Router) {
+	r.Route("/search", func(r chi.Router) {
+		h.registerV1(r)
+	})
+}
+
+// Routes devolve um roteador standalone do módulo search, para rodar
+// como microsserviço sem mudar código.
+func (h *Handler) Routes() chi.Router {
+	r := chi.NewRouter()
+	h.Register(r)
+	return r
+}
+
+func (h *Handler) registerV1(r chi.Router) {
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/", h.Search)
+	})
 }
 
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {

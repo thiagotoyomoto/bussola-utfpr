@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
@@ -52,35 +54,54 @@ func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /registry/v1/organization", h.listOrganizations)
-	mux.HandleFunc("POST /registry/v1/organization", h.createOrganization)
-	mux.HandleFunc("GET /registry/v1/organization/{organization_id}", h.getOrganization)
-	mux.HandleFunc("PATCH /registry/v1/organization/{organization_id}", h.updateOrganization)
+// Register monta as rotas do módulo registry no roteador compartilhado.
+// O versionamento usa subrouters chi: /registry -> /v1. Uma futura /v2 é
+// um novo bloco r.Route("/v2", ...) sem tocar na v1.
+func (h *Handler) Register(r chi.Router) {
+	r.Route("/registry", func(r chi.Router) {
+		h.registerV1(r)
+	})
+}
 
-	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/organizational-unit-type", h.listOrganizationalUnitTypes)
-	mux.HandleFunc("POST /registry/v1/organization/{organization_id}/organizational-unit-type", h.createOrganizationalUnitType)
-	mux.HandleFunc("DELETE /registry/v1/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}", h.deleteOrganizationalUnitType)
+// Routes devolve um roteador standalone do módulo registry, para rodar
+// como microsserviço sem mudar código.
+func (h *Handler) Routes() chi.Router {
+	r := chi.NewRouter()
+	h.Register(r)
+	return r
+}
 
-	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/academic-term", h.listAcademicTerms)
-	mux.HandleFunc("POST /registry/v1/organization/{organization_id}/academic-term", h.createAcademicTerm)
-	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/academic-term/{academic_term_id}", h.getAcademicTerm)
-	mux.HandleFunc("PATCH /registry/v1/organization/{organization_id}/academic-term/{academic_term_id}", h.updateAcademicTerm)
+func (h *Handler) registerV1(r chi.Router) {
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/organization", h.listOrganizations)
+		r.Post("/organization", h.createOrganization)
+		r.Get("/organization/{organization_id}", h.getOrganization)
+		r.Patch("/organization/{organization_id}", h.updateOrganization)
 
-	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/organizational-unit", h.listOrganizationalUnits)
-	mux.HandleFunc("POST /registry/v1/organization/{organization_id}/organizational-unit", h.createOrganizationalUnit)
-	mux.HandleFunc("GET /registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.getOrganizationalUnit)
-	mux.HandleFunc("PATCH /registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.updateOrganizationalUnit)
+		r.Get("/organization/{organization_id}/organizational-unit-type", h.listOrganizationalUnitTypes)
+		r.Post("/organization/{organization_id}/organizational-unit-type", h.createOrganizationalUnitType)
+		r.Delete("/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}", h.deleteOrganizationalUnitType)
 
-	mux.HandleFunc("GET /registry/v1/professor", h.listProfessors)
-	mux.HandleFunc("POST /registry/v1/professor", h.createProfessor)
-	mux.HandleFunc("GET /registry/v1/professor/{professor_id}", h.getProfessor)
-	mux.HandleFunc("PATCH /registry/v1/professor/{professor_id}", h.updateProfessor)
+		r.Get("/organization/{organization_id}/academic-term", h.listAcademicTerms)
+		r.Post("/organization/{organization_id}/academic-term", h.createAcademicTerm)
+		r.Get("/organization/{organization_id}/academic-term/{academic_term_id}", h.getAcademicTerm)
+		r.Patch("/organization/{organization_id}/academic-term/{academic_term_id}", h.updateAcademicTerm)
 
-	mux.HandleFunc("GET /registry/v1/professor/{professor_id}/theme", h.listThemes)
-	mux.HandleFunc("POST /registry/v1/professor/{professor_id}/theme", h.createTheme)
-	mux.HandleFunc("GET /registry/v1/professor/{professor_id}/theme/{theme_id}", h.getTheme)
-	mux.HandleFunc("PATCH /registry/v1/professor/{professor_id}/theme/{theme_id}", h.updateTheme)
+		r.Get("/organization/{organization_id}/organizational-unit", h.listOrganizationalUnits)
+		r.Post("/organization/{organization_id}/organizational-unit", h.createOrganizationalUnit)
+		r.Get("/organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.getOrganizationalUnit)
+		r.Patch("/organization/{organization_id}/organizational-unit/{organizational_unit_id}", h.updateOrganizationalUnit)
+
+		r.Get("/professor", h.listProfessors)
+		r.Post("/professor", h.createProfessor)
+		r.Get("/professor/{professor_id}", h.getProfessor)
+		r.Patch("/professor/{professor_id}", h.updateProfessor)
+
+		r.Get("/professor/{professor_id}/theme", h.listThemes)
+		r.Post("/professor/{professor_id}/theme", h.createTheme)
+		r.Get("/professor/{professor_id}/theme/{theme_id}", h.getTheme)
+		r.Patch("/professor/{professor_id}/theme/{theme_id}", h.updateTheme)
+	})
 }
 
 func (h *Handler) listOrganizations(w http.ResponseWriter, r *http.Request) {
@@ -662,7 +683,7 @@ func parseDate(value string) (time.Time, error) {
 }
 
 func pathUUID(r *http.Request, name string) (uuid.UUID, error) {
-	value := r.PathValue(name)
+	value := chi.URLParam(r, name)
 	id, err := uuid.Parse(value)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%w: %s inválido", domain.ErrInvalidInput, name)

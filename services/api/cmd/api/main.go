@@ -21,6 +21,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
 	"br.edu.utfpr.bussola/api/internal/graphwriter"
+	"br.edu.utfpr.bussola/api/internal/httpapi"
 	"br.edu.utfpr.bussola/api/internal/lattes"
 	"br.edu.utfpr.bussola/api/internal/reconcile"
 	"br.edu.utfpr.bussola/api/internal/registry"
@@ -128,14 +129,14 @@ func run() error {
 		return err
 	}
 
-	mux := http.NewServeMux()
-	authModule.Register(mux)
+	r := httpapi.New()
+	httpapi.Mount(r, authModule)
 
 	registryModule, err := registry.New(pool)
 	if err != nil {
 		return err
 	}
-	registryModule.Register(mux)
+	httpapi.Mount(r, registryModule)
 
 	lattesConfig, err := lattes.ConfigFromEnv()
 	if err != nil {
@@ -169,13 +170,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	searchModule.Register(mux)
+	httpapi.Mount(r, searchModule)
 
 	reconcileModule, err := reconcile.New(pool)
 	if err != nil {
 		return err
 	}
-	reconcileModule.Register(mux, authModule.RequireRole(rbac.RoleAdmin))
+	reconcileModule.Mount(r, authModule.RequireRole(rbac.RoleAdmin))
 
 	gwCfg, err := graphwriter.ConfigFromEnv()
 	if err != nil {
@@ -230,21 +231,13 @@ func run() error {
 		log.Printf("registry: consumer knowledge_area ativo (fila=%s)", env("REGISTRY_KNOWLEDGE_AREA_QUEUE", regconsumer.DefaultQueue))
 	}
 
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		if err := pool.Ping(r.Context()); err != nil {
-			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	})
+	httpapi.Health{
+		Ping: pool.Ping,
+	}.Mount(r)
 
 	addr := ":" + env("HTTP_PORT", "8080")
 	log.Printf("auth: listening on %s (base_url=%s)", addr, baseURL)
-	return http.ListenAndServe(addr, sessions.LoadAndSave(mux))
+	return http.ListenAndServe(addr, sessions.LoadAndSave(r))
 }
 
 func appBaseURL() (string, error) {

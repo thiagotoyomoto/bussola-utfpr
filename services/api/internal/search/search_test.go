@@ -1,6 +1,7 @@
 package search
 
 import (
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -34,7 +35,7 @@ func TestModuleServesEmptySearch(t *testing.T) {
 		t.Fatalf("New() erro = %v", err)
 	}
 
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	module.Register(mux)
 
 	recorder := httptest.NewRecorder()

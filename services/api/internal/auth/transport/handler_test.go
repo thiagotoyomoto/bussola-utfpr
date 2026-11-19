@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,13 +84,13 @@ func (f *fakeService) Logout(_ context.Context) error {
 	return f.logoutErr
 }
 
-func newTestHandler(svc Service) (*http.ServeMux, *Handler) {
+func newTestHandler(svc Service) (http.Handler, *Handler) {
 	handler := NewHandler(svc, nil, nil, nil, Config{
 		PostLoginURL:    "/app",
 		PostErrorURL:    "/login",
 		PasswordEnabled: true,
 	})
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	handler.Register(mux)
 	return mux, handler
 }
@@ -470,7 +471,7 @@ func TestPasswordLoginRouteHonorsPasswordEnabled(t *testing.T) {
 		PostErrorURL:    "/login",
 		PasswordEnabled: false,
 	})
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	handler.Register(mux)
 
 	rec := httptest.NewRecorder()

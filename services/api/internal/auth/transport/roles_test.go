@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"github.com/go-chi/chi/v5"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -109,7 +110,7 @@ func (f *fakeRoleAuthorizer) snapshot(subject string) []string {
 	return roles
 }
 
-func newRolesTestHandler(t *testing.T, users domain.UserRepository, authz rbac.Authorizer, caller *domain.User) *http.ServeMux {
+func newRolesTestHandler(t *testing.T, users domain.UserRepository, authz rbac.Authorizer, caller *domain.User) http.Handler {
 	t.Helper()
 
 	svc := &fakeService{user: caller}
@@ -125,12 +126,12 @@ func newRolesTestHandler(t *testing.T, users domain.UserRepository, authz rbac.A
 		PostErrorURL:    "/login",
 		PasswordEnabled: true,
 	})
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	handler.Register(mux)
 	return mux
 }
 
-func rolesFixture(t *testing.T, targetRoles ...string) (*fakeRoleUsers, *fakeRoleAuthorizer, *http.ServeMux) {
+func rolesFixture(t *testing.T, targetRoles ...string) (*fakeRoleUsers, *fakeRoleAuthorizer, http.Handler) {
 	t.Helper()
 
 	users := &fakeRoleUsers{users: map[uuid.UUID]domain.User{
@@ -144,7 +145,7 @@ func rolesFixture(t *testing.T, targetRoles ...string) (*fakeRoleUsers, *fakeRol
 	return users, authz, newRolesTestHandler(t, users, authz, caller)
 }
 
-func doRoleRequest(t *testing.T, mux *http.ServeMux, method, path, body string) *httptest.ResponseRecorder {
+func doRoleRequest(t *testing.T, mux http.Handler, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	var reader *strings.Reader
 	if body == "" {

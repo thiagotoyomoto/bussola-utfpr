@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,7 +67,7 @@ func testEvent() graph_events.Event {
 func TestSnapshotOK(t *testing.T) {
 	event := testEvent()
 	store := &fakeStore{events: []graph_events.Event{event}}
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(store).Register(mux, passthrough)
 
 	req := httptest.NewRequest(http.MethodGet, "/reconcile/v1/snapshot?aggregate=organization", nil)
@@ -100,7 +101,7 @@ func TestSnapshotOK(t *testing.T) {
 }
 
 func TestSnapshotAggregateDesconhecido(t *testing.T) {
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(&fakeStore{}).Register(mux, passthrough)
 
 	for _, target := range []string{
@@ -118,7 +119,7 @@ func TestSnapshotAggregateDesconhecido(t *testing.T) {
 
 func TestSnapshotErroInterno(t *testing.T) {
 	store := &fakeStore{snapErr: errBoom}
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(store).Register(mux, passthrough)
 
 	req := httptest.NewRequest(http.MethodGet, "/reconcile/v1/snapshot?aggregate=professor", nil)
@@ -133,7 +134,7 @@ func TestRepairOK(t *testing.T) {
 	event := testEvent()
 	key := uuid.MustParse("018f4f2a-3c1b-7e2d-9a4f-000000000001")
 	store := &fakeStore{repair: event}
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(store).Register(mux, passthrough)
 
 	body := `{"aggregate":"organization","key":"` + key.String() + `","event_type":"OrganizationUpdated"}`
@@ -159,7 +160,7 @@ func TestRepairOK(t *testing.T) {
 }
 
 func TestRepairEntradasInvalidas(t *testing.T) {
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(&fakeStore{}).Register(mux, passthrough)
 
 	cases := map[string]string{
@@ -181,7 +182,7 @@ func TestRepairEntradasInvalidas(t *testing.T) {
 
 func TestRepairNaoEncontrado(t *testing.T) {
 	store := &fakeStore{repErr: ErrNotFound}
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(store).Register(mux, passthrough)
 
 	body := `{"aggregate":"professor","key":"018f4f2a-3c1b-7e2d-9a4f-555555555555","event_type":"ProfessorUpdated"}`
@@ -195,7 +196,7 @@ func TestRepairNaoEncontrado(t *testing.T) {
 
 func TestRepairErroInterno(t *testing.T) {
 	store := &fakeStore{repErr: errBoom}
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	NewHandler(store).Register(mux, passthrough)
 
 	body := `{"aggregate":"professor","key":"018f4f2a-3c1b-7e2d-9a4f-555555555555","event_type":"ProfessorUpdated"}`

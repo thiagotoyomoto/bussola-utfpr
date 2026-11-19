@@ -1,6 +1,7 @@
 package transport_test
 
 import (
+	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
 	"errors"
@@ -51,10 +52,10 @@ func defaultAppConfig() app.Config {
 	return app.Config{PageSizeDefault: 20, PageSizeMax: 100}
 }
 
-func newMux(graph *fakeGraph, cfg app.Config, handlerDefaultPageSize int) *http.ServeMux {
+func newMux(graph *fakeGraph, cfg app.Config, handlerDefaultPageSize int) http.Handler {
 	service := app.NewService(graph, cfg)
 	handler := transport.NewHandler(service, handlerDefaultPageSize)
-	mux := http.NewServeMux()
+	mux := chi.NewRouter()
 	handler.Register(mux)
 	return mux
 }
@@ -540,7 +541,7 @@ func TestSearchMapsErrors(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			handler := transport.NewHandler(failingService{err: test.err}, 20)
-			mux := http.NewServeMux()
+			mux := chi.NewRouter()
 			handler.Register(mux)
 
 			recorder := doGet(t, mux, "/search/v1")

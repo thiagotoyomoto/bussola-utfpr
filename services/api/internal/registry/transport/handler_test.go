@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -192,8 +193,8 @@ func (f *fakeService) UpdateTheme(_ context.Context, professor, theme uuid.UUID,
 	return f.theme, f.err
 }
 
-func newTestMux(svc Service) *http.ServeMux {
-	mux := http.NewServeMux()
+func newTestMux(svc Service) http.Handler {
+	mux := chi.NewRouter()
 	NewHandler(svc).Register(mux)
 	return mux
 }
