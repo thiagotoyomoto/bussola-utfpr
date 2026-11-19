@@ -1,9 +1,3 @@
-// Package provision implementa o provisionamento administrativo de contas
-// locais de e-mail e senha.
-//
-// Não existe auto-cadastro: o comando `cmd/auth-passwd` usa este pacote para
-// criar um usuário ausente ou atualizar o hash de um usuário existente. A senha
-// em claro só existe em memória durante a operação e nunca é logada.
 package provision
 
 import (
@@ -20,19 +14,14 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/policy"
 )
 
-// MinPasswordLength é a complexidade mínima adotada nesta etapa. O plano
-// deixou 8 vs 12 em aberto; adotamos 12 como hipótese conservadora.
 const MinPasswordLength = 12
 
 var (
-	// ErrInvalidEmail indica que o e-mail não passou na política de domínios.
 	ErrInvalidEmail = errors.New("provision: email not allowed")
-	// ErrWeakPassword indica que a senha não atende à complexidade mínima.
+
 	ErrWeakPassword = errors.New("provision: password does not meet complexity requirements")
 )
 
-// UserStore é a porta mínima de persistência do provisionamento. A
-// implementação Postgres grava auth.users + auth.user_passwords na mesma transação.
 type UserStore interface {
 	UpsertPasswordUser(
 		ctx context.Context,
@@ -44,7 +33,6 @@ type UserStore interface {
 	) (domain.User, bool, error)
 }
 
-// Service orquestra validação e gravação de contas locais.
 type Service struct {
 	store  UserStore
 	hasher domain.PasswordHasher
@@ -53,15 +41,11 @@ type Service struct {
 	now    func() time.Time
 }
 
-// Result informa a conta provisionada e se ela acabou de ser criada.
 type Result struct {
 	User    domain.User
 	Created bool
 }
 
-// New monta o serviço. allowedDomains segue a mesma política do login Google
-// (`utfpr.edu.br` e subdomínios). Contas locais são consideradas verificadas
-// porque são criadas por um administrador.
 func New(
 	store UserStore,
 	hasher domain.PasswordHasher,
@@ -89,9 +73,6 @@ func New(
 	}, nil
 }
 
-// Provision valida o e-mail e a senha, calcula o hash Argon2id e cria ou
-// atualiza a conta. O parâmetro password é um buffer mutável para que o
-// chamador possa zerá-lo; este pacote não o retém nem o inclui em erros.
 func (s *Service) Provision(ctx context.Context, email, name string, password []byte) (Result, error) {
 	email = normalizeEmail(email)
 	if email == "" {
@@ -128,8 +109,6 @@ func (s *Service) Provision(ctx context.Context, email, name string, password []
 	return Result{User: user, Created: created}, nil
 }
 
-// ValidatePassword aplica a complexidade mínima de 12 caracteres (contados
-// como runas, não bytes).
 func ValidatePassword(password []byte) error {
 	if utf8.RuneCount(password) < MinPasswordLength {
 		return fmt.Errorf("%w: mínimo de %d caracteres", ErrWeakPassword, MinPasswordLength)

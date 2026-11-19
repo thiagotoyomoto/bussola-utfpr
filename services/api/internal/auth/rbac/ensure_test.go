@@ -10,8 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// newMemoryEnforcer constrói um Enforcer sem adapter (somente memória) para
-// testar a semântica das grouping policies sem Postgres.
 func newMemoryEnforcer(t *testing.T) *Enforcer {
 	t.Helper()
 	m, err := model.NewModelFromString(modelText)
@@ -65,7 +63,6 @@ func TestEnsureBaseRoleSwitchesBetweenStudentAndProfessor(t *testing.T) {
 		t.Fatalf("roles = %v; esperava [%s] e sem %s", roles, RoleProfessor, RoleStudent)
 	}
 
-	// Voltar para student também remove professor.
 	if err := enforcer.EnsureBaseRole(ctx, subject, RoleStudent); err != nil {
 		t.Fatalf("EnsureBaseRole(student) novamente: %v", err)
 	}

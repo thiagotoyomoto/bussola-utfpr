@@ -22,9 +22,6 @@ var (
 	roleGhostID  = uuid.MustParse("00000000-0000-0000-0000-0000000000c3")
 )
 
-// fakeRoleUsers implementa domain.UserRepository para os testes de transporte.
-// Apenas GetByID é exercitado pelo caso de uso de roles; as demais operações
-// devolvem ErrNotFound para deixar explícito que não são usadas.
 type fakeRoleUsers struct {
 	users map[uuid.UUID]domain.User
 }
@@ -53,9 +50,6 @@ func (f *fakeRoleUsers) SetPasswordHash(context.Context, uuid.UUID, string, time
 	return nil
 }
 
-// fakeRoleAuthorizer implementa rbac.Authorizer em memória. Ele é usado tanto
-// pelo middleware requireAdmin (HasRole do chamador) quanto pelo caso de uso
-// real (invariantes de grant/revoke).
 type fakeRoleAuthorizer struct {
 	roles map[string]map[string]struct{}
 }
@@ -261,7 +255,6 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	}
 	assertRoleSet(t, payload.Roles, rbac.RoleProfessor)
 
-	// grant tcc-professor garante professor (já presente) e acumula com admin.
 	for _, role := range []string{rbac.RoleTCCProfessor, rbac.RoleCoordinator, rbac.RoleAdmin} {
 		rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/grant",
 			`{"user_id":"`+roleTargetID.String()+`","role":"`+role+`"}`)
@@ -273,7 +266,6 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	assertRoleSet(t, authz.snapshot(roleTargetID.String()),
 		rbac.RoleAdmin, rbac.RoleCoordinator, rbac.RoleProfessor, rbac.RoleTCCProfessor)
 
-	// Revogar professor com tcc-professor ativo retorna 400 e não altera nada.
 	before := authz.snapshot(roleTargetID.String())
 	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"professor"}`)
@@ -282,7 +274,6 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	}
 	assertRoleSet(t, authz.snapshot(roleTargetID.String()), before...)
 
-	// Revogar tcc-professor mantém a base professor.
 	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"tcc-professor"}`)
 	if rec.Code != http.StatusOK {
@@ -291,7 +282,6 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	assertRoleSet(t, authz.snapshot(roleTargetID.String()),
 		rbac.RoleAdmin, rbac.RoleCoordinator, rbac.RoleProfessor)
 
-	// Sem outra base, revogar professor viola a última base.
 	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"professor"}`)
 	if rec.Code != http.StatusBadRequest {
@@ -300,7 +290,6 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 	assertRoleSet(t, authz.snapshot(roleTargetID.String()),
 		rbac.RoleAdmin, rbac.RoleCoordinator, rbac.RoleProfessor)
 
-	// Roles manuais podem ser revogadas livremente.
 	rec = doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/revoke",
 		`{"user_id":"`+roleTargetID.String()+`","role":"coordinator"}`)
 	if rec.Code != http.StatusOK {
@@ -310,8 +299,7 @@ func TestAdminCanListGrantAndRevokeRoles(t *testing.T) {
 }
 
 func TestGrantTCCProfessorImpliesProfessor(t *testing.T) {
-	// Base student de propósito: a concessão de tcc-professor precisa criar a
-	// grouping policy professor sem remover a base existente.
+
 	_, authz, mux := rolesFixture(t, rbac.RoleStudent)
 
 	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/roles/grant",

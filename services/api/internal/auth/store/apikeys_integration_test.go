@@ -13,13 +13,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas. Eles
-// ficam desligados por padrão; para rodá-los:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/auth/store -run TestPostgres
-//
-// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo auth.
 func apiKeyTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -96,7 +89,6 @@ func TestPostgresApiKeyLifecycle(t *testing.T) {
 		t.Fatalf("key recém-criada não deveria ter revogação/uso: %+v", created.ApiKey)
 	}
 
-	// O banco guarda só o SHA-256, nunca o token em claro.
 	var storedHash, storedPrefix string
 	if err := pool.QueryRow(ctx, `
 		SELECT token_hash, token_prefix
@@ -124,8 +116,7 @@ func TestPostgresApiKeyLifecycle(t *testing.T) {
 	if keys[0].ID != created.ID || keys[0].TokenPrefix != created.TokenPrefix {
 		t.Fatalf("key listada inesperada: %+v", keys[0])
 	}
-	// ApiKey não tem campo de hash/segredo; esta checagem documenta a intenção
-	// de que a listagem jamais carregue o valor sensível.
+
 	if len(keys[0].TokenPrefix) >= len(created.Token) {
 		t.Fatal("listagem expôs o segredo completo em TokenPrefix")
 	}
@@ -167,7 +158,6 @@ func TestPostgresApiKeyLifecycle(t *testing.T) {
 		t.Fatalf("ResolveByHash de key revogada = %v; esperava ErrUnauthorized", err)
 	}
 
-	// Revogar de novo é idempotente e preserva o primeiro revoked_at.
 	firstRevokedAt := *keys[0].RevokedAt
 	if err := repo.Revoke(ctx, userID, created.ID); err != nil {
 		t.Fatalf("Revoke idempotente: %v", err)
@@ -180,7 +170,6 @@ func TestPostgresApiKeyLifecycle(t *testing.T) {
 		t.Fatalf("revoked_at mudou na segunda revogação: %v -> %v", firstRevokedAt, keys[0].RevokedAt)
 	}
 
-	// Key de outro usuário não pode ser revogada.
 	otherUserID := insertAuthUser(t, pool, "outro@utfpr.edu.br")
 	other, err := repo.Create(ctx, otherUserID, domain.ApiKeyCreate{Name: "outra"})
 	if err != nil {
@@ -232,7 +221,6 @@ func TestPostgresApiKeyNullableFieldsAndRequiredName(t *testing.T) {
 		t.Fatalf("Create com nome em branco = %v; esperava ErrInvalidInput", err)
 	}
 
-	// A CHECK do banco também rejeita nome em branco, mesmo fora do repositório.
 	_, tokenHash, tokenPrefix, err := newAPIToken()
 	if err != nil {
 		t.Fatalf("newAPIToken: %v", err)

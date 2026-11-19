@@ -6,9 +6,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 )
 
-// EmailDomains aceita o domínio raiz e seus subdomínios.
-// Ex.: "utfpr.edu.br" aceita "utfpr.edu.br" e "alunos.utfpr.edu.br",
-// mas não "fakeutfpr.edu.br".
 type EmailDomains struct {
 	domains         []string
 	requireVerified bool
@@ -39,7 +36,6 @@ func (p *EmailDomains) Validate(identity domain.Identity) error {
 		return domain.ErrEmailNotAllowed
 	}
 
-	// `hd` é opcional, mas quando presente precisa bater com um domínio permitido.
 	if hd := strings.TrimSpace(identity.HostedDomain); hd != "" && !p.allowed(normalizeDomain(hd)) {
 		return domain.ErrEmailNotAllowed
 	}

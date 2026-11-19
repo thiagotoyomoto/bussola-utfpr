@@ -14,7 +14,6 @@ import (
 
 const defaultUnitTypeName = "Departamento"
 
-// ImportResult resume o que foi criado e o que já existia no banco.
 type ImportResult struct {
 	OrganizationID            uuid.UUID
 	OrganizationalUnitID      uuid.UUID
@@ -24,10 +23,6 @@ type ImportResult struct {
 	ProfessorsUnchanged       int
 }
 
-// Import grava a organização, a unidade organizacional e os professores dentro
-// de uma única transação. A carga é idempotente: organização, tipo raiz,
-// unidade e professor são localizados pelo nome antes de qualquer inserção,
-// então rodar o comando mais de uma vez não cria duplicatas.
 func Import(ctx context.Context, pool *pgxpool.Pool, staff Staff) (ImportResult, error) {
 	if pool == nil {
 		return ImportResult{}, errors.New("pool de conexões nulo")

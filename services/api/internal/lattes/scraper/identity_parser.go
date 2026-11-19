@@ -10,7 +10,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Hit é um resultado da busca textual do CNPq.
 type Hit struct {
 	Name       string
 	LattesID10 string
@@ -29,7 +28,6 @@ var (
 	htmlTagPattern = regexp.MustCompile(`<[^>]+>`)
 )
 
-// parseHits extrai os links javascript:abreDetalhe('ID10') do HTML de busca.
 func parseHits(html string, maxHits int) []Hit {
 	if strings.TrimSpace(html) == "" || maxHits <= 0 {
 		return nil
@@ -46,9 +44,6 @@ func parseHits(html string, maxHits int) []Hit {
 	return hits
 }
 
-// extractLattesID16 procura o ID numérico de 16 dígitos no HTML. Dá
-// preferência ao cabeçalho `ul.informacoes-autor` para não capturar o ID de
-// outra pessoa citada no corpo do currículo.
 func extractLattesID16(rawHTML string) string {
 	if document, err := goquery.NewDocumentFromReader(strings.NewReader(rawHTML)); err == nil {
 		authorInfo := cleanText(document.Find("ul.informacoes-autor").First())
@@ -70,7 +65,6 @@ func extractLattesID16(rawHTML string) string {
 	return ""
 }
 
-// extractAuthoritativeName lê o nome do cabeçalho h2.nome do currículo.
 func extractAuthoritativeName(html string) string {
 	match := authoritativeNamePattern.FindStringSubmatch(html)
 	if len(match) != 2 {
@@ -84,9 +78,6 @@ func plainText(fragment string) string {
 	return strings.Join(strings.Fields(stdhtml.UnescapeString(withoutTags)), " ")
 }
 
-// pickHit escolhe o resultado com nome exato (sem acentos/caixa/pontuação).
-// Se não houver exato, aceita o melhor candidato com similaridade alta e
-// rejeita empates.
 func pickHit(hits []Hit, fullName, institution string) (Hit, error) {
 	wanted := domain.NormalizeName(fullName)
 	var (

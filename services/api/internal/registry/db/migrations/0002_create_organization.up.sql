@@ -1,6 +1,3 @@
--- Organização (universidade, centro de pesquisa, instituto, faculdade ou
--- outro). Tabela isolada no schema `registry`; todas as FKs do módulo
--- apontam para `registry.*`, sem referências para fora.
 CREATE TABLE IF NOT EXISTS registry."organization" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 

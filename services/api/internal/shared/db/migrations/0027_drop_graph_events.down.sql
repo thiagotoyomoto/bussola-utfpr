@@ -1,6 +1,3 @@
--- Recria o controle de sincronização por polling (apenas DDL; os dados
--- descartados pelo up NÃO são recuperados). Uso exclusivo para rollback
--- emergencial do cutover outbox.
 CREATE TABLE IF NOT EXISTS graph_events (
     id UUID PRIMARY KEY DEFAULT uuidv7(),
 

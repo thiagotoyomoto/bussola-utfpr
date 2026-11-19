@@ -1,9 +1,3 @@
--- Base do modelo organizacional genérico: organização e unidades
--- organizacionais hierárquicas.
---
--- A hierarquia atual é representada por parent_id. A FK composta
--- (parent_id, organization_id) garante que uma unidade só possa ter como pai
--- outra unidade da mesma organização.
 CREATE TABLE IF NOT EXISTS "organization" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 

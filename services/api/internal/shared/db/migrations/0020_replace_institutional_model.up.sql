@@ -1,26 +1,11 @@
--- Substitui o modelo institucional (`institutions`/`departments`) pelo
--- modelo organizacional (`organization`/`organizational_unit`).
---
--- O `golang-migrate` executa esta migração em uma única transação: se
--- qualquer passo falhar, nenhuma alteração é aplicada.
---
--- Os dados existentes são copiados antes da remoção das tabelas antigas,
--- preservando IDs, nomes, timestamps e remoção lógica. Instituições passam a
--- ser organizações do tipo `university` e departamentos passam a ser unidades
--- organizacionais do tipo raiz `Departamento`.
-
--- 1. Evolui a organização com o tipo fixo do sistema e a remoção lógica.
 ALTER TABLE "organization"
     ADD COLUMN IF NOT EXISTS kind VARCHAR(30),
     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
--- 2. Evolui a unidade organizacional com o tipo configurável e a remoção
---    lógica.
 ALTER TABLE "organizational_unit"
     ADD COLUMN IF NOT EXISTS type_id UUID,
     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
--- 3. Catálogo de tipos de unidade organizacional por organização.
 CREATE TABLE IF NOT EXISTS "organizational_unit_type" (
     id UUID PRIMARY KEY,
 
@@ -49,7 +34,6 @@ CREATE TABLE IF NOT EXISTS "organizational_unit_type" (
         CHECK (parent_type_id IS NULL OR parent_type_id <> id)
 );
 
--- Nome ativo é único por organização, sem diferenciar maiúsculas/minúsculas.
 CREATE UNIQUE INDEX IF NOT EXISTS organizational_unit_type_organization_name_uidx
     ON "organizational_unit_type" (organization_id, lower(name))
     WHERE deleted_at IS NULL;
@@ -62,7 +46,6 @@ CREATE INDEX IF NOT EXISTS organizational_unit_type_parent_idx
     ON "organizational_unit_type" (parent_type_id)
     WHERE deleted_at IS NULL;
 
--- 4. Copia as instituições para as organizações.
 INSERT INTO "organization" (
     id,
     name,
@@ -85,21 +68,12 @@ SELECT
 FROM "institutions" i
 ON CONFLICT (id) DO NOTHING;
 
--- Colisões de ID compatíveis mantêm a linha preexistente de `organization`
--- conforme o `ON CONFLICT DO NOTHING` do plano. `deleted_at` só existe a
--- partir da 0020, então ele é sincronizado a partir de `institutions`; isso
--- recupera a remoção lógica no segundo `up` de um ciclo up/down/up, quando a
--- coluna foi removida pelo `down`. Nome, timestamps, `acronym` e `description`
--- da organização preexistente não são sobrescritos.
 UPDATE "organization" o
 SET deleted_at = i.deleted_at
 FROM "institutions" i
 WHERE o.id = i.id
   AND o.deleted_at IS DISTINCT FROM i.deleted_at;
 
--- Colisão de ID com nome ou timestamps divergentes perderia dados ao manter
--- apenas um dos lados; nesse caso a migração aborta e a transação reverte
--- tudo antes da remoção das tabelas antigas.
 DO $$
 DECLARE
     conflitos TEXT;
@@ -121,8 +95,6 @@ BEGIN
 END
 $$;
 
--- Organizações já existentes na migração 0019 também são classificadas como
--- universidade, pois o modelo anterior só representava instituições.
 UPDATE "organization"
 SET kind = 'university'
 WHERE kind IS NULL;
@@ -143,7 +115,6 @@ ALTER TABLE "organization"
         'other'
     ));
 
--- 5. Garante o tipo raiz `Departamento` em toda organização existente.
 INSERT INTO "organizational_unit_type" (id, organization_id, name)
 SELECT gen_random_uuid(), o.id, 'Departamento'
 FROM "organization" o
@@ -155,10 +126,6 @@ WHERE NOT EXISTS (
       AND lower(t.name) = lower('Departamento')
 );
 
--- 6. Copia os departamentos para as unidades organizacionais.
---
--- O modelo antigo não tinha FK de `departments.institution_id`; se houver
--- departamento órfão, a migração falha em vez de descartar o registro.
 DO $$
 BEGIN
     IF EXISTS (
@@ -211,19 +178,12 @@ JOIN LATERAL (
 ) t ON TRUE
 ON CONFLICT (id) DO NOTHING;
 
--- Mesma regra das organizações: em colisão de ID compatível, a unidade
--- preexistente da 0019 é preservada (inclusive `parent_id`, `acronym` e
--- `description`) e apenas `deleted_at`, que não existia na 0019, é
--- sincronizado a partir de `departments`.
 UPDATE "organizational_unit" u
 SET deleted_at = d.deleted_at
 FROM "departments" d
 WHERE u.id = d.id
   AND u.deleted_at IS DISTINCT FROM d.deleted_at;
 
--- Colisão de ID com nome ou timestamps divergentes também aborta: manter a
--- unidade preexistente faria o professor apontar para dados diferentes do
--- departamento antigo.
 DO $$
 DECLARE
     conflitos TEXT;
@@ -245,9 +205,6 @@ BEGIN
 END
 $$;
 
--- O mesmo ID não pode ser departamento de uma organização e unidade de
--- outra. Esse caso aborta mesmo que nome e timestamps coincidam, pois aceitar
--- a colisão religaria professores à organização incorreta.
 DO $$
 DECLARE
     conflitos TEXT;
@@ -267,8 +224,6 @@ BEGIN
 END
 $$;
 
--- Unidades que já existiam na migração 0019 passam a usar o tipo padrão da
--- própria organização.
 UPDATE "organizational_unit" u
 SET type_id = t.id
 FROM "organizational_unit_type" t
@@ -292,7 +247,6 @@ ALTER TABLE "organizational_unit"
 CREATE INDEX IF NOT EXISTS idx_organizational_unit_type
     ON "organizational_unit" (type_id);
 
--- 7. Períodos letivos passam a referenciar a organização.
 ALTER TABLE "academic_terms"
     DROP CONSTRAINT IF EXISTS academic_terms_institution_id_fkey;
 
@@ -311,7 +265,6 @@ ALTER TABLE "academic_terms"
     REFERENCES "organization" (id)
     ON DELETE CASCADE;
 
--- 8. Professores passam a referenciar a unidade organizacional.
 ALTER TABLE "professors"
     RENAME COLUMN department_id TO organizational_unit_id;
 
@@ -321,6 +274,5 @@ ALTER TABLE "professors"
     REFERENCES "organizational_unit" (id)
     ON DELETE RESTRICT;
 
--- 9. Remove o modelo antigo somente depois de copiar e religar os dados.
 DROP TABLE IF EXISTS "departments";
 DROP TABLE IF EXISTS "institutions";

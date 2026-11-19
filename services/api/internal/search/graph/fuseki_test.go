@@ -479,7 +479,6 @@ func newTestFusekiWithTerm(t *testing.T, url string) *Fuseki {
 	return fuseki
 }
 
-// fakeFuseki simula o endpoint SPARQL do Fuseki e registra as consultas.
 type fakeFuseki struct {
 	t *testing.T
 

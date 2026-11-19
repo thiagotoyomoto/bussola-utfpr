@@ -11,11 +11,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graphwriter"
 )
 
-// reconcileCLIOptions controla a execução do reconciliador em 2 níveis.
-//
-// O comando é de uso manual e agendado (cron/systemd 1x/dia). A reparação
-// reemite eventos no outbox e depende do consumidor AMQP para aplicar; órfãos do
-// grafo são reportados, nunca apagados automaticamente.
 type reconcileCLIOptions struct {
 	Graph    string
 	Repair   bool
@@ -23,23 +18,6 @@ type reconcileCLIOptions struct {
 	Metrics  bool
 }
 
-// runReconcile monta a reconciliação contra o grafo configurado. Com Interval
-// zero executa uma vez e encerra; com Interval positivo repete até receber
-// sinal, permitindo agendamento dentro do próprio processo.
-//
-// Uso:
-//
-//	graph-writer --reconcile
-//	    uma execução com reparo não destrutivo (Created/Updated) e log por tipo.
-//
-//	graph-writer --reconcile --reconcile-repair=false
-//	    somente leitura: reporta divergências sem gravar no outbox.
-//
-//	graph-writer --reconcile --reconcile-graph urn:bussola:test-search
-//	    valida o reconciliador no grafo temporário antes do cutover.
-//
-//	graph-writer --reconcile --reconcile-interval 24h --reconcile-metrics
-//	    execução agendada diária com métricas Prometheus em stdout.
 func runReconcile(
 	ctx context.Context,
 	cfg graphwriter.Config,

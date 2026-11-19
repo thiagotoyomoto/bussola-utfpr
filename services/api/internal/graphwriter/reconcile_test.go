@@ -60,8 +60,6 @@ func (f *fakeReconcileQueue) Enqueue(_ context.Context, events []graph_events.Ev
 	return len(events), nil
 }
 
-// upToDateSubjects reproduz no grafo o estado do fakeBackfillSource: todos os
-// sujeitos presentes com o mesmo updated_at do Postgres.
 func upToDateSubjects(t *testing.T, source *fakeBackfillSource) map[graph_events.AggregateType]map[uuid.UUID]time.Time {
 	t.Helper()
 	result := make(map[graph_events.AggregateType]map[uuid.UUID]time.Time)
@@ -138,11 +136,10 @@ func TestReconcileDetectsMissingAndStaleAndRepairs(t *testing.T) {
 	source := newFakeBackfillSource()
 	subjects := upToDateSubjects(t, source)
 
-	// Organização presente, mas com dcterms:modified anterior ao updated_at.
 	subjects[graph_events.AggregateOrganization][translatorOrgID] = translatorTestTime.Add(-time.Hour)
-	// Professor ausente no grafo.
+
 	delete(subjects[graph_events.AggregateProfessor], translatorProfessorID)
-	// Órfão no grafo: IRI de organização que não existe no Postgres.
+
 	orphan := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-deadbeef0001")
 	subjects[graph_events.AggregateOrganization][orphan] = translatorTestTime
 
@@ -254,7 +251,7 @@ func TestReconcileCurriculumWithoutAreasCleansGraphLeftovers(t *testing.T) {
 	source.groups[backfillStepCurriculum] = []graph_events.Event{empty}
 
 	subjects := upToDateSubjects(t, source)
-	// O grafo ainda tem bussola:hasKnowledgeArea para o professor.
+
 	subjects[graph_events.AggregateProfessorLattesCurriculum][translatorProfessorID] = translatorTestTime
 
 	queue := &fakeReconcileQueue{}

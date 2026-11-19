@@ -1,11 +1,3 @@
-// Package lattes é a raiz de composição do módulo de busca no Lattes.
-//
-// O módulo mantém uma fila em "lattes.lattes_request": qualquer outro módulo
-// enfileira uma busca de identidade (nome + instituição) ou de currículo
-// (IDs Lattes). Ao concluir uma identidade, o próprio módulo enfileira o
-// currículo correspondente com os IDs resolvidos. Um único worker por processo
-// dispara um claim a cada intervalo e processa cada requisição em uma goroutine,
-// sempre pela única instância de Playwright do processo.
 package lattes
 
 import (
@@ -33,7 +25,6 @@ const (
 	defaultProfileURL    = "http://lattes.cnpq.br/{lattesId}"
 )
 
-// Config reúne os parâmetros do módulo e do browser.
 type Config struct {
 	Enabled            bool
 	PollInterval       time.Duration
@@ -49,7 +40,6 @@ type Config struct {
 	IncludeMasters     bool
 }
 
-// DefaultConfig devolve os defaults usados quando a variável não existe.
 func DefaultConfig() Config {
 	return Config{
 		Enabled:            true,
@@ -66,7 +56,6 @@ func DefaultConfig() Config {
 	}
 }
 
-// ConfigFromEnv lê a configuração das variáveis de ambiente.
 func ConfigFromEnv() (Config, error) {
 	cfg := DefaultConfig()
 
@@ -104,7 +93,6 @@ func ConfigFromEnv() (Config, error) {
 	return cfg, nil
 }
 
-// Validate confere os limites da configuração.
 func (c Config) Validate() error {
 	if c.PollInterval <= 0 {
 		return errors.New("LATTES_POLL_INTERVAL deve ser maior que zero")
@@ -133,7 +121,6 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// Module é a raiz de composição do módulo.
 type Module struct {
 	store   domain.Store
 	worker  *app.Worker
@@ -145,7 +132,6 @@ type Module struct {
 	done    chan struct{}
 }
 
-// New monta o módulo. O browser ainda não é iniciado.
 func New(pool *pgxpool.Pool, cfg Config) (*Module, error) {
 	if pool == nil {
 		return nil, errors.New("lattes: pool Postgres é obrigatório")
@@ -177,7 +163,6 @@ func New(pool *pgxpool.Pool, cfg Config) (*Module, error) {
 	}, nil
 }
 
-// Start inicia o worker em background. É idempotente.
 func (m *Module) Start(parent context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -202,7 +187,6 @@ func (m *Module) Start(parent context.Context) error {
 	return nil
 }
 
-// Stop encerra o worker e o browser.
 func (m *Module) Stop(ctx context.Context) error {
 	m.mu.Lock()
 	if m.running {
@@ -222,7 +206,6 @@ func (m *Module) Stop(ctx context.Context) error {
 	return m.browser.Close()
 }
 
-// EnqueueIdentity pede a resolução de nome + instituição para os IDs Lattes.
 func (m *Module) EnqueueIdentity(ctx context.Context, request domain.IdentityRequest) (uuid.UUID, error) {
 	if err := request.Validate(); err != nil {
 		return uuid.Nil, err
@@ -230,7 +213,6 @@ func (m *Module) EnqueueIdentity(ctx context.Context, request domain.IdentityReq
 	return m.store.Enqueue(ctx, domain.RequestIdentity, request)
 }
 
-// EnqueueCurriculum pede o download e a extração do currículo completo.
 func (m *Module) EnqueueCurriculum(ctx context.Context, request domain.CurriculumRequest) (uuid.UUID, error) {
 	if err := request.Validate(); err != nil {
 		return uuid.Nil, err

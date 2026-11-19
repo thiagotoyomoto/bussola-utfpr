@@ -1,10 +1,3 @@
-// Package graph implementa o adapter de consulta ao grafo de conhecimento do
-// módulo de busca.
-//
-// Este arquivo concentra a construção das consultas SPARQL. O builder recebe
-// apenas valores já validados pelo caso de uso (UUIDs canônicos, booleano,
-// inteiros e nome normalizado) e nunca interpola entrada crua: IRIs são
-// montados a partir de UUIDs e literais são escapados.
 package graph
 
 import (
@@ -36,8 +29,6 @@ PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
 PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>`
 
-// baseBlock liga o professor ao nome e calcula a chave de ordenação estável.
-// O fallback LCASE(STR(?name)) cobre dados antigos sem bussola:normalizedName.
 const baseBlock = `?professor a vivo:FacultyMember ;
            foaf:name ?name .
 
@@ -66,13 +57,10 @@ const lattesDetailsBlock = `OPTIONAL { ?professor bussola:lattesURL ?lattesURL .
 
 const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL`
 
-// QueryBuilder monta as consultas SPARQL usadas pelo adapter Fuseki.
 type QueryBuilder struct {
 	graph string
 }
 
-// NewQueryBuilder cria um builder para o grafo informado. O IRI do grafo é
-// validado para impedir que a configuração quebre a estrutura da consulta.
 func NewQueryBuilder(graph string) (*QueryBuilder, error) {
 	if err := validateGraphIRI(graph); err != nil {
 		return nil, err
@@ -80,8 +68,6 @@ func NewQueryBuilder(graph string) (*QueryBuilder, error) {
 	return &QueryBuilder{graph: graph}, nil
 }
 
-// CurrentTermsQuery devolve os períodos letivos vigentes no instante now. O
-// adapter usa todos os períodos retornados em VALUES ?term.
 func (b *QueryBuilder) CurrentTermsQuery(now time.Time) string {
 	instant := now.UTC().Format(time.RFC3339)
 	body := strings.Join([]string{
@@ -103,9 +89,6 @@ func (b *QueryBuilder) CurrentTermsQuery(now time.Time) string {
 	return queryPrefixes + "\n\n" + body
 }
 
-// LatestTermQuery devolve o período letivo mais recente, usado como fallback
-// quando não há período vigente. A exibição também usa esse período quando
-// múltiplos períodos estão vigentes.
 func (b *QueryBuilder) LatestTermQuery() string {
 	body := strings.Join([]string{
 		"SELECT DISTINCT ?term ?academicYear ?termNumber",
@@ -122,8 +105,6 @@ func (b *QueryBuilder) LatestTermQuery() string {
 	return queryPrefixes + "\n\n" + body
 }
 
-// TotalQuery conta os professores distintos que satisfazem os filtros. Não
-// inclui ORDER BY, LIMIT nem OFFSET.
 func (b *QueryBuilder) TotalQuery(filters domain.Filters, terms []uuid.UUID) string {
 	return b.filteredQuery(
 		"SELECT (COUNT(DISTINCT ?professor) AS ?total)",
@@ -133,8 +114,6 @@ func (b *QueryBuilder) TotalQuery(filters domain.Filters, terms []uuid.UUID) str
 	)
 }
 
-// PageQuery devolve os professores da página, ordenados pelo nome normalizado
-// e pelo IRI do professor. O mesmo WHERE de filtros é usado pela TotalQuery.
 func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms []uuid.UUID) string {
 	limit := page.PageSize
 	if limit < 0 {
@@ -154,9 +133,6 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 	)
 }
 
-// DetailsQuery devolve os dados de exibição dos professores da página. As
-// linhas são agrupadas em Go pelo decoder; displayTerm seleciona o período de
-// exibição de available/maxStudents e pode ser nil quando não há período.
 func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UUID) string {
 	var builder strings.Builder
 	builder.WriteString(detailsSelect)
@@ -193,8 +169,6 @@ func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UU
 	return queryPrefixes + "\n\n" + builder.String()
 }
 
-// filteredQuery monta uma consulta que compartilha o mesmo WHERE entre total e
-// página. suffix recebe ORDER BY/LIMIT/OFFSET apenas na consulta de página.
 func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, terms []uuid.UUID, suffix string) string {
 	where := graphWhere(b.graph, filterBlocks(filters, terms))
 	query := header + "\nWHERE {\n" + where + "\n}"
@@ -204,9 +178,6 @@ func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, term
 	return queryPrefixes + "\n\n" + query
 }
 
-// filterBlocks devolve os blocos do WHERE na ordem em que aparecem na consulta.
-// Parâmetros diferentes são combinados com AND e áreas repetidas com OR via
-// VALUES ?selectedArea.
 func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 	blocks := []string{baseBlock}
 
@@ -228,8 +199,6 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 		blocks = append(blocks, areas.String())
 	}
 
-	// O vínculo do professor com a unidade é incluído uma única vez, ainda que
-	// institution e organization sejam informados juntos.
 	if filters.Institution != nil || filters.Organization != nil {
 		blocks = append(blocks, "?professor bussola:facultyMemberIn ?memberUnit .")
 	}
@@ -257,8 +226,7 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 		case *filters.Available:
 			blocks = append(blocks, availableTrueBlock(terms))
 		case len(terms) > 0:
-			// Sem período no grafo, available=false não restringe: todos os
-			// professores são retornados com available/max_students nulos.
+
 			blocks = append(blocks, availableFalseBlock(terms))
 		}
 	}
@@ -303,8 +271,7 @@ func availabilityDetailsBlock(term uuid.UUID) string {
 
 func termValues(terms []uuid.UUID) string {
 	if len(terms) == 0 {
-		// VALUES vazio não casa nenhuma solução; o adapter evita executar a
-		// consulta nesse cenário, mas o builder permanece seguro.
+
 		return "VALUES ?term { }"
 	}
 	var builder strings.Builder
@@ -345,9 +312,6 @@ func indentBlock(block, prefix string) string {
 	return strings.Join(lines, "\n")
 }
 
-// escapeLiteral escapa os caracteres especiais de um literal SPARQL. A entrada
-// já chega normalizada e sem caracteres de controle; o escape é uma segunda
-// barreira contra injeção.
 func escapeLiteral(value string) string {
 	return strings.NewReplacer(
 		`\`, `\\`,

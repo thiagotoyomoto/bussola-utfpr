@@ -12,25 +12,16 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// BackfillStore lê as tabelas de domínio para o backfill inicial. Todas as
-// consultas trazem apenas linhas ativas (deleted_at IS NULL) na ordem de
-// dependência do grafo; linhas removidas logicamente não geram triplas.
-//
-// O volume é lido por agregado, e não em um único slice global: o backfill
-// aplica um grupo por vez para manter a memória proporcional ao maior grupo.
-// Se o volume crescer, a evolução natural é paginar cada método por id.
 type BackfillStore struct {
 	pool *pgxpool.Pool
 }
 
-// NewBackfillStore cria o leitor.
 func NewBackfillStore(pool *pgxpool.Pool) *BackfillStore {
 	return &BackfillStore{pool: pool}
 }
 
 var _ BackfillSource = (*BackfillStore)(nil)
 
-// OrganizationEvents devolve as organizações ativas.
 func (s *BackfillStore) OrganizationEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
@@ -71,9 +62,6 @@ func (s *BackfillStore) OrganizationEvents(ctx context.Context) ([]graph_events.
 	return events, nil
 }
 
-// OrganizationalUnitEvents devolve as unidades ativas em ordem hierárquica
-// (raízes antes das filhas), com o tipo do catálogo já desnormalizado
-// (type_name/type_level) como no payload transacional.
 func (s *BackfillStore) OrganizationalUnitEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		WITH RECURSIVE unit_type_level AS (
@@ -144,7 +132,6 @@ func (s *BackfillStore) OrganizationalUnitEvents(ctx context.Context) ([]graph_e
 	return events, nil
 }
 
-// AcademicTermEvents devolve os períodos letivos ativos.
 func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organization_id, year, term, name, starts_on, ends_on,
@@ -185,7 +172,6 @@ func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.
 	return events, nil
 }
 
-// ProfessorEvents devolve os professores ativos.
 func (s *BackfillStore) ProfessorEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organizational_unit_id, full_name, created_at, updated_at
@@ -225,7 +211,6 @@ func (s *BackfillStore) ProfessorEvents(ctx context.Context) ([]graph_events.Eve
 	return events, nil
 }
 
-// AvailabilityEvents devolve as disponibilidades ativas.
 func (s *BackfillStore) AvailabilityEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, academic_term_id::text, available, max_students,
@@ -271,7 +256,6 @@ func (s *BackfillStore) AvailabilityEvents(ctx context.Context) ([]graph_events.
 	return events, nil
 }
 
-// ThemeEvents devolve os temas de TCC ativos.
 func (s *BackfillStore) ThemeEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, title, description, active, created_at, updated_at
@@ -311,9 +295,6 @@ func (s *BackfillStore) ThemeEvents(ctx context.Context) ([]graph_events.Event, 
 	return events, nil
 }
 
-// LattesIdentityEvents devolve as identidades Lattes. A tabela não possui
-// remoção lógica: toda linha existente representa o identificador atual do
-// professor.
 func (s *BackfillStore) LattesIdentityEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
@@ -353,10 +334,6 @@ func (s *BackfillStore) LattesIdentityEvents(ctx context.Context) ([]graph_event
 	return events, nil
 }
 
-// LattesCurriculumEvents devolve cada currículo com o caminho completo de áreas
-// já desnormalizado, exatamente como o evento transacional emitido por
-// CompleteCurriculum. Currículos sem áreas também são emitidos: eles limpam
-// eventuais bussola:hasKnowledgeArea remanescentes de uma execução anterior.
 func (s *BackfillStore) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, created_at, updated_at
@@ -413,9 +390,6 @@ func (s *BackfillStore) LattesCurriculumEvents(ctx context.Context) ([]graph_eve
 	return events, nil
 }
 
-// knowledgeAreasByCurriculum carrega as áreas vinculadas e agrupa por
-// currículo. O caminho (path) já contém a hierarquia; parent_id vira
-// skos:broader no tradutor.
 func (s *BackfillStore) knowledgeAreasByCurriculum(
 	ctx context.Context,
 ) (map[uuid.UUID][]graph_events.KnowledgeAreaData, error) {
@@ -464,9 +438,6 @@ func (s *BackfillStore) knowledgeAreasByCurriculum(
 	return result, nil
 }
 
-// BackfillCounts é o retrato das tabelas de origem usado na verificação
-// pós-backfill. Cada contador tem um equivalente no grafo (ver
-// backfill_verify.go).
 type BackfillCounts struct {
 	Organizations       int64
 	OrganizationalUnits int64
@@ -479,9 +450,6 @@ type BackfillCounts struct {
 	LattesCurriculums   int64
 }
 
-// Counts conta as linhas ativas que o backfill deveria materializar. As áreas
-// consideram apenas nós efetivamente vinculados a algum currículo, pois o
-// catálogo pode reter nós órfãos após uma troca de currículo.
 func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 	var counts BackfillCounts
 	err := s.pool.QueryRow(ctx, `
@@ -518,8 +486,6 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 	return counts, nil
 }
 
-// backfillTime espelha eventTime do registry/lattes: updated_at quando
-// presente, com fallback para created_at.
 func backfillTime(createdAt time.Time, updatedAt sql.NullTime) time.Time {
 	if updatedAt.Valid && !updatedAt.Time.IsZero() {
 		return updatedAt.Time.UTC()
@@ -527,7 +493,6 @@ func backfillTime(createdAt time.Time, updatedAt sql.NullTime) time.Time {
 	return createdAt.UTC()
 }
 
-// backfillOptionalUUID converte parent_id/academic_term_id nulos.
 func backfillOptionalUUID(value sql.NullString) (*uuid.UUID, error) {
 	if !value.Valid {
 		return nil, nil

@@ -1,11 +1,3 @@
-// Package graphwriter implementa o consumidor do outbox via RabbitMQ e aplica
-// os eventos no grafo do Fuseki via SPARQL Update.
-//
-// O serviço consome as filas do exchange `cdc` (routing key
-// bussola.<module>.<aggregate_type>) com prefetch baixo e confirma (ack) só após
-// aplicar no Fuseki. A tradução de evento para triplas fica em
-// translator.go (SPARQLTranslator, idempotente); aqui ficam o consumo AMQP
-// com DLQ, o healthcheck e as métricas.
 package graphwriter
 
 import (
@@ -21,16 +13,10 @@ import (
 )
 
 const (
-	// DefaultRabbitMQURL é o default local; no compose vem RABBITMQ_URL com
-	// o usuário dedicado graph-writer.
 	DefaultRabbitMQURL = "amqp://guest:guest@localhost:5672/"
 
-	// DefaultPrefetch limita mensagens não confirmadas no canal. 1 preserva
-	// a ordem estrita (global e por agregado).
 	DefaultPrefetch = 1
-	// DefaultMaxAttempts é o número de falhas transitórias consecutivas
-	// toleradas antes de descartar o evento para a DLQ (disjuntor contra
-	// poison que falhe pelo caminho transitório).
+
 	DefaultMaxAttempts = 10
 
 	DefaultFusekiUpdateURL = "http://localhost:3030/bussola/update"
@@ -39,9 +25,6 @@ const (
 	DefaultGraph           = "urn:bussola:search"
 	DefaultHTTPPort        = "8082"
 
-	// Defaults do job agendado de reconciliação embutido no graph-writer.
-	// Desabilitado por padrão para preservar o comportamento atual; quando
-	// habilitado, o scheduler roda junto do consumidor na mesma instância única.
 	DefaultReconcileEnabled  = false
 	DefaultReconcileInterval = 24 * time.Hour
 	DefaultReconcileRepair   = true
@@ -50,10 +33,6 @@ const (
 	graphIRIPrefix = "urn:bussola:"
 )
 
-// DefaultConsumerQueues são as filas do graph-writer no exchange `cdc`
-// (mesmos bindings do definitions.json: uma por par módulo/agregado; o nome
-// da fila é bussola.graph-writer.<module>.<aggregate_type> e a routing key
-// do binding é bussola.<module>.<aggregate_type>).
 var DefaultConsumerQueues = []string{
 	"bussola.graph-writer.registry.organization",
 	"bussola.graph-writer.registry.organizational_unit",
@@ -66,10 +45,6 @@ var DefaultConsumerQueues = []string{
 	"bussola.graph-writer.lattes.professor_lattes_curriculum",
 }
 
-// Config reúne os parâmetros do graph-writer. DatabaseURL tem prioridade; se
-// vazio, o serviço monta a URL a partir das variáveis DATABASE_DEFAULT_*,
-// reutilizando o mesmo padrão do cmd/api. O pool é usado pelo backfill, pelo
-// reconcile e pelo scheduler embutido; o consumo contínuo usa o RabbitMQ.
 type Config struct {
 	DatabaseURL string
 
@@ -86,8 +61,6 @@ type Config struct {
 
 	HTTPPort string
 
-	// Agendamento embutido da reconciliação (gocron, instância única).
-	// Quando Enabled é falso, o graph-writer roda só o Worker contínuo.
 	ReconcileEnabled  bool
 	ReconcileInterval time.Duration
 	ReconcileRepair   bool
@@ -95,7 +68,6 @@ type Config struct {
 	ReconcileTimeout  time.Duration
 }
 
-// DefaultConfig devolve os valores usados quando a variável não existe.
 func DefaultConfig() Config {
 	return Config{
 		FusekiUpdateURL:   DefaultFusekiUpdateURL,
@@ -115,7 +87,6 @@ func DefaultConfig() Config {
 	}
 }
 
-// ConfigFromEnv lê e valida a configuração do processo.
 func ConfigFromEnv() (Config, error) {
 	cfg := DefaultConfig()
 
@@ -158,9 +129,6 @@ func ConfigFromEnv() (Config, error) {
 	return cfg, nil
 }
 
-// Validate confere a configuração estrutural. Nem o Postgres nem o Fuseki são
-// contactados aqui: indisponibilidade de infraestrutura não impede a
-// construção da configuração.
 func (c Config) Validate() error {
 	if err := validateDatabaseURL(c.DatabaseURL); err != nil {
 		return fmt.Errorf("DATABASE_URL inválida: %w", err)
@@ -209,8 +177,6 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// ReconcileGraphResolved devolve o grafo alvo da reconciliação: RECONCILE_GRAPH
-// quando definido, ou o SEARCH_GRAPH consumido pelo GET /search/v1.
 func (c Config) ReconcileGraphResolved() string {
 	if strings.TrimSpace(c.ReconcileGraph) != "" {
 		return c.ReconcileGraph
@@ -218,8 +184,6 @@ func (c Config) ReconcileGraphResolved() string {
 	return c.Graph
 }
 
-// databaseURL devolve DATABASE_URL ou monta a URL com as variáveis
-// DATABASE_DEFAULT_*, seguindo cmd/api.
 func databaseURL() string {
 	if value := strings.TrimSpace(os.Getenv("DATABASE_URL")); value != "" {
 		return value
@@ -338,8 +302,6 @@ func envDuration(key string, fallback time.Duration) (time.Duration, error) {
 	return value, nil
 }
 
-// envStringSlice lê lista separada por vírgula (espaços ignorados, vazios
-// descartados); sem variável, mantém o fallback.
 func envStringSlice(key string, fallback []string) []string {
 	raw := strings.TrimSpace(os.Getenv(key))
 	if raw == "" {

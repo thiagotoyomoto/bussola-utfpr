@@ -6,8 +6,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 )
 
-// Registry permite registrar Google, outro OIDC ou um provider custom sem
-// mudar o serviço de login.
 type Registry struct {
 	mu        sync.RWMutex
 	providers map[string]domain.Provider

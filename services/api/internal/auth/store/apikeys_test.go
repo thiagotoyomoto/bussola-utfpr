@@ -41,7 +41,7 @@ func TestNewAPIToken(t *testing.T) {
 	if !strings.HasPrefix(token, apiKeyNamespace) {
 		t.Fatalf("token %q não começa com %q", token, apiKeyNamespace)
 	}
-	// 32 bytes em base64url sem padding viram 43 caracteres.
+
 	if got, want := len(token), len(apiKeyNamespace)+43; got != want {
 		t.Fatalf("comprimento do token = %d; esperava %d", got, want)
 	}
@@ -109,9 +109,6 @@ func TestNormalizeApiKeyCreateOptionalFields(t *testing.T) {
 	}
 }
 
-// TestApiKeyDoesNotExposeSecret garante, no nível de tipo, que a entidade
-// usada em listagens não carrega hash nem segredo. O valor em claro só existe
-// em ApiKeyCreated.Token.
 func TestApiKeyDoesNotExposeSecret(t *testing.T) {
 	typ := reflect.TypeOf(domain.ApiKey{})
 	for _, forbidden := range []string{"Token", "TokenHash", "Hash", "Secret"} {

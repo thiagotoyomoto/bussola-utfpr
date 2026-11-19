@@ -1,17 +1,3 @@
--- Catálogo hierárquico das áreas do conhecimento extraídas dos currículos
--- Lattes.
---
--- A identidade de um nó é o caminho completo de nomes normalizados desde a
--- raiz. O índice único (parent_id, name_normalized) garante que o mesmo nome
--- só exista uma vez sob o mesmo pai; como o pai é resolvido pelo mesmo
--- critério, a hierarquia inteira precisa coincidir.
---
--- O nível é a posição do termo no caminho informado pelo Lattes. Termos vazios
--- são ignorados e os demais são compactados na ordem em que aparecem.
---
--- O path é a concatenação dos nomes normalizados, separados por '/', por
--- exemplo:
---   ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software
 CREATE TABLE IF NOT EXISTS "lattes_knowledge_areas" (
     id              UUID PRIMARY KEY,
     name            TEXT NOT NULL,
@@ -19,10 +5,10 @@ CREATE TABLE IF NOT EXISTS "lattes_knowledge_areas" (
     parent_id       UUID REFERENCES "lattes_knowledge_areas" (id)
                     DEFERRABLE INITIALLY DEFERRED,
 
-    -- 1 = primeiro termo do caminho, 2 = segundo, e assim por diante.
+    -- level: 1=primeiro termo
     level SMALLINT NOT NULL,
 
-    -- Nomes normalizados da raiz até este nó, unidos por '/'.
+    -- path: slugs unidos por '/'
     path TEXT NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -64,8 +50,6 @@ CREATE INDEX IF NOT EXISTS lattes_knowledge_areas_parent_idx
 CREATE INDEX IF NOT EXISTS lattes_knowledge_areas_path_pattern_idx
     ON "lattes_knowledge_areas" (path text_pattern_ops);
 
--- Vínculo entre o currículo Lattes e todos os nós do caminho de cada área
--- informada (grande área, área, subárea, especialidade).
 CREATE TABLE IF NOT EXISTS "professor_lattes_curriculum_knowledge_areas" (
     professor_lattes_curriculum_id UUID NOT NULL
         REFERENCES "professor_lattes_curriculum" (id) ON DELETE CASCADE,

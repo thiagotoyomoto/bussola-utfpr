@@ -1,4 +1,3 @@
-// Package scraper implementa o acesso ao CNPq com Playwright.
 package scraper
 
 import (
@@ -12,10 +11,8 @@ import (
 	"github.com/playwright-community/playwright-go"
 )
 
-// ErrBrowserClosed é retornado quando se tenta usar um browser já fechado.
 var ErrBrowserClosed = errors.New("playwright Lattes já foi finalizado")
 
-// Config reúne os parâmetros do browser e das páginas do CNPq.
 type Config struct {
 	Headless           bool
 	ChromiumPath       string
@@ -28,12 +25,6 @@ type Config struct {
 	IncludeMasters     bool
 }
 
-// Browser é dona única da instância de Playwright/Browser no processo.
-//
-// Toda operação passa por Do, que serializa o acesso com um mutex. Assim há
-// exatamente um processo de browser por processo da API, mesmo que novos
-// consumidores chamem o scraper de goroutines diferentes. A inicialização é
-// preguiçosa: o driver e o Chromium só sobem na primeira busca.
 type Browser struct {
 	cfg Config
 
@@ -44,12 +35,10 @@ type Browser struct {
 	browser playwright.Browser
 }
 
-// NewBrowser cria a dona do browser. Nenhum processo é iniciado aqui.
 func NewBrowser(cfg Config) *Browser {
 	return &Browser{cfg: cfg}
 }
 
-// Do executa action na única instância do browser, serializando chamadas.
 func (b *Browser) Do(ctx context.Context, action func(playwright.Browser) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -58,9 +47,6 @@ func (b *Browser) Do(ctx context.Context, action func(playwright.Browser) error)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
-	// A espera pelo mutex pode durar o processamento inteiro de outra
-	// requisição; se o contexto foi cancelado nesse meio-tempo, não vale a pena
-	// iniciar mais uma busca.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -76,7 +62,6 @@ func (b *Browser) Do(ctx context.Context, action func(playwright.Browser) error)
 	return action(browser)
 }
 
-// Close encerra o browser e o driver. É seguro chamar mais de uma vez.
 func (b *Browser) Close() error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -135,7 +120,7 @@ func (b *Browser) ensureBrowser() (playwright.Browser, error) {
 
 	browser, err := b.pw.Chromium.Launch(options)
 	if err != nil {
-		// Permite que a próxima chamada tente subir um novo driver/browser.
+
 		_ = b.pw.Stop()
 		b.pw = nil
 		return nil, fmt.Errorf("lattes: iniciar Chromium: %w", err)

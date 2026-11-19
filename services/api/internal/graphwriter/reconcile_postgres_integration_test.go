@@ -12,15 +12,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Testes de integração do reconciliador. Precisam de um Postgres com as
-// migrations aplicadas (shared + chains auth/lattes):
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/graphwriter -run TestIntegrationReconcile -count=1
-//
-// O grafo é um fake vazio: todos os registros ativos do Postgres devem ser
-// reemitidos nas outboxes (registry.outbox para agregados do `registry`,
-// lattes.outbox para os do `lattes`) para o Worker hidratar o grafo.
 func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 	pool := backfillIntegrationPool(t)
 	if _, err := pool.Exec(context.Background(), `
@@ -61,8 +52,6 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 		t.Fatalf("pending = %d; esperava %d", pending, report.Repaired)
 	}
 
-	// Reparos de agregados do `lattes` vão para lattes.outbox; os demais,
-	// para registry.outbox.
 	var lattesPending int64
 	if err := pool.QueryRow(context.Background(), `
 		SELECT count(*) FROM lattes.outbox`).Scan(&lattesPending); err != nil {

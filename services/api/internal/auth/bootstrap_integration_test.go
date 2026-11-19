@@ -15,13 +15,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/store"
 )
 
-// TestPostgresBootstrapAdmins valida o cenário da task 05 em um Postgres real
-// com as migrations aplicadas. Fica desligado sem TEST_DB_DSN:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/auth -run TestPostgresBootstrapAdmins
-//
-// O teste cria usuários com e-mails únicos e remove apenas as linhas que criou.
 func TestPostgresBootstrapAdmins(t *testing.T) {
 	dsn := os.Getenv("TEST_DB_DSN")
 	if dsn == "" {
@@ -81,7 +74,6 @@ func TestPostgresBootstrapAdmins(t *testing.T) {
 		t.Fatalf("usuário não listado recebeu admin: %d linha(s)", count)
 	}
 
-	// Um Enforcer novo recarrega a policy persistida, provando o AutoSave.
 	reloaded, err := rbac.NewEnforcer(ctx, pool)
 	if err != nil {
 		t.Fatalf("NewEnforcer após bootstrap: %v", err)

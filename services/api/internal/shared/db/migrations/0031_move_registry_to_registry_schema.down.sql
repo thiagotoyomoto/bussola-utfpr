@@ -1,6 +1,3 @@
--- Rollback da separação do schema `registry`: devolve as tabelas para
--- `public`. Uso emergencial; o baseline standalone em
--- `internal/registry/db/migrations` continua apontando para `registry.*`.
 ALTER TABLE IF EXISTS registry."organization" SET SCHEMA public;
 ALTER TABLE IF EXISTS registry."organizational_unit_type" SET SCHEMA public;
 ALTER TABLE IF EXISTS registry."organizational_unit" SET SCHEMA public;

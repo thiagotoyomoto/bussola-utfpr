@@ -11,10 +11,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graphwriter"
 )
 
-// newScheduledReconciler monta o Reconciler para o job agendado embutido.
-// A construção é a mesma do modo CLI --reconcile: snapshots do Postgres via
-// BackfillStore, leitura do grafo via FusekiGraphSource e reparo via
-// ReconcileStore (outbox). O job nunca escreve direto no Fuseki.
 func newScheduledReconciler(
 	cfg graphwriter.Config,
 	pool *pgxpool.Pool,
@@ -37,8 +33,6 @@ func newScheduledReconciler(
 	)
 }
 
-// logScheduledReport registra o resultado da rodada agendada no mesmo formato
-// do modo CLI.
 func logScheduledReport(report graphwriter.ReconcileReport) {
 	if report.OK() {
 		log.Printf(
@@ -58,11 +52,6 @@ func logScheduledReport(report graphwriter.ReconcileReport) {
 	}
 }
 
-// startReconcileScheduler registra o job periódico de reconciliação com gocron
-// e o inicia. Instância única: usa singleton reschedule para nunca sobrepor
-// duas execuções (uma rodada longa apenas reagenda a próxima).
-//
-// Retorna (nil, nil) quando RECONCILE_ENABLED=false, preservando o modo só-Worker.
 func startReconcileScheduler(
 	parent context.Context,
 	cfg graphwriter.Config,

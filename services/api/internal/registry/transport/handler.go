@@ -1,4 +1,3 @@
-// Package transport expõe os endpoints HTTP do módulo registry.
 package transport
 
 import (
@@ -14,7 +13,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
 
-// Service é o contrato consumido pelos handlers. *app.Service o implementa.
 type Service interface {
 	ListOrganizations(ctx context.Context) ([]domain.Organization, error)
 	GetOrganization(ctx context.Context, id uuid.UUID) (*domain.Organization, error)
@@ -46,7 +44,6 @@ type Service interface {
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch domain.ThemePatch) (*domain.Theme, error)
 }
 
-// Handler adapta o serviço para HTTP.
 type Handler struct {
 	svc Service
 }
@@ -85,8 +82,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /registry/v1/professor/{professor_id}/theme/{theme_id}", h.getTheme)
 	mux.HandleFunc("PATCH /registry/v1/professor/{professor_id}/theme/{theme_id}", h.updateTheme)
 }
-
-// --- Organizações ---
 
 func (h *Handler) listOrganizations(w http.ResponseWriter, r *http.Request) {
 	organizations, err := h.svc.ListOrganizations(r.Context())
@@ -174,8 +169,6 @@ func (h *Handler) updateOrganization(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newOrganizationResponse(*organization))
 }
 
-// --- Tipos de unidade organizacional ---
-
 func (h *Handler) listOrganizationalUnitTypes(w http.ResponseWriter, r *http.Request) {
 	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
@@ -250,8 +243,6 @@ func (h *Handler) deleteOrganizationalUnitType(w http.ResponseWriter, r *http.Re
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
-
-// --- Períodos letivos ---
 
 func (h *Handler) listAcademicTerms(w http.ResponseWriter, r *http.Request) {
 	organizationID, err := pathUUID(r, "organization_id")
@@ -372,8 +363,6 @@ func (h *Handler) updateAcademicTerm(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newAcademicTermResponse(*term))
 }
 
-// --- Unidades organizacionais ---
-
 func (h *Handler) listOrganizationalUnits(w http.ResponseWriter, r *http.Request) {
 	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
@@ -479,8 +468,6 @@ func (h *Handler) updateOrganizationalUnit(w http.ResponseWriter, r *http.Reques
 	h.writeJSON(w, http.StatusOK, newOrganizationalUnitResponse(*unit))
 }
 
-// --- Professores ---
-
 func (h *Handler) listProfessors(w http.ResponseWriter, r *http.Request) {
 	professors, err := h.svc.ListProfessors(r.Context())
 	if err != nil {
@@ -556,8 +543,6 @@ func (h *Handler) updateProfessor(w http.ResponseWriter, r *http.Request) {
 	}
 	h.writeJSON(w, http.StatusOK, newProfessorResponse(*professor))
 }
-
-// --- Temas de TCC ---
 
 func (h *Handler) listThemes(w http.ResponseWriter, r *http.Request) {
 	professorID, err := pathUUID(r, "professor_id")
@@ -659,8 +644,6 @@ func (h *Handler) updateTheme(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newThemeResponse(*theme))
 }
 
-// --- Helpers ---
-
 func academicTermIDs(r *http.Request) (uuid.UUID, uuid.UUID, error) {
 	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
@@ -718,8 +701,6 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 
 	h.writeJSON(w, status, map[string]string{"error": message})
 }
-
-// --- Contratos JSON ---
 
 type organizationRequest struct {
 	Kind        *domain.OrganizationKind `json:"kind"`

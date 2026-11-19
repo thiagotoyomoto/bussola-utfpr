@@ -5,10 +5,6 @@ import (
 	"time"
 )
 
-// Metrics mantém os contadores do processo. São incrementados apenas pelo
-// consumidor; /metrics os expõe em texto Prometheus. Não há consulta ao
-// banco: o estado da fila vive no broker (profundidade das filas e DLQs no
-// RabbitMQ + reconcile periódica).
 type Metrics struct {
 	delivered    atomic.Uint64
 	redelivered  atomic.Uint64
@@ -22,7 +18,6 @@ type Metrics struct {
 	lastAppliedUnix  atomic.Int64
 }
 
-// MetricsSnapshot é uma leitura consistente dos contadores em memória.
 type MetricsSnapshot struct {
 	Delivered    uint64
 	Redelivered  uint64
@@ -36,7 +31,6 @@ type MetricsSnapshot struct {
 	LastApplied  time.Time
 }
 
-// NewMetrics cria o conjunto de contadores.
 func NewMetrics() *Metrics {
 	return &Metrics{}
 }
@@ -54,8 +48,6 @@ func (m *Metrics) recordApplied() {
 	m.lastAppliedUnix.Store(time.Now().Unix())
 }
 
-// recordFailure conta eventos descartados para a DLQ (falha determinística
-// ou disjuntor de transitórias).
 func (m *Metrics) recordFailure() {
 	m.failed.Add(1)
 }
@@ -72,7 +64,6 @@ func (m *Metrics) recordBrokerError() {
 	m.brokerErrors.Add(1)
 }
 
-// Snapshot devolve os contadores e os instantes da última entrega/aplicação.
 func (m *Metrics) Snapshot() MetricsSnapshot {
 	return MetricsSnapshot{
 		Delivered:    m.delivered.Load(),

@@ -18,9 +18,6 @@ type healthResponse struct {
 	LastDelivery  string `json:"last_delivery_at,omitempty"`
 }
 
-// NewHandler expõe GET /healthz (liveness + estado do consumo) e GET /metrics
-// (formato de texto do Prometheus). connected informa se há conexão AMQP
-// aberta; sem broker, o /healthz responde 503.
 func NewHandler(metrics *Metrics, connected func() bool) http.Handler {
 	if metrics == nil {
 		metrics = NewMetrics()
@@ -108,8 +105,6 @@ func NewHandler(metrics *Metrics, connected func() bool) http.Handler {
 		fmt.Fprintln(w, "# TYPE graph_writer_broker_connected gauge")
 		fmt.Fprintf(w, "graph_writer_broker_connected %d\n", up)
 
-		// A profundidade das filas e DLQs vive no broker; o lag operacional é
-		// coberto pela reconcile periódica (eventos ausentes/desatualizados).
 	})
 
 	return mux

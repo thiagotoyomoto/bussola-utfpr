@@ -48,9 +48,6 @@ func deletedAt(t *testing.T) *time.Time {
 	return &value
 }
 
-// mustEvent recebe diretamente o par (Event, error) dos construtores. O Go
-// exige que a chamada multi-valor seja o único argumento, por isso o helper
-// não recebe *testing.T e usa panic em caso de erro.
 func mustEvent(event graph_events.Event, err error) graph_events.Event {
 	if err != nil {
 		panic(err)
@@ -58,10 +55,6 @@ func mustEvent(event graph_events.Event, err error) graph_events.Event {
 	return event
 }
 
-// translateEvent traduz o evento duas vezes e exige o mesmo resultado. Como
-// todo upsert emitido começa removendo as triplas que controla antes do INSERT
-// DATA, reaplicar a mesma atualização não duplica triplas: é a propriedade de
-// idempotência verificada por todos os testes de mapeamento.
 func translateEvent(t *testing.T, event graph_events.Event) string {
 	t.Helper()
 	translator := NewSPARQLTranslator()
@@ -276,9 +269,6 @@ func TestSPARQLTranslatorAcademicTermMapping(t *testing.T) {
 		triple(iri, vivoEnd, dateTimeNode(`"2026-07-10T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`)),
 	)
 
-	// Os nós brancos do intervalo precisam ser removidos antes da remoção do
-	// sujeito; caso contrário a ligação vivo:start/end desaparece primeiro e
-	// os nós ficam órfãos entre reaplicações.
 	startCleanup := strings.Index(update, iri+" "+vivoStart+" ?node")
 	subjectDelete := strings.Index(update, iri+" ?p ?o .\n    }\n}")
 	if startCleanup < 0 || subjectDelete < 0 || startCleanup > subjectDelete {
@@ -310,8 +300,7 @@ func TestSPARQLTranslatorProfessorUpsertPreservesOtherAggregates(t *testing.T) {
 		"VALUES ?p {",
 		bussolaFacultyMemberIn,
 	)
-	// O upsert do professor não pode remover o nó inteiro: identidade,
-	// currículo e disponibilidade escrevem no mesmo sujeito por outros eventos.
+
 	requireNotContains(t, update,
 		"DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+iri+" ?p ?o .",
 		bussolaHasKnowledgeArea,
@@ -410,7 +399,7 @@ func TestSPARQLTranslatorLattesCurriculumMapping(t *testing.T) {
 		triple(professorIRI(), bussolaHasKnowledgeArea, areaIRI),
 		"VALUES ?p { "+bussolaHasKnowledgeArea,
 	)
-	// A lista de áreas é substituída por inteiro, sem apagar o nó professor.
+
 	requireNotContains(t, update, "DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+professorIRI()+" ?p ?o .")
 }
 

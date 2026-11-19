@@ -1,7 +1,3 @@
--- Identidade Lattes resolvida de um professor.
---
--- Um professor tem no máximo uma identidade (UNIQUE em professor_id). O
--- upsert por professor_id permite atualizar os IDs quando o currículo mudar.
 CREATE TABLE IF NOT EXISTS "professor_lattes_identity" (
     id UUID PRIMARY KEY,
     professor_id UUID UNIQUE NOT NULL,

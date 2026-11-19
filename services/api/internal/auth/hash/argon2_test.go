@@ -10,7 +10,6 @@ import (
 
 const testPassword = "correct horse battery staple"
 
-// cheapConfig reduz o custo para os testes que não precisam medir os defaults.
 func cheapConfig() Config {
 	return Config{
 		Memory:      1024,
@@ -229,8 +228,6 @@ func TestArgon2idVerifyUsesParametersFromHash(t *testing.T) {
 		t.Fatalf("Hash() error = %v", err)
 	}
 
-	// Um hasher com outros defaults ainda deve verificar o hash existente,
-	// pois os parâmetros de custo vêm do próprio PHC.
 	verifyingHasher := newHasher(t, cheapConfig())
 	if err := verifyingHasher.Verify(encoded, testPassword); err != nil {
 		t.Fatalf("Verify() error = %v", err)

@@ -14,23 +14,14 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Store lê snapshots de domínio e grava eventos de reparo nas outboxes
-// (registry.outbox para agregados do `registry`, lattes.outbox para agregados
-// do `lattes`). Os eventos entram na fila do CDC e o consumidor AMQP
-// (graph-writer) os aplica com o mesmo tradutor e a mesma idempotência.
 type Store struct {
 	pool *pgxpool.Pool
 }
 
-// NewStore cria o adapter. pool nil falha no primeiro uso, não na construção,
-// seguindo o padrão dos stores vizinhos.
 func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-// Snapshot devolve os eventos de um agregado a partir das tabelas de domínio
-// (linhas ativas). O formato é o mesmo do BackfillStore: o reconciliador usa
-// key/updated_at/data para o diff e o event para reconstruir o reparo.
 func (s *Store) Snapshot(ctx context.Context, aggregate graph_events.AggregateType) ([]graph_events.Event, error) {
 	switch aggregate {
 	case graph_events.AggregateOrganization:
@@ -54,10 +45,6 @@ func (s *Store) Snapshot(ctx context.Context, aggregate graph_events.AggregateTy
 	}
 }
 
-// Repair reconstrói um evento (novo id, occurred_at novo, data preservada do
-// Postgres) e o enfileira em graph_events. key é o id da linha, exceto no
-// Lattes (identity/curriculum), onde é o professor_id — mesma convenção do
-// diff. O event_type é validado contra o agregado pelos construtores.
 func (s *Store) Repair(ctx context.Context, aggregate graph_events.AggregateType, key uuid.UUID, eventType graph_events.EventType) (graph_events.Event, error) {
 	if key == uuid.Nil {
 		return graph_events.Event{}, fmt.Errorf("%w: chave vazia", ErrInvalidInput)
@@ -128,14 +115,6 @@ func (s *Store) Repair(ctx context.Context, aggregate graph_events.AggregateType
 	return event, nil
 }
 
-// insertOutboxEvent grava o envelope em outbox na mesma forma do write
-// transacional dos stores de domínio. O consumidor AMQP aplica a partir daí.
-//
-// Roteamento por módulo: eventos de agregados do `lattes`
-// (professor_lattes_identity, professor_lattes_curriculum) vão para
-// lattes.outbox (routing key bussola.lattes.<aggregate_type>); os demais
-// (agregados do `registry`) vão para registry.outbox
-// (bussola.registry.<aggregate_type>).
 func (s *Store) insertOutboxEvent(ctx context.Context, event graph_events.Event) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -158,9 +137,6 @@ func (s *Store) insertOutboxEvent(ctx context.Context, event graph_events.Event)
 	return nil
 }
 
-// outboxTable escolhe a outbox do módulo dono do agregado: agregados do
-// `lattes` publicam em lattes.outbox, os demais (registry) em registry.outbox.
-// Tabela nova precisa entrar aqui para o reparo continuar funcionando.
 func outboxTable(aggregateType string) string {
 	switch graph_events.AggregateType(aggregateType) {
 	case graph_events.AggregateProfessorLattesIdentity,
@@ -171,8 +147,6 @@ func outboxTable(aggregateType string) string {
 	}
 }
 
-// snapshotTime espelha eventTime dos stores: updated_at quando presente, com
-// fallback para created_at.
 func snapshotTime(createdAt time.Time, updatedAt sql.NullTime) time.Time {
 	if updatedAt.Valid && !updatedAt.Time.IsZero() {
 		return updatedAt.Time.UTC()
@@ -180,7 +154,6 @@ func snapshotTime(createdAt time.Time, updatedAt sql.NullTime) time.Time {
 	return createdAt.UTC()
 }
 
-// optionalUUID converte parent_id/academic_term_id nulos.
 func optionalUUID(value sql.NullString) (*uuid.UUID, error) {
 	if !value.Valid {
 		return nil, nil
@@ -192,7 +165,6 @@ func optionalUUID(value sql.NullString) (*uuid.UUID, error) {
 	return &parsed, nil
 }
 
-// OrganizationEvents devolve as organizações ativas.
 func (s *Store) organizationEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, kind, name, COALESCE(acronym, ''), COALESCE(description, ''),
@@ -233,7 +205,6 @@ func (s *Store) organizationEvents(ctx context.Context) ([]graph_events.Event, e
 	return events, nil
 }
 
-// organizationRow carrega uma organização ativa pelo id.
 func (s *Store) organizationRow(ctx context.Context, id uuid.UUID) (graph_events.OrganizationData, error) {
 	var (
 		data      graph_events.OrganizationData
@@ -258,9 +229,6 @@ func (s *Store) organizationRow(ctx context.Context, id uuid.UUID) (graph_events
 	return data, nil
 }
 
-// OrganizationalUnitEvents devolve as unidades ativas em ordem hierárquica
-// (raízes antes das filhas), com o tipo do catálogo já desnormalizado
-// (type_name/type_level) como no payload transacional.
 func (s *Store) organizationalUnitEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		WITH RECURSIVE unit_type_level AS (
@@ -317,8 +285,6 @@ func (s *Store) organizationalUnitEvents(ctx context.Context) ([]graph_events.Ev
 	return events, nil
 }
 
-// organizationalUnitRow carrega uma unidade ativa pelo id, com o nível do
-// tipo derivado da cadeia de parent_type_id (mesma regra do snapshot).
 func (s *Store) organizationalUnitRow(ctx context.Context, id uuid.UUID) (graph_events.OrganizationalUnitData, error) {
 	row := s.pool.QueryRow(ctx, `
 		WITH RECURSIVE ancestors AS (
@@ -349,7 +315,6 @@ func (s *Store) organizationalUnitRow(ctx context.Context, id uuid.UUID) (graph_
 	return data, nil
 }
 
-// organizationalUnitRowScanner cobre QueryRow e Rows (ambos têm Scan).
 type organizationalUnitRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -377,7 +342,6 @@ func scanOrganizationalUnit(row organizationalUnitRowScanner) (graph_events.Orga
 	return data, nil
 }
 
-// AcademicTermEvents devolve os períodos letivos ativos.
 func (s *Store) academicTermEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organization_id, year, term, name, starts_on, ends_on,
@@ -410,7 +374,6 @@ func (s *Store) academicTermEvents(ctx context.Context) ([]graph_events.Event, e
 	return events, nil
 }
 
-// academicTermRow carrega um período letivo ativo pelo id.
 func (s *Store) academicTermRow(ctx context.Context, id uuid.UUID) (graph_events.AcademicTermData, error) {
 	data, err := scanAcademicTerm(s.pool.QueryRow(ctx, `
 		SELECT id, organization_id, year, term, name, starts_on, ends_on,
@@ -426,7 +389,6 @@ func (s *Store) academicTermRow(ctx context.Context, id uuid.UUID) (graph_events
 	return data, nil
 }
 
-// academicTermRowScanner cobre QueryRow e Rows (ambos têm Scan).
 type academicTermRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -447,7 +409,6 @@ func scanAcademicTerm(row academicTermRowScanner) (graph_events.AcademicTermData
 	return data, nil
 }
 
-// ProfessorEvents devolve os professores ativos.
 func (s *Store) professorEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organizational_unit_id, full_name, created_at, updated_at
@@ -479,7 +440,6 @@ func (s *Store) professorEvents(ctx context.Context) ([]graph_events.Event, erro
 	return events, nil
 }
 
-// professorRow carrega um professor ativo pelo id.
 func (s *Store) professorRow(ctx context.Context, id uuid.UUID) (graph_events.ProfessorData, error) {
 	data, err := scanProfessor(s.pool.QueryRow(ctx, `
 		SELECT id, organizational_unit_id, full_name, created_at, updated_at
@@ -494,7 +454,6 @@ func (s *Store) professorRow(ctx context.Context, id uuid.UUID) (graph_events.Pr
 	return data, nil
 }
 
-// professorRowScanner cobre QueryRow e Rows (ambos têm Scan).
 type professorRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -515,7 +474,6 @@ func scanProfessor(row professorRowScanner) (graph_events.ProfessorData, error) 
 	return data, nil
 }
 
-// AvailabilityEvents devolve as disponibilidades ativas.
 func (s *Store) availabilityEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, academic_term_id::text, available, max_students,
@@ -548,7 +506,6 @@ func (s *Store) availabilityEvents(ctx context.Context) ([]graph_events.Event, e
 	return events, nil
 }
 
-// availabilityRow carrega uma disponibilidade ativa pelo id.
 func (s *Store) availabilityRow(ctx context.Context, id uuid.UUID) (graph_events.ProfessorAvailabilityData, error) {
 	data, err := scanAvailability(s.pool.QueryRow(ctx, `
 		SELECT id, professor_id, academic_term_id::text, available, max_students,
@@ -564,7 +521,6 @@ func (s *Store) availabilityRow(ctx context.Context, id uuid.UUID) (graph_events
 	return data, nil
 }
 
-// availabilityRowScanner cobre QueryRow e Rows (ambos têm Scan).
 type availabilityRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -591,7 +547,6 @@ func scanAvailability(row availabilityRowScanner) (graph_events.ProfessorAvailab
 	return data, nil
 }
 
-// ThemeEvents devolve os temas de TCC ativos.
 func (s *Store) themeEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, title, description, active, created_at, updated_at
@@ -623,7 +578,6 @@ func (s *Store) themeEvents(ctx context.Context) ([]graph_events.Event, error) {
 	return events, nil
 }
 
-// themeRow carrega um tema ativo pelo id.
 func (s *Store) themeRow(ctx context.Context, id uuid.UUID) (graph_events.TccThemeData, error) {
 	data, err := scanTheme(s.pool.QueryRow(ctx, `
 		SELECT id, professor_id, title, description, active, created_at, updated_at
@@ -638,7 +592,6 @@ func (s *Store) themeRow(ctx context.Context, id uuid.UUID) (graph_events.TccThe
 	return data, nil
 }
 
-// themeRowScanner cobre QueryRow e Rows (ambos têm Scan).
 type themeRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -659,9 +612,6 @@ func scanTheme(row themeRowScanner) (graph_events.TccThemeData, error) {
 	return data, nil
 }
 
-// LattesIdentityEvents devolve as identidades Lattes. A tabela não possui
-// remoção lógica: toda linha existente representa o identificador atual do
-// professor.
 func (s *Store) lattesIdentityEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
@@ -693,7 +643,6 @@ func (s *Store) lattesIdentityEvents(ctx context.Context) ([]graph_events.Event,
 	return events, nil
 }
 
-// lattesIdentityRow carrega a identidade de um professor.
 func (s *Store) lattesIdentityRow(ctx context.Context, professorID uuid.UUID) (graph_events.ProfessorLattesIdentityData, error) {
 	data, err := scanLattesIdentity(s.pool.QueryRow(ctx, `
 		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
@@ -708,7 +657,6 @@ func (s *Store) lattesIdentityRow(ctx context.Context, professorID uuid.UUID) (g
 	return data, nil
 }
 
-// lattesIdentityRowScanner cobre QueryRow e Rows (ambos têm Scan).
 type lattesIdentityRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -729,9 +677,6 @@ func scanLattesIdentity(row lattesIdentityRowScanner) (graph_events.ProfessorLat
 	return data, nil
 }
 
-// LattesCurriculumEvents devolve cada currículo com o caminho completo de áreas
-// já desnormalizado. Currículos sem áreas também são emitidos: eles limpam
-// eventuais bussola:hasKnowledgeArea remanescentes de uma execução anterior.
 func (s *Store) lattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
 	headers, err := s.lattesCurriculumHeaders(ctx, uuid.Nil)
 	if err != nil {
@@ -762,8 +707,6 @@ func (s *Store) lattesCurriculumEvents(ctx context.Context) ([]graph_events.Even
 	return events, nil
 }
 
-// lattesCurriculumRow carrega o currículo de um professor (a tabela tem UNIQUE
-// em professor_id, como no diff do reconciliador).
 func (s *Store) lattesCurriculumRow(ctx context.Context, professorID uuid.UUID) (graph_events.ProfessorLattesCurriculumData, error) {
 	headers, err := s.lattesCurriculumHeaders(ctx, professorID)
 	if err != nil {
@@ -793,7 +736,6 @@ type curriculumHeader struct {
 	updatedAt   time.Time
 }
 
-// lattesCurriculumHeaders lista currículos; com professorID vazio, todos.
 func (s *Store) lattesCurriculumHeaders(ctx context.Context, professorID uuid.UUID) ([]curriculumHeader, error) {
 	query := `
 		SELECT id, professor_id, created_at, updated_at
@@ -830,9 +772,6 @@ func (s *Store) lattesCurriculumHeaders(ctx context.Context, professorID uuid.UU
 	return headers, nil
 }
 
-// knowledgeAreasByCurriculum carrega as áreas vinculadas e agrupa por
-// currículo. O caminho (path) já contém a hierarquia; parent_id vira
-// skos:broader no tradutor.
 func (s *Store) knowledgeAreasByCurriculum(
 	ctx context.Context,
 ) (map[uuid.UUID][]graph_events.KnowledgeAreaData, error) {
@@ -881,7 +820,6 @@ func (s *Store) knowledgeAreasByCurriculum(
 	return result, nil
 }
 
-// notFoundOr traduz pgx.ErrNoRows em ErrNotFound com contexto.
 func notFoundOr(table string, id uuid.UUID, err error) error {
 	if err == nil {
 		return nil

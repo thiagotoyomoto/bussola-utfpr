@@ -16,9 +16,6 @@ import (
 
 const maxReconcileResponseBytes = 8 << 20
 
-// FusekiGraphSource lê os sujeitos de um tipo no grafo via SPARQL SELECT. Ele
-// consulta o mesmo dataset configurado para o worker, mas usa o endpoint
-// /query (somente leitura).
 type FusekiGraphSource struct {
 	queryURL string
 	username string
@@ -26,8 +23,6 @@ type FusekiGraphSource struct {
 	client   *http.Client
 }
 
-// NewFusekiGraphSource valida a URL e as credenciais. O Fuseki não é
-// contactado na construção.
 func NewFusekiGraphSource(queryURL, username, password string, timeout time.Duration) (*FusekiGraphSource, error) {
 	if err := validateHTTPURL(queryURL); err != nil {
 		return nil, fmt.Errorf("graph-writer: URL de consulta da reconciliação inválida: %w", err)
@@ -46,9 +41,6 @@ func NewFusekiGraphSource(queryURL, username, password string, timeout time.Dura
 	}, nil
 }
 
-// Subjects devolve o dcterms:modified de cada sujeito do tipo. Sujeitos sem
-// dcterms:modified aparecem com time.Time zero, o que a comparação trata como
-// desatualizado.
 func (s *FusekiGraphSource) Subjects(
 	ctx context.Context,
 	graph string,
@@ -146,8 +138,6 @@ func (s *FusekiGraphSource) Subjects(
 	return subjects, nil
 }
 
-// reconcileSubjectID extrai o UUID do IRI canônico do tipo (por exemplo,
-// urn:bussola:professor:<uuid>).
 func reconcileSubjectID(entity, raw string) (uuid.UUID, error) {
 	prefix := graphIRIPrefix + entity + ":"
 	if !strings.HasPrefix(raw, prefix) {
@@ -162,9 +152,6 @@ func reconcileSubjectID(entity, raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// parseGraphDateTime aceita o xsd:dateTime serializado pelo Fuseki. O escritor
-// grava RFC3339 com precisão de nanossegundos, mas o Fuseki pode devolver a
-// forma canônica sem frações (ex.: 2026-11-08T12:34:56Z).
 func parseGraphDateTime(value string) (time.Time, error) {
 	if parsed, err := time.Parse(time.RFC3339Nano, value); err == nil {
 		return parsed.UTC(), nil

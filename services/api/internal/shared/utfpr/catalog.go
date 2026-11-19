@@ -1,6 +1,3 @@
-// Package utfpr carrega o cadastro inicial da UTFPR — organização, unidade
-// organizacional e professores — e o persiste nas tabelas organization,
-// organizational_unit, organizational_unit_type e professors.
 package utfpr
 
 import (
@@ -18,34 +15,25 @@ import (
 var professorsCSV []byte
 
 const (
-	// DefaultOrganizationName é o nome oficial da organização.
 	DefaultOrganizationName = "Universidade Tecnológica Federal do Paraná"
-	// DefaultOrganizationalUnitName é o nome da unidade organizacional usada
-	// por padrão.
+
 	DefaultOrganizationalUnitName = "Departamento de Informática"
 )
 
-// Professor é um docente da unidade organizacional.
 type Professor struct {
 	FullName string
 }
 
-// Staff é o cadastro completo: organização, unidade organizacional e
-// professores.
 type Staff struct {
 	Organization       string
 	OrganizationalUnit string
 	Professors         []Professor
 }
 
-// Load lê o cadastro embutido no binário com os valores padrão de organização
-// e unidade organizacional.
 func Load() (Staff, error) {
 	return LoadFile("", DefaultOrganizationName, DefaultOrganizationalUnitName)
 }
 
-// LoadFile lê os professores de um CSV no formato "name". Um caminho vazio usa
-// o CSV embutido no binário.
 func LoadFile(path, organization, organizationalUnit string) (Staff, error) {
 	professors, err := loadProfessors(path)
 	if err != nil {
@@ -77,8 +65,6 @@ func loadProfessors(path string) ([]Professor, error) {
 	return Parse(file)
 }
 
-// Parse lê um CSV com a coluna name e valida que os nomes não são vazios nem
-// repetidos.
 func Parse(r io.Reader) ([]Professor, error) {
 	reader := csv.NewReader(r)
 	reader.FieldsPerRecord = 1

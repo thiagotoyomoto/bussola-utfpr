@@ -9,8 +9,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Testes "live" só rodam com LATTES_LIVE_TEST=1 e o driver do Playwright
-// instalado (`just api playwright-install`). Não fazem parte do CI.
 func liveConfig() Config {
 	return Config{
 		Headless:           true,

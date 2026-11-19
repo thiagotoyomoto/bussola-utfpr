@@ -1,17 +1,3 @@
-// Package auth é a raiz de composição do módulo de autenticação.
-//
-// Camadas:
-//
-//	domain/      entidades, erros e portas (interfaces)
-//	app/         caso de uso de login (depende só de domain)
-//	provider/    adapters de provedores (OIDC genérico; Google = configuração)
-//	policy/      regra de domínio de e-mail
-//	session/     adapter de sessão em memória
-//	store/       adapter Postgres (auth.users + auth.user_identities)
-//	transport/   handlers HTTP e cookies
-//
-// Para adicionar outro provedor OIDC, basta incluir outro ProviderConfig.
-// Para um provedor não-OIDC, implemente domain.Provider e passe em extra.
 package auth
 
 import (
@@ -42,19 +28,11 @@ type Config struct {
 	RequireVerifiedEmail bool
 	Providers            []ProviderConfig
 
-	// PasswordEnabled habilita o login com e-mail e senha. O hasher é
-	// obrigatório quando habilitado; Google continua obrigatório nesta etapa.
 	PasswordEnabled bool
 	PasswordHasher  domain.PasswordHasher
 
-	// ApiKeys habilita a autenticação Bearer e as rotas de gestão de API Keys.
-	// Quando nil, as rotas /auth/v1/admin/api-key* não são registradas e um
-	// Authorization: Bearer é recusado com 401.
 	ApiKeys domain.ApiKeyRepository
 
-	// Authorizer expõe as roles RBAC do usuário (subject = auth.users.id.String()).
-	// É opcional nesta etapa: quando nil, as rotas existentes continuam
-	// funcionando exatamente como antes, sem avaliação de roles.
 	Authorizer rbac.Authorizer
 }
 
@@ -72,9 +50,6 @@ type Module struct {
 	authorizer rbac.Authorizer
 }
 
-// New monta o módulo. As dependências de persistência e sessão entram por
-// interface; o Google entra por configuração. Providers customizados podem ser
-// passados em extra.
 func New(
 	ctx context.Context,
 	cfg Config,
@@ -147,9 +122,6 @@ func New(
 		apiKeys = keyService
 	}
 
-	// A gestão manual de roles depende do Authorizer. Sem ele as rotas
-	// /auth/v1/admin/roles* não são registradas, preservando a configuração
-	// opcional da fundação RBAC.
 	var roles transport.RoleService
 	if cfg.Authorizer != nil {
 		roleService, err := app.NewRoleService(users, cfg.Authorizer)
@@ -174,15 +146,10 @@ func (m *Module) Register(mux *http.ServeMux) {
 	m.handler.Register(mux)
 }
 
-// Authorizer devolve o Authorizer RBAC recebido em Config. Pode ser nil quando
-// a fundação não foi injetada (as rotas atuais não dependem dele).
 func (m *Module) Authorizer() rbac.Authorizer {
 	return m.authorizer
 }
 
-// RequireRole expõe o middleware de autenticação+autorização para que outros
-// módulos protejam rotas internas (ex.: /internal/*) com a mesma política
-// Bearer-antes-de-sessão e 401/403 do módulo auth.
 func (m *Module) RequireRole(role string) func(http.Handler) http.Handler {
 	return m.handler.RequireRole(role)
 }
@@ -193,7 +160,6 @@ func (m *Module) Routes() http.Handler {
 	return mux
 }
 
-// CryptoTokenGenerator gera state/nonce/PKCE com crypto/rand.
 type CryptoTokenGenerator struct{}
 
 func (CryptoTokenGenerator) NewToken() (string, error) {

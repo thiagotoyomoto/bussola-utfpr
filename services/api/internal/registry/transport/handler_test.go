@@ -224,7 +224,7 @@ func TestCreateAndGetOrganization(t *testing.T) {
 		t.Fatalf("kind = %q", svc.createOrganizationInput.Kind)
 	}
 	if svc.createOrganizationInput.Name != " UTFPR " {
-		// A normalização/validação é responsabilidade do serviço.
+
 		t.Fatalf("input = %q", svc.createOrganizationInput.Name)
 	}
 	if svc.createOrganizationInput.Acronym != "UTFPR" || svc.createOrganizationInput.Description != "Instituição federal" {
@@ -248,7 +248,6 @@ func TestCreateAndGetOrganization(t *testing.T) {
 		t.Fatalf("gotOrganizationID = %s", svc.gotOrganizationID)
 	}
 
-	// PATCH /organization/{organization_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch, "/registry/v1/organization/"+organizationID.String(),
@@ -436,7 +435,6 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 	}
 	mux := newTestMux(svc)
 
-	// POST /registry/v1/organization/{id}/organizational-unit
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(
 		http.MethodPost, "/registry/v1/organization/"+organizationID.String()+"/organizational-unit",
@@ -468,7 +466,6 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 		t.Fatalf("input = %+v", svc.createUnitInput)
 	}
 
-	// GET /registry/v1/organization/{id}/organizational-unit/{organizational_unit_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
@@ -487,7 +484,6 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 		t.Fatalf("unit = %+v", unit)
 	}
 
-	// PATCH /organization/{organization_id}/organizational-unit/{organizational_unit_id}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
@@ -526,7 +522,6 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 	}
 	mux := newTestMux(svc)
 
-	// GET /registry/v1/organization/{id}/organizational-unit-type com itens.
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
@@ -556,7 +551,6 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 		t.Fatalf("items = %+v", list.Items)
 	}
 
-	// POST de tipo raiz.
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
@@ -574,7 +568,6 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 		t.Fatalf("root input = %s/%+v", svc.gotOrganizationID, svc.createUnitTypeInput)
 	}
 
-	// POST de tipo filho.
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost,
@@ -590,7 +583,6 @@ func TestOrganizationalUnitTypeRoutes(t *testing.T) {
 		t.Fatalf("child input = %+v", svc.createUnitTypeInput)
 	}
 
-	// DELETE do item.
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodDelete,
@@ -748,7 +740,6 @@ func TestProfessorRoutes(t *testing.T) {
 		t.Fatalf("patch = %s/%+v", svc.gotProfessorID, svc.updateProfessorPatch)
 	}
 
-	// PATCH com disponibilidade continua usando o novo vínculo organizacional.
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch, "/registry/v1/professor/"+professorID.String(),

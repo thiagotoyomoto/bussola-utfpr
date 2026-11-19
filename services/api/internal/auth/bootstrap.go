@@ -13,12 +13,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 )
 
-// ParseAdminEmails interpreta AUTH_ADMIN_EMAILS: uma lista separada por
-// vírgula, normalizada com lower(trim). Entradas vazias são ignoradas e
-// duplicatas são removidas preservando a primeira ocorrência.
-//
-// A variável apenas identifica contas já existentes em `users`; ela nunca cria
-// usuários. Nenhum outro segredo é lido ou logado aqui.
 func ParseAdminEmails(raw string) []string {
 	seen := make(map[string]struct{})
 	emails := make([]string, 0)
@@ -36,29 +30,18 @@ func ParseAdminEmails(raw string) []string {
 	return emails
 }
 
-// AdminBootstrapConfig reúne as dependências do bootstrap do primeiro admin.
 type AdminBootstrapConfig struct {
-	// Users resolve e-mails canônicos em `users`. O bootstrap nunca cria
-	// usuários: e-mails ausentes são apenas registrados no log.
 	Users domain.UserRepository
-	// Authorizer concede a role admin de forma idempotente.
+
 	Authorizer rbac.Authorizer
-	// AllowedEmailDomains aplica a mesma política de domínio do login. E-mails
-	// fora desses domínios são recusados antes de qualquer consulta.
+
 	AllowedEmailDomains []string
-	// Emails é a lista já normalizada por ParseAdminEmails.
+
 	Emails []string
-	// Logger recebe o resultado por e-mail. Quando nil, usa log.Default().
+
 	Logger *log.Logger
 }
 
-// BootstrapAdmins garante a role `admin` para cada e-mail configurado que já
-// exista em `users`. A operação é idempotente entre boots: uma role já
-// concedida não gera nova escrita.
-//
-// Falhas por e-mail (e-mail fora dos domínios permitidos, usuário inexistente
-// ou erro de persistência) são registradas no log e não interrompem o boot nem
-// os demais e-mails. O log contém apenas o e-mail, jamais hashes ou tokens.
 func BootstrapAdmins(ctx context.Context, cfg AdminBootstrapConfig) error {
 	if cfg.Users == nil {
 		return errors.New("auth: bootstrap admin: user repository is required")

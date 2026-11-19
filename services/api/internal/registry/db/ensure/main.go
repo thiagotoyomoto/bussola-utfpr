@@ -1,13 +1,3 @@
-// Command ensure prepara o banco para o chain de migrations do módulo registry.
-//
-// É idempotente e executa, em uma única transação:
-//  1. CREATE SCHEMA IF NOT EXISTS registry (o driver do golang-migrate não cria
-//     schema — sem isso, ele falha com `schema "registry" does not exist`);
-//  2. CREATE TABLE IF NOT EXISTS registry.schema_migrations, com a DDL idêntica
-//     à do driver, para a tabela de versão viver dentro do schema do módulo
-//     e não ser compartilhada com o chain shared;
-//
-// Uso (CWD = internal/registry): go run ./db/ensure
 package main
 
 import (
@@ -66,8 +56,6 @@ func run() error {
 	return nil
 }
 
-// dsn monta a URL de conexão com as mesmas variáveis do scripts/migrate.sh
-// (DATABASE_DEFAULT_*), para o bootstrap falar com o mesmo banco das migrations.
 func dsn() string {
 	u := &url.URL{
 		Scheme: "postgres",

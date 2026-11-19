@@ -29,7 +29,6 @@ var (
 	testProfessor2   = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-0a1b2c3d4e5f")
 )
 
-// fakeGraph captura os filtros repassados pelo caso de uso.
 type fakeGraph struct {
 	calls   int
 	filters domain.Filters
@@ -496,8 +495,6 @@ func TestSearchTruncatesNameTo200Runes(t *testing.T) {
 	}
 }
 
-// failingService permite exercitar o mapeamento de erros independentemente da
-// validação de entrada.
 type failingService struct {
 	err error
 }

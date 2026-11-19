@@ -1,16 +1,3 @@
-// Comando auth-passwd cria uma conta local de e-mail e senha ou atualiza o
-// hash de uma conta existente. É uma ferramenta administrativa: não existe
-// auto-cadastro nem endpoint público de criação de conta.
-//
-// A senha é lida do STDIN. Em um terminal, o prompt não ecoa e pede
-// confirmação; em pipe, a primeira linha é usada. A senha nunca é aceita por
-// flag (para não aparecer na lista de processos) nem é logada.
-//
-// Uso:
-//
-//	go run ./cmd/auth-passwd --email admin@utfpr.edu.br
-//	go run ./cmd/auth-passwd --name "Admin" admin@utfpr.edu.br
-//	printf '%s\n' "$SENHA" | go run ./cmd/auth-passwd admin@utfpr.edu.br
 package main
 
 import (
@@ -112,8 +99,6 @@ func run() error {
 	return nil
 }
 
-// readPassword lê a senha sem eco quando o STDIN é um terminal. Em pipe,
-// consome a primeira linha (o pipe em si não ecoa).
 func readPassword(stdin *os.File) ([]byte, error) {
 	if term.IsTerminal(int(stdin.Fd())) {
 		fmt.Fprint(os.Stderr, "Senha: ")

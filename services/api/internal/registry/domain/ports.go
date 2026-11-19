@@ -6,9 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Store é a porta de persistência do módulo registry. A implementação
-// Postgres concentra as transações de professor + disponibilidade e a
-// validação hierárquica na criação de unidades organizacionais.
 type Store interface {
 	ListOrganizations(ctx context.Context) ([]Organization, error)
 	GetOrganization(ctx context.Context, id uuid.UUID) (*Organization, error)
@@ -39,7 +36,5 @@ type Store interface {
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input ThemeCreate) (*Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch ThemePatch) (*Theme, error)
 
-	// UpsertKnowledgeArea grava a réplica local de um nó do catálogo de áreas
-	// do `lattes` (idempotente por id; redelivery do consumer é seguro).
 	UpsertKnowledgeArea(ctx context.Context, area KnowledgeArea) (*KnowledgeArea, error)
 }

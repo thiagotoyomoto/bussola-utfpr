@@ -175,8 +175,7 @@ func TestQueryInjectionDoesNotChangeStructure(t *testing.T) {
 	if !strings.Contains(query, `\" . ?s ?p ?o . #`) {
 		t.Fatalf("literal escapado não encontrado na consulta:\n%s", query)
 	}
-	// A entrada crua contém uma aspa; se ela fosse interpolada sem escape,
-	// haveria quatro aspas na linha do FILTER em vez de três.
+
 	if count := strings.Count(query, `"`); count != 3 {
 		t.Fatalf("esperava 3 aspas no literal escapado, encontrou %d:\n%s", count, query)
 	}

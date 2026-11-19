@@ -1,14 +1,3 @@
-// Comando cdc-heartbeat mantem o replication slot do CDC avancando no idle.
-//
-// A cada HEARTBEAT_INTERVAL, executa `UPDATE conduit.heartbeat SET ts=now()`.
-// Esse UPDATE vira um record no slot logico, o Conduit o consome e confirma,
-// e o restart_lsn avanca — reciclando WAL que ficaria preso sem trafego.
-// O filtro drop-heartbeat da pipeline (docker/conduit/pipelines/registry-outbox.yaml)
-// descarta esses records antes do RabbitMQ.
-//
-// Propositalmente burro: um ticker, um UPDATE, /healthz e /metrics. Nao ha
-// retry esperto nem eleicao de lider; se instanciar mais de uma replica, os
-// UPDATEs redundantes sao inofensivos (mesma linha).
 package main
 
 import (
@@ -37,14 +26,12 @@ const (
 	beatTimeout = 10 * time.Second
 )
 
-// Config e a configuracao do processo, lida do ambiente.
 type Config struct {
 	DatabaseURL string
 	Interval    time.Duration
 	HTTPPort    string
 }
 
-// ConfigFromEnv le e valida a configuracao do processo.
 func ConfigFromEnv() (Config, error) {
 	cfg := Config{
 		DatabaseURL: databaseURL(),
@@ -65,7 +52,6 @@ func ConfigFromEnv() (Config, error) {
 	return cfg, nil
 }
 
-// Validate confere a configuracao estrutural, sem contactar o Postgres.
 func (c Config) Validate() error {
 	if err := validateDatabaseURL(c.DatabaseURL); err != nil {
 		return fmt.Errorf("DATABASE_URL invalida: %w", err)
@@ -80,7 +66,6 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// Stats carrega os contadores operacionais do servico.
 type Stats struct {
 	BeatsTotal   uint64
 	BeatErrors   uint64
@@ -138,7 +123,7 @@ func run() error {
 	beatDone := make(chan struct{})
 	go func() {
 		defer close(beatDone)
-		// Primeira batida imediata: move o slot sem esperar o intervalo.
+
 		beater.Beat(ctx)
 		for {
 			select {
@@ -169,7 +154,6 @@ func run() error {
 	return nil
 }
 
-// Beater executa o UPDATE periodico e expoe saude e metricas.
 type Beater struct {
 	pool *pgxpool.Pool
 
@@ -177,11 +161,9 @@ type Beater struct {
 	beatsTotal atomic.Uint64
 	beatErrors atomic.Uint64
 	lastBeat   atomic.Int64
-	lastErr    atomic.Value // string
+	lastErr    atomic.Value
 }
 
-// Beat executa um heartbeat. Falha nao derruba o loop: registra e segue,
-// para que uma indisponibilidade transitoria do banco nao mate o servico.
 func (b *Beater) Beat(ctx context.Context) {
 	beatCtx, cancel := context.WithTimeout(ctx, beatTimeout)
 	defer cancel()
@@ -204,7 +186,6 @@ func (b *Beater) Beat(ctx context.Context) {
 	b.lastErr.Store("")
 }
 
-// snapshot devolve uma copia consistente dos contadores.
 func (b *Beater) snapshot() Stats {
 	lastErr, _ := b.lastErr.Load().(string)
 	return Stats{
@@ -216,15 +197,13 @@ func (b *Beater) snapshot() Stats {
 	}
 }
 
-// Handler expoe /healthz (200 quando o ultimo beat e recente) e /metrics
-// em formato Prometheus.
 func (b *Beater) Handler(interval time.Duration) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		stats := b.snapshot()
 		deadline := time.Now().Add(-2 * interval)
 		if stats.LastBeatUnix == 0 {
-			// Grace period de boot: ainda nao bateu, mas acabou de subir.
+
 			if stats.StartedAt.After(deadline) {
 				w.WriteHeader(http.StatusOK)
 				_, _ = fmt.Fprintln(w, "starting")
@@ -276,8 +255,6 @@ func env(key, def string) string {
 	return def
 }
 
-// databaseURL devolve DATABASE_URL ou monta a URL com as variaveis
-// DATABASE_DEFAULT_*, seguindo cmd/api e o graph-writer.
 func databaseURL() string {
 	if value := strings.TrimSpace(os.Getenv("DATABASE_URL")); value != "" {
 		return value

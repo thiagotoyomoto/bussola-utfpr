@@ -7,8 +7,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// NormalizeName remove acentos, pontuação, colapsa espaços e converte para
-// minúsculas. É usada para comparar nomes do CNPq com o nome consultado.
 func NormalizeName(value string) string {
 	decomposed := norm.NFD.String(value)
 	withoutMarks := strings.Map(func(r rune) rune {
@@ -30,8 +28,6 @@ func NormalizeName(value string) string {
 	return strings.Join(strings.Fields(builder.String()), " ")
 }
 
-// Similarity calcula a aderência entre a consulta (nome + instituição) e um
-// candidato. O nome pesa 0.7 e a instituição 0.3, como no módulo Java antigo.
 func Similarity(expectedName, expectedInstitution, candidateName, candidateInstitution string) float64 {
 	nameScore := tokenScore(NormalizeName(expectedName), NormalizeName(candidateName))
 	institutionScore := tokenScore(NormalizeName(expectedInstitution), NormalizeName(candidateInstitution))

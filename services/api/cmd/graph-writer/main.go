@@ -1,15 +1,3 @@
-// Comando graph-writer consome o outbox via RabbitMQ e aplica os eventos no
-// grafo do Fuseki.
-//
-// O consumo é sequencial com prefetch baixo e ack só após aplicar no Fuseki
-// (at-least-once; o tradutor é idempotente). Falhas de decodificação/tradução
-// descartam para a DLQ sem requeue; falhas do Fuseki devolvem com requeue e
-// backoff. O /healthz e as métricas são operacionais.
-//
-// Com --backfill, o comando faz uma carga inicial única a partir das tabelas
-// de domínio (sem iniciar o consumo), usando o mesmo tradutor. O alvo padrão é
-// urn:bussola:test-search; urn:bussola:search só deve ser informado depois de
-// validar o resultado no grafo temporário.
 package main
 
 import (
@@ -84,8 +72,6 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// O pool serve ao backfill, ao reconcile pontual e ao scheduler embutido.
-	// O consumo contínuo (AMQP) não toca no Postgres.
 	var pool *pgxpool.Pool
 	if *backfill || *reconcile || cfg.ReconcileEnabled {
 		pool, err = pgxpool.New(ctx, cfg.DatabaseURL)

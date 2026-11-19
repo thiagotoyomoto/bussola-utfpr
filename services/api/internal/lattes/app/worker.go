@@ -1,4 +1,3 @@
-// Package app contém o caso de uso do worker que consome a fila Lattes.
 package app
 
 import (
@@ -12,9 +11,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Worker dispara um claim a cada intervalo fixo e processa a requisição em uma
-// goroutine própria, sem esperar a conclusão para o próximo disparo. O
-// intervalo fixo é o throttle global contra o CNPq.
 type Worker struct {
 	store    domain.Store
 	scraper  domain.Scraper
@@ -25,7 +21,6 @@ type Worker struct {
 	processing sync.WaitGroup
 }
 
-// NewWorker monta o worker.
 func NewWorker(
 	store domain.Store,
 	scraper domain.Scraper,
@@ -45,9 +40,6 @@ func NewWorker(
 	}
 }
 
-// Run dispara o processamento da fila a cada intervalo fixo até o contexto ser
-// cancelado. O processamento não bloqueia o loop: cada tick reserva e processa
-// a requisição em uma goroutine separada.
 func (w *Worker) Run(ctx context.Context) {
 	ticker := time.NewTicker(w.interval)
 	defer ticker.Stop()
@@ -55,8 +47,7 @@ func (w *Worker) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			// Espera o processamento em andamento terminar antes de sair, para
-			// que o browser só seja fechado depois do último uso.
+
 			w.processing.Wait()
 			return
 		case <-ticker.C:
@@ -73,7 +64,6 @@ func (w *Worker) Run(ctx context.Context) {
 	}
 }
 
-// ProcessOne é exposto para testes e para um disparo manual.
 func (w *Worker) ProcessOne(ctx context.Context) {
 	w.processOne(ctx)
 }
@@ -98,7 +88,7 @@ func (w *Worker) processOne(ctx context.Context) {
 
 	if err := w.process(ctx, request); err != nil {
 		if ctx.Err() != nil {
-			// O lease expira e a requisição volta para outro worker.
+
 			return
 		}
 		w.logger.Printf("lattes: requisição %s (%s) falhou: %v", request.ID, request.Type, err)

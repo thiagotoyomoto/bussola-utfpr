@@ -152,7 +152,6 @@ func TestBootstrapAdminsGrantsOnlyExistingAllowedEmailsIdempotently(t *testing.T
 		}
 	}
 
-	// Um segundo boot não deve adicionar nova grouping policy.
 	if err := BootstrapAdmins(ctx, cfg); err != nil {
 		t.Fatalf("BootstrapAdmins() no segundo boot: %v", err)
 	}

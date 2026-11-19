@@ -1,12 +1,3 @@
--- API Keys administrativas para autenticação Bearer. Cada key pertence a um
--- usuário (FK users.id) e herda o acesso dele; não há constraint de perfil no
--- banco — usuários de e-mail/senha são `admin` por convenção de uso.
---
--- O segredo em claro só existe no momento da emissão: `token_hash` guarda
--- apenas o SHA-256 do token (mesmo princípio de HashTokenInStore das sessões)
--- e `token_prefix` guarda um trecho curto para o admin identificar a key.
--- `description` e `expires_at` são opcionais; `revoked_at` implementa
--- soft-delete e `last_used_at` registra o último uso bem-sucedido.
 CREATE TABLE IF NOT EXISTS "admin_api_keys" (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL
@@ -24,6 +15,5 @@ CREATE TABLE IF NOT EXISTS "admin_api_keys" (
         CHECK (length(btrim(name)) > 0)
 );
 
--- Listagem e gestão das keys de um usuário.
 CREATE INDEX IF NOT EXISTS admin_api_keys_user_id_idx
     ON "admin_api_keys" (user_id);

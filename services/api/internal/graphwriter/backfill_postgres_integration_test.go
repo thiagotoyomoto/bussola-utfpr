@@ -13,13 +13,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Testes de integração do BackfillStore. Precisam de um Postgres com as
-// migrations aplicadas (até a 0024):
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/graphwriter -run TestBackfillPostgres -count=1
-//
-// O banco é limpo pelas tabelas envolvidas.
 func backfillIntegrationPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := strings.TrimSpace(os.Getenv("TEST_DB_DSN"))
@@ -287,9 +280,6 @@ func TestBackfillPostgresIgnoresSoftDeletedRows(t *testing.T) {
 		t.Fatalf("professors = %d; esperava 0", len(professors))
 	}
 
-	// A disponibilidade e o tema não são removidos em cascata pelo soft-delete
-	// do professor; o backfill continua emitindo-os para manter o snapshot
-	// idêntico ao que o write transacional produziria.
 	availabilities, err := source.AvailabilityEvents(ctx)
 	if err != nil {
 		t.Fatalf("AvailabilityEvents: %v", err)

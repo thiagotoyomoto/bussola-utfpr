@@ -1,5 +1,3 @@
--- Catálogo de tipos de unidade organizacional por organização.
--- FK interna ao schema `registry`; nenhuma referência para fora.
 CREATE TABLE IF NOT EXISTS registry."organizational_unit_type" (
     id UUID PRIMARY KEY,
 
@@ -28,7 +26,6 @@ CREATE TABLE IF NOT EXISTS registry."organizational_unit_type" (
         CHECK (parent_type_id IS NULL OR parent_type_id <> id)
 );
 
--- Nome ativo é único por organização, sem diferenciar maiúsculas/minúsculas.
 CREATE UNIQUE INDEX IF NOT EXISTS organizational_unit_type_organization_name_uidx
     ON registry."organizational_unit_type" (organization_id, lower(name))
     WHERE deleted_at IS NULL;

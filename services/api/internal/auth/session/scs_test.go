@@ -40,7 +40,6 @@ func TestSCSLoginUserIDLogout(t *testing.T) {
 	})
 	handler := sessions.LoadAndSave(mux)
 
-	// Login cria a sessão e o middleware escreve o cookie.
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/login", nil))
 	if loginErr != nil {
@@ -48,7 +47,6 @@ func TestSCSLoginUserIDLogout(t *testing.T) {
 	}
 	cookie := sessionCookie(t, rec, sessions.manager.Cookie.Name)
 
-	// A requisição seguinte com o cookie resolve o usuário.
 	rec = httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/me", nil)
 	req.AddCookie(cookie)
@@ -60,7 +58,6 @@ func TestSCSLoginUserIDLogout(t *testing.T) {
 		t.Fatalf("UserID() = %s, want %s", currentID, userID)
 	}
 
-	// Logout invalida a sessão no store.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/logout", nil)
 	req.AddCookie(cookie)
@@ -69,7 +66,6 @@ func TestSCSLoginUserIDLogout(t *testing.T) {
 		t.Fatalf("Logout() error = %v", logoutErr)
 	}
 
-	// O cookie antigo não autentica mais.
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/me", nil)
 	req.AddCookie(cookie)
@@ -110,12 +106,10 @@ func TestSCSLoginRenewsToken(t *testing.T) {
 	})
 	handler := sessions.LoadAndSave(mux)
 
-	// Primeira requisição cria a sessão e devolve o token original.
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/init", nil))
 	first := sessionCookie(t, rec, sessions.manager.Cookie.Name)
 
-	// Login em cima de uma sessão existente troca o token (anti-fixation).
 	rec = httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	req.AddCookie(first)

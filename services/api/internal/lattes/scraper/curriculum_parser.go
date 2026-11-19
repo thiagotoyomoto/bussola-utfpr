@@ -16,16 +16,12 @@ import (
 	"golang.org/x/net/html"
 )
 
-// CurriculumParser porta o extrator de tcc-ideas/scripts/extract_lattes.py
-// para Go, expondo um subconjunto das chaves do JSON estruturado.
 type CurriculumParser struct{}
 
-// NewCurriculumParser cria o parser de currículo.
 func NewCurriculumParser() *CurriculumParser {
 	return &CurriculumParser{}
 }
 
-// Parse transforma o HTML do Lattes no JSON estruturado.
 func (p *CurriculumParser) Parse(html string) (json.RawMessage, error) {
 	if strings.TrimSpace(html) == "" {
 		return nil, errors.New("lattes: HTML do currículo vazio")

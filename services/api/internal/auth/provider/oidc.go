@@ -27,11 +27,6 @@ type OIDCConfig struct {
 	Scopes       []string
 }
 
-// OIDC é um Provider genérico. Google é apenas:
-//
-//	OIDCConfig{Name: "google", Issuer: "https://accounts.google.com", ...}
-//
-// Qualquer outro provedor OIDC usa a mesma implementação.
 type OIDC struct {
 	name     string
 	oauth2   *oauth2.Config

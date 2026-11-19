@@ -15,20 +15,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Consumer consome eventos do outbox via RabbitMQ e aplica no grafo.
-//
-// Substitui o polling em graph_events: a routing key
-// bussola.<module>.<aggregate_type> no exchange `cdc` (topic) distribui para
-// as filas por módulo/agregado; o consumidor lê com prefetch baixo em canal
-// único e confirma (ack) só após aplicar no Fuseki (at-least-once; o tradutor
-// SPARQL é idempotente, então redelivery é seguro). O processamento é
-// estritamente sequencial, preservando a ordem por agregado.
-//
-// Falhas determinísticas (envelope inválido, tradução) rejeitam sem requeue e
-// caem na DLQ (x-dead-letter-exchange). Falhas transitórias (Fuseki fora)
-// devolvem com requeue + backoff; após MaxAttempts consecutivas o evento é
-// descartado para a DLQ para não travar a fila atrás de um poison que falhe
-// pelo caminho transitório.
 type Consumer struct {
 	translator Translator
 	graph      graphUpdater
@@ -37,39 +23,31 @@ type Consumer struct {
 	config     ConsumerConfig
 
 	dial dialFunc
-	// newSource monta a fonte de entregas; default é o adapter AMQP real.
+
 	newSource sourceFactory
-	// retryBase é a base do backoff entre tentativas (constante em produção,
-	// reduzida nos testes).
+
 	retryBase time.Duration
 
 	connected   atomic.Bool
 	consecFails atomic.Uint64
 }
 
-// ConsumerConfig reúne os parâmetros do consumidor AMQP.
 type ConsumerConfig struct {
-	// URL de conexão AMQP (ex.: amqp://graph-writer:...@rabbitmq:5672/).
 	URL string
-	// Filas lidas (bindings por aggregate_type no exchange `cdc`).
+
 	Queues []string
-	// PrefetchCount limita mensagens não confirmadas no canal. 1 preserva a
-	// ordem global estrita; valores maiores paralelizam mas quebram a ordem.
+
 	Prefetch int
-	// MaxAttempts é o número de falhas transitórias consecutivas toleradas
-	// antes de descartar o evento para a DLQ.
+
 	MaxAttempts int
-	// Graph é o grafo alvo do SPARQL Update.
+
 	Graph string
 }
 
-// graphUpdater é o subconjunto do cliente Fuseki usado pelo consumidor.
 type graphUpdater interface {
 	Update(ctx context.Context, update string) error
 }
 
-// delivery é uma mensagem recebida do broker com as confirmações anexadas.
-// A abstração permite testar o consumidor sem RabbitMQ.
 type delivery struct {
 	body        []byte
 	routingKey  string
@@ -83,20 +61,15 @@ type deliverySource interface {
 	close() error
 }
 
-// sourceFactory constrói a fonte de entregas sobre uma conexão aberta.
-// Injetável para testes (fakes) e para o adapter AMQP real.
 type sourceFactory func(conn amqpConnection, queues []string) deliverySource
 
-// dialFunc conecta no broker. Injetável para testes (fake) e para o dial real.
 type dialFunc func(url string) (amqpConnection, error)
 
-// amqpConnection é o subconjunto da conexão AMQP usado pelo consumidor.
 type amqpConnection interface {
 	openChannel() (amqpChannel, error)
 	close() error
 }
 
-// amqpChannel é o subconjunto do canal AMQP usado pelo consumidor.
 type amqpChannel interface {
 	setQoS(prefetch int) error
 	consume(queue string) (<-chan amqp091.Delivery, error)
@@ -104,8 +77,6 @@ type amqpChannel interface {
 	close() error
 }
 
-// amqp091Dial é o dial real (amqp091-go). Os adapters convertem os tipos
-// concretos nas interfaces acima.
 func amqp091Dial(url string) (amqpConnection, error) {
 	conn, err := amqp091.Dial(url)
 	if err != nil {
@@ -139,8 +110,7 @@ func (c amqp091Channel) setQoS(prefetch int) error {
 }
 
 func (c amqp091Channel) consume(queue string) (<-chan amqp091.Delivery, error) {
-	// A tag precisa ser única por canal; reutilizar a mesma tag em filas
-	// diferentes no mesmo canal derruba o canal com 530 NOT_ALLOWED.
+
 	return c.channel.Consume(queue, "graph-writer-"+queue, false, false, false, false, nil)
 }
 
@@ -153,7 +123,6 @@ func (c amqp091Channel) close() error {
 	return c.channel.Close()
 }
 
-// amqpSource implementa deliverySource sobre uma conexão AMQP real.
 type amqpSource struct {
 	conn   amqpConnection
 	queues []string
@@ -165,9 +134,6 @@ func (s *amqpSource) deliveries(ctx context.Context) (<-chan delivery, error) {
 		return nil, fmt.Errorf("graph-writer: abrir canal AMQP: %w", err)
 	}
 
-	// Um consumidor por fila, declarado de forma síncrona: falha aqui (fila
-	// inexistente, sem permissão) retorna o erro com o nome da fila em vez
-	// de apenas encerrar o canal de entregas.
 	subs := make([]<-chan amqp091.Delivery, 0, len(s.queues))
 	for _, queue := range s.queues {
 		deliveries, err := channel.consume(queue)
@@ -185,9 +151,6 @@ func (s *amqpSource) deliveries(ctx context.Context) (<-chan delivery, error) {
 		defer channel.close()
 		defer close(out)
 
-		// O fan-in abaixo preserva a ordem de cada fila (canais Go são FIFO)
-		// enquanto o loop único processa tudo em sequência. Com prefetch 1,
-		// há no máximo uma mensagem não confirmada por vez no canal AMQP.
 		merged := make(chan delivery)
 		for _, deliveries := range subs {
 			go func(in <-chan amqp091.Delivery) {
@@ -250,7 +213,6 @@ func (s *amqpSource) close() error {
 	return s.conn.close()
 }
 
-// NewConsumer monta o consumidor. Parâmetros zero recebem os defaults.
 func NewConsumer(
 	translator Translator,
 	graph graphUpdater,
@@ -287,13 +249,10 @@ func NewConsumer(
 	}
 }
 
-// Connected informa se há uma conexão AMQP aberta no momento.
 func (c *Consumer) Connected() bool {
 	return c.connected.Load()
 }
 
-// Run consome até o contexto ser cancelado, reconectando com backoff quando a
-// conexão cai. Retorna nil apenas no cancelamento.
 func (c *Consumer) Run(ctx context.Context) error {
 	backoff := retryBaseBackoff
 	for {
@@ -318,8 +277,6 @@ func (c *Consumer) Run(ctx context.Context) error {
 	}
 }
 
-// runOnce conecta, consome sequencialmente e só retorna em erro de conexão
-// ou cancelamento. Mensagens processadas são confirmadas uma a uma.
 func (c *Consumer) runOnce(ctx context.Context) error {
 	conn, err := c.dial(c.config.URL)
 	if err != nil {
@@ -354,10 +311,6 @@ func (c *Consumer) runOnce(ctx context.Context) error {
 	}
 }
 
-// process decodifica, traduz e aplica um evento, confirmando conforme o
-// resultado. Falhas de decodificação/validação/tradução são determinísticas
-// (repetir não adianta) e vão direto para a DLQ; falhas do Fuseki devolvem
-// com requeue + backoff, com disjuntor após MaxAttempts consecutivas.
 func (c *Consumer) process(ctx context.Context, d delivery) {
 	c.metrics.recordDelivery(d.redelivered)
 
@@ -396,8 +349,6 @@ func (c *Consumer) process(ctx context.Context, d delivery) {
 	)
 }
 
-// reject descarta para a DLQ (sem requeue). O broker roteia pela
-// x-dead-letter-exchange da fila de origem.
 func (c *Consumer) reject(ctx context.Context, d delivery, cause error) {
 	c.metrics.recordFailure()
 	c.metrics.recordRejected()
@@ -408,9 +359,6 @@ func (c *Consumer) reject(ctx context.Context, d delivery, cause error) {
 	}
 }
 
-// requeue devolve a mensagem com requeue + backoff. Após MaxAttempts falhas
-// transitórias consecutivas, assume poison pelo caminho transitório e
-// descarta para a DLQ em vez de travar a fila.
 func (c *Consumer) requeue(ctx context.Context, d delivery, event graph_events.Event, cause error) {
 	consecutive := c.consecFails.Add(1)
 	c.metrics.recordRequeue()
@@ -447,10 +395,6 @@ func (c *Consumer) consecFailsCount() uint64 {
 	return c.consecFails.Load()
 }
 
-// decodeDelivery reconstrói o Event a partir da mensagem AMQP. O corpo é o
-// envelope JSON (payload do outbox); o event_type vem do próprio envelope,
-// com fallback para o header `type` (legado: o sink antigo propagava a
-// coluna como header).
 func decodeDelivery(body []byte, headers map[string]any) (graph_events.Event, error) {
 	var envelope graph_events.Envelope
 	if err := json.Unmarshal(body, &envelope); err != nil {
@@ -480,8 +424,6 @@ func decodeDelivery(body []byte, headers map[string]any) (graph_events.Event, er
 	return event, nil
 }
 
-// bodyPreview devolve até 200 bytes do corpo para diagnóstico no log de
-// rejeição. Evita despejar payloads inteiros no log.
 func bodyPreview(body []byte) string {
 	const max = 200
 	if len(body) > max {
@@ -490,20 +432,15 @@ func bodyPreview(body []byte) string {
 	return string(body)
 }
 
-// retryBaseBackoff é o intervalo antes da segunda tentativa. A cada falha
-// o intervalo dobra até retryMaxBackoff.
 const (
 	retryBaseBackoff = 30 * time.Second
 	retryMaxBackoff  = time.Hour
 )
 
-// retryBackoff calcula o intervalo antes da próxima tentativa. attempt é o
-// número de falhas consecutivas (1 na primeira falha).
 func retryBackoff(attempt uint64) time.Duration {
 	return retryBackoffWithBase(retryBaseBackoff, attempt)
 }
 
-// retryBackoffWithBase é a forma parametrizável (testes usam base mínima).
 func retryBackoffWithBase(base time.Duration, attempt uint64) time.Duration {
 	shift := attempt - 1
 	if shift > 20 {
@@ -516,8 +453,6 @@ func retryBackoffWithBase(base time.Duration, attempt uint64) time.Duration {
 	return backoff
 }
 
-// retryBackoffDuration dobra o intervalo atual até retryMaxBackoff (usado no
-// loop de reconexão com o broker).
 func retryBackoffDuration(current time.Duration) time.Duration {
 	next := current * 2
 	if next <= 0 || next > retryMaxBackoff {

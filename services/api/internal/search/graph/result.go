@@ -11,8 +11,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
-// sparqlResponse é o subconjunto do SPARQL Results JSON
-// (application/sparql-results+json) usado pelo módulo.
 type sparqlResponse struct {
 	Head struct {
 		Vars []string `json:"vars"`
@@ -22,12 +20,8 @@ type sparqlResponse struct {
 	} `json:"results"`
 }
 
-// sparqlRow é uma solução da consulta: o nome da variável aponta para o
-// binding correspondente.
 type sparqlRow map[string]sparqlBinding
 
-// sparqlBinding representa um termo RDF devolvido pelo Fuseki. O decoder lê
-// apenas Value; Type/Datatype/Lang são mantidos para inspeção e testes.
 type sparqlBinding struct {
 	Type     string `json:"type"`
 	Value    string `json:"value"`
@@ -35,21 +29,18 @@ type sparqlBinding struct {
 	Lang     string `json:"xml:lang,omitempty"`
 }
 
-// pageRow é uma linha da consulta de página.
 type pageRow struct {
 	ID       uuid.UUID
 	Name     string
 	SortName string
 }
 
-// termRow é uma linha da consulta de período letivo.
 type termRow struct {
 	ID           uuid.UUID
 	AcademicYear int
 	TermNumber   int
 }
 
-// decodeSPARQLResults valida e decodifica o envelope do SPARQL Results JSON.
 func decodeSPARQLResults(data []byte) ([]sparqlRow, error) {
 	var payload sparqlResponse
 	if err := json.Unmarshal(data, &payload); err != nil {
@@ -58,7 +49,6 @@ func decodeSPARQLResults(data []byte) ([]sparqlRow, error) {
 	return payload.Results.Bindings, nil
 }
 
-// decodeTotal devolve o total de professores distintos.
 func decodeTotal(data []byte) (int, error) {
 	rows, err := decodeSPARQLResults(data)
 	if err != nil {
@@ -79,8 +69,6 @@ func decodeTotal(data []byte) (int, error) {
 	return total, nil
 }
 
-// decodeTerms decodifica os períodos letivos retornados. Linhas repetidas são
-// descartadas; a ordem devolvida é a da resposta do Fuseki.
 func decodeTerms(data []byte) ([]termRow, error) {
 	rows, err := decodeSPARQLResults(data)
 	if err != nil {
@@ -117,8 +105,6 @@ func decodeTerms(data []byte) ([]termRow, error) {
 	return terms, nil
 }
 
-// decodePage decodifica os professores da página preservando a ordem devolvida
-// pelo Fuseki (nome normalizado e UUID).
 func decodePage(data []byte) ([]pageRow, error) {
 	rows, err := decodeSPARQLResults(data)
 	if err != nil {
@@ -142,10 +128,6 @@ func decodePage(data []byte) ([]pageRow, error) {
 	return page, nil
 }
 
-// decodeDetails agrupa as linhas da consulta de detalhes por professor. As
-// linhas são combinadas em Go, sem GROUP_CONCAT: múltiplas organizações e áreas
-// geram várias linhas para o mesmo professor e aqui viram listas sem
-// repetição. A ordem final é a ordem da página recebida em order.
 func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 	rows, err := decodeSPARQLResults(data)
 	if err != nil {
@@ -223,8 +205,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			}
 			professor.Available = &available
 		}
-		// maxStudents só faz sentido quando existe registro de disponibilidade
-		// no período de exibição.
+
 		if rawMaxStudents, ok := bindingValue(row, "maxStudents"); ok && professor.Available != nil {
 			maxStudents, err := strconv.Atoi(strings.TrimSpace(rawMaxStudents))
 			if err != nil {
@@ -242,9 +223,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 	for _, expected := range order {
 		professor, ok := professors[expected.ID]
 		if !ok {
-			// A consulta de detalhes deveria devolver todos os IRIs da página;
-			// se um deles faltar, preservamos o item mínimo para não quebrar a
-			// correspondência entre total, página e conteúdo.
+
 			items = append(items, domain.Professor{
 				ID:             expected.ID,
 				Name:           expected.Name,
@@ -261,8 +240,6 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 	return items, nil
 }
 
-// latestTerm devolve o período de maior academicYear e, depois, maior
-// termNumber. O UUID serve apenas como desempate determinístico.
 func latestTerm(terms []termRow) termRow {
 	best := terms[0]
 	for _, term := range terms[1:] {
@@ -278,8 +255,6 @@ func latestTerm(terms []termRow) termRow {
 	return best
 }
 
-// bindingValue devolve o valor textual de um binding. Bindings ausentes ou com
-// valor vazio são tratados como ausentes.
 func bindingValue(row sparqlRow, name string) (string, bool) {
 	binding, ok := row[name]
 	if !ok || binding.Value == "" {
@@ -288,7 +263,6 @@ func bindingValue(row sparqlRow, name string) (string, bool) {
 	return binding.Value, true
 }
 
-// optionalInt lê um inteiro opcional de um binding. A ausência vale zero.
 func optionalInt(row sparqlRow, name string) (int, error) {
 	value, ok := bindingValue(row, name)
 	if !ok {
@@ -301,9 +275,6 @@ func optionalInt(row sparqlRow, name string) (int, error) {
 	return parsed, nil
 }
 
-// parseEntityIRI valida o prefixo urn:bussola:<entidade>: e converte o sufixo
-// canônico em UUID. Mais de uma entidade é aceita quando o vocabulário admite
-// organização raiz ou unidade organizacional no mesmo binding.
 func parseEntityIRI(value string, entities ...string) (uuid.UUID, error) {
 	for _, entity := range entities {
 		prefix := graphIRIPrefix + entity + ":"
@@ -318,8 +289,6 @@ func parseEntityIRI(value string, entities ...string) (uuid.UUID, error) {
 	return uuid.Nil, fmt.Errorf("esperado IRI de %s", strings.Join(entities, " ou "))
 }
 
-// malformedResult classifica qualquer resposta inválida do Fuseki como
-// indisponibilidade do grafo, conforme o contrato HTTP (503).
 func malformedResult(format string, args ...any) error {
 	return fmt.Errorf("%w: resposta SPARQL inválida: %s", domain.ErrUnavailable, fmt.Sprintf(format, args...))
 }

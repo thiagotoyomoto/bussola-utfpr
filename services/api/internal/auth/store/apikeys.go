@@ -16,28 +16,19 @@ import (
 )
 
 const (
-	// apiKeyNamespace identifica visualmente um token emitido pelo Bússola.
 	apiKeyNamespace = "bussola_"
-	// apiKeyRandomBytes é a entropia do segredo (256 bits).
+
 	apiKeyRandomBytes = 32
-	// apiKeyVisiblePrefixChars é o trecho do token guardado em token_prefix
-	// para o admin reconhecer a key sem jamais ver o segredo completo.
+
 	apiKeyVisiblePrefixChars = 8
 )
 
-// HashToken devolve o SHA-256 em hexadecimal usado em token_hash. O middleware
-// Bearer usa a mesma função para hashear o segredo apresentado antes do lookup.
-// A implementação canônica fica em domain para não acoplar o transporte ao
-// store.
 func HashToken(token string) string {
 	return domain.HashToken(token)
 }
 
 var _ domain.ApiKeyRepository = (*Postgres)(nil)
 
-// Create emite uma nova key para o usuário. O nome é obrigatório e é gravado
-// sem espaços nas pontas; descrição vazia vira NULL. O token em claro só é
-// devolvido neste retorno.
 func (r *Postgres) Create(ctx context.Context, userID uuid.UUID, input domain.ApiKeyCreate) (*domain.ApiKeyCreated, error) {
 	input, err := normalizeApiKeyCreate(input)
 	if err != nil {
@@ -68,9 +59,6 @@ func (r *Postgres) Create(ctx context.Context, userID uuid.UUID, input domain.Ap
 	return &domain.ApiKeyCreated{ApiKey: *key, Token: token}, nil
 }
 
-// ListByUser lista as keys do usuário, inclusive as revogadas (para o admin
-// enxergar o histórico). O SELECT não carrega token_hash, então hash e
-// segredo nunca chegam ao chamador.
 func (r *Postgres) ListByUser(ctx context.Context, userID uuid.UUID) ([]domain.ApiKey, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, user_id, name, description, token_prefix,
@@ -98,9 +86,6 @@ func (r *Postgres) ListByUser(ctx context.Context, userID uuid.UUID) ([]domain.A
 	return keys, nil
 }
 
-// Revoke faz soft-delete via revoked_at. A operação é idempotente e só atinge
-// keys do próprio usuário; key inexistente (ou de outro dono) retorna
-// ErrNotFound.
 func (r *Postgres) Revoke(ctx context.Context, userID, apiKeyID uuid.UUID) error {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE auth."admin_api_keys"
@@ -117,10 +102,6 @@ func (r *Postgres) Revoke(ctx context.Context, userID, apiKeyID uuid.UUID) error
 	return nil
 }
 
-// ResolveByHash resolve um token já hasheado para o middleware Bearer. A
-// consulta faz JOIN com auth.users, ignora keys revogadas e expiradas e atualiza
-// last_used_at atomicamente no mesmo UPDATE. Qualquer falha retorna
-// ErrUnauthorized, sem distinguir o motivo (evita enumeração de tokens).
 func (r *Postgres) ResolveByHash(ctx context.Context, tokenHash string) (*domain.ResolvedApiKey, error) {
 	tokenHash = strings.ToLower(strings.TrimSpace(tokenHash))
 	if tokenHash == "" {
@@ -161,8 +142,6 @@ func (r *Postgres) ResolveByHash(ctx context.Context, tokenHash string) (*domain
 	return &domain.ResolvedApiKey{Key: key, User: user}, nil
 }
 
-// normalizeApiKeyCreate valida e normaliza o nome (obrigatório) e trata
-// descrição vazia/espaços como NULL.
 func normalizeApiKeyCreate(input domain.ApiKeyCreate) (domain.ApiKeyCreate, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" {
@@ -180,8 +159,6 @@ func normalizeApiKeyCreate(input domain.ApiKeyCreate) (domain.ApiKeyCreate, erro
 	return input, nil
 }
 
-// newAPIToken gera o segredo com crypto/rand e devolve o token em claro, o
-// SHA-256 persistido e o prefixo curto de identificação.
 func newAPIToken() (token, tokenHash, tokenPrefix string, err error) {
 	raw := make([]byte, apiKeyRandomBytes)
 	if _, err := rand.Read(raw); err != nil {

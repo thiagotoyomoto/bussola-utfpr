@@ -1,12 +1,3 @@
-// Comando import-utfpr-staff cadastra a organização UTFPR, o tipo raiz
-// Departamento, a unidade Departamento de Informática e os professores da
-// unidade.
-//
-// Uso:
-//
-//	go run ./cmd/import-utfpr-staff
-//	go run ./cmd/import-utfpr-staff -dry-run
-//	go run ./cmd/import-utfpr-staff -csv professores.csv
 package main
 
 import (

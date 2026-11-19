@@ -1,8 +1,3 @@
--- Unidade organizacional hierárquica de uma organização.
---
--- A FK composta (parent_id, organization_id) garante que uma unidade só
--- possa ter como pai outra unidade da mesma organização. Todas as FKs são
--- internas ao schema `registry`.
 CREATE TABLE IF NOT EXISTS registry."organizational_unit" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 

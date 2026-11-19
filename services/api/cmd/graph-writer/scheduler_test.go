@@ -44,8 +44,6 @@ func TestStartReconcileSchedulerInvalidFuseki(t *testing.T) {
 	}
 }
 
-// Prova o comportamento do gocron usado pelo job embutido: intervalo curto,
-// singleton sem sobreposição e Shutdown limpo.
 func TestGocronDurationJobRuns(t *testing.T) {
 	s, err := gocron.NewScheduler()
 	if err != nil {

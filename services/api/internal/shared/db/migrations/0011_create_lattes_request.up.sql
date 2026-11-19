@@ -1,8 +1,4 @@
--- Fila de requisições do módulo de busca no Lattes.
---
--- O worker lê uma requisição por vez (intervalo configurável) e usa
--- lease_until para recuperar requisições de instâncias que caíram no meio do
--- processamento.
+-- type: 'identity'|'curriculum'; status: pending|processing|done|failed; lease só em processing
 CREATE TABLE IF NOT EXISTS "lattes_request" (
     id UUID PRIMARY KEY,
     type TEXT NOT NULL,
@@ -15,7 +11,6 @@ CREATE TABLE IF NOT EXISTS "lattes_request" (
     CONSTRAINT lattes_request_status_check CHECK (status IN ('pending', 'processing', 'done', 'failed'))
 );
 
--- Apoia o claim (ORDER BY created_at) e a recuperação de leases expirados.
 CREATE INDEX IF NOT EXISTS lattes_request_claim_idx
     ON "lattes_request" (created_at)
     WHERE status IN ('pending', 'processing');

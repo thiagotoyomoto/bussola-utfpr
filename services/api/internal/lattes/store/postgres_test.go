@@ -17,17 +17,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas
-// (shared até a 0029 + chains auth/lattes, incluindo a outbox própria do
-// módulo em lattes.0006_create_outbox). Eles ficam desligados por padrão;
-// para rodá-los:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/lattes/store -run TestPostgres -count=1
-//
-// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes
-// (schema `lattes`), incluindo lattes.outbox. O módulo nunca escreve em
-// public.outbox.
 func newLattesTestStore(pool *pgxpool.Pool) *Postgres {
 	return NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) }, time.Minute)
 }
@@ -152,7 +141,6 @@ func TestPostgresCompleteIdentityPublishesGraphEvent(t *testing.T) {
 		t.Fatalf("occurred_at = %s; esperava updated_at %s", envelope.OccurredAt, data.UpdatedAt)
 	}
 
-	// A transação de identidade ainda enfileira o currículo.
 	if got := countRows(t, pool, `
 		SELECT count(*) FROM lattes.lattes_request WHERE type = 'curriculum' AND status = 'pending'`); got != 1 {
 		t.Fatalf("requisições de currículo pendentes = %d; esperava 1", got)
@@ -239,8 +227,6 @@ func TestPostgresCompleteCurriculumPublishesGraphEvent(t *testing.T) {
 		}
 	}
 
-	// A hierarquia do payload é encadeada: cada nível aponta para o path do
-	// nível anterior.
 	byPath := make(map[string]graph_events.KnowledgeAreaData, len(persisted))
 	for _, area := range persisted {
 		byPath[area.Path] = area
@@ -315,8 +301,6 @@ func TestPostgresCurriculumPublishFailureRollsBackWrite(t *testing.T) {
 	store.publish = original
 }
 
-// loadPersistedAreas devolve as áreas vinculadas ao currículo já com os valores
-// reais de lattes_knowledge_areas, usados como oráculo do payload do evento.
 func loadPersistedAreas(t *testing.T, pool *pgxpool.Pool, curriculumID uuid.UUID) []graph_events.KnowledgeAreaData {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `

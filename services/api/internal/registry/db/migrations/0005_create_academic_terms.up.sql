@@ -1,5 +1,3 @@
--- Período letivo (semestre/trimestre) do calendário de uma organização.
--- FK interna ao schema `registry`; nenhuma referência para fora.
 CREATE TABLE IF NOT EXISTS registry."academic_terms" (
     id UUID PRIMARY KEY,
     organization_id UUID NOT NULL

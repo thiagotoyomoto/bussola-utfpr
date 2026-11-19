@@ -1,25 +1,3 @@
--- Enfileira uma requisição de identidade Lattes para cada professor ativo.
---
--- Uso (a partir de services/api):
---   psql "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
---        -f scripts/enqueue-lattes-identity.sql
---
--- Ou, se DATABASE_URL estiver definida:
---   psql "$DATABASE_URL" -f scripts/enqueue-lattes-identity.sql
---
--- O payload segue o formato de domain.IdentityRequest:
---   {"professor_id": "...", "full_name": "...", "institution": "..."}
---
--- Não é necessário enfileirar currículos aqui: ao concluir cada identity, o
--- módulo Lattes enfileira automaticamente o curriculum com os IDs resolvidos.
---
--- A carga é idempotente: não enfileira de novo professores que já têm a
--- identidade resolvida nem os que já possuem requisição de identidade
--- pendente/em processamento. Requisições 'failed' são enfileiradas de novo.
---
--- Para enfileirar todos os professores independentemente do estado, remova os
--- dois blocos NOT EXISTS abaixo.
-
 BEGIN;
 
 INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)

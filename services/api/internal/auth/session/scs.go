@@ -23,9 +23,6 @@ type SCSConfig struct {
 	CookieSameSite http.SameSite
 }
 
-// SCS implementa domain.SessionManager com scs + pgxstore.
-// Os dados da sessão ficam na tabela `auth.sessions` no Postgres; o cookie carrega
-// apenas o token (hasheado antes de ir para o banco).
 type SCS struct {
 	manager *scs.SessionManager
 	store   *pgxstore.PostgresStore
@@ -60,21 +57,18 @@ func NewSCS(pool *pgxpool.Pool, cfg SCSConfig) *SCS {
 	manager.Cookie.Secure = cfg.CookieSecure
 	manager.Cookie.SameSite = cfg.CookieSameSite
 	manager.Cookie.Path = "/"
-	// Sessão de navegador (sem Expires/Max-Age). "Lembrar de mim" fica para
-	// a fase de remember-me, com opt-in explícito.
+
 	manager.Cookie.Persist = false
 
 	return &SCS{manager: manager, store: store}
 }
 
-// LoadAndSave é o middleware que carrega a sessão no context da requisição e
-// persiste/renova o cookie na resposta. Deve envolver o mux inteiro.
 func (s *SCS) LoadAndSave(next http.Handler) http.Handler {
 	return s.manager.LoadAndSave(next)
 }
 
 func (s *SCS) Login(ctx context.Context, userID uuid.UUID) error {
-	// Anti-fixation: troca o token ao autenticar.
+
 	if err := s.manager.RenewToken(ctx); err != nil {
 		return err
 	}
@@ -99,7 +93,6 @@ func (s *SCS) Logout(ctx context.Context) error {
 	return s.manager.Destroy(ctx)
 }
 
-// Close para o goroutine de limpeza de sessões expiradas do pgxstore.
 func (s *SCS) Close() {
 	if s.store != nil {
 		s.store.StopCleanup()

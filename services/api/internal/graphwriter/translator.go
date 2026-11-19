@@ -12,39 +12,18 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Translator converte um evento de domínio em uma operação SPARQL Update
-// idempotente para o grafo informado. Retornar uma string vazia significa que
-// o evento não produz triplas (por exemplo, organizational_unit_type).
 type Translator interface {
 	Translate(event graph_events.Event, graph string) (string, error)
 }
 
-// SPARQLTranslator é o tradutor real de eventos para SPARQL Update.
-//
-// Cada upsert remove as triplas que o próprio agregado controla e reinsere o
-// snapshot completo do evento. A remoção é escopada por predicado (e não por
-// sujeito inteiro) quando mais de um agregado escreve no mesmo nó — caso do
-// professor, que recebe facultyMemberIn do agregado professor, hasKnowledgeArea
-// do currículo Lattes e lattesIdentifier/lattesURL da identidade Lattes. Assim,
-// reaplicar um evento é idempotente sem apagar dados de outros agregados.
-//
-// Eventos Deleted removem todas as triplas do IRI do agregado. O worker
-// processa os eventos em ordem de occurred_at (o claim já ordena por
-// occurred_at, id), portanto eventos do mesmo aggregate_id são aplicados na
-// mesma ordem em que ocorreram.
 type SPARQLTranslator struct{}
 
 var _ Translator = SPARQLTranslator{}
 
-// NewSPARQLTranslator devolve o tradutor de produção. Ele não tem estado: toda
-// a configuração vem do grafo passado em Translate.
 func NewSPARQLTranslator() SPARQLTranslator {
 	return SPARQLTranslator{}
 }
 
-// IRIs das entidades do grafo. Os valores coincidem com entityIRI em
-// internal/search/graph/query.go; qualquer mudança aqui precisa ser refletida
-// nas consultas de busca.
 const (
 	entityProfessor          = "professor"
 	entityOrganization       = "organization"
@@ -55,9 +34,6 @@ const (
 	entityTccTheme           = "tcc-theme"
 )
 
-// IRIs completos de classes, predicados e datatypes usados nas atualizações.
-// Escrevemos os IRIs completos para que a atualização não dependa de um bloco
-// de PREFIX e para deixar o mapeamento explícito.
 const (
 	rdfType = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
 
@@ -83,11 +59,7 @@ const (
 
 	dctermsIdentifier = "<http://purl.org/dc/terms/identifier>"
 	dctermsModified   = "<http://purl.org/dc/terms/modified>"
-	// dctermsSubject é a ligação professor ↔ tema de TCC. A ontologia não
-	// possui object property dedicada (decisão 7 do plano). Optamos pelo
-	// predicado padrão dcterms:subject, cujo range natural é skos:Concept — e
-	// bussola:TccTheme é subclasse de skos:Concept. Se bussola:hasTccTheme for
-	// criada no futuro, a migração deve reescrever estas triplas.
+
 	dctermsSubject = "<http://purl.org/dc/terms/subject>"
 
 	brcrisLattesIdentifier = "<https://brcris.ibict.br/ontology/lattesIdentifier>"
@@ -115,8 +87,6 @@ const (
 	xsdAnyURI   = "<http://www.w3.org/2001/XMLSchema#anyURI>"
 )
 
-// Translate escolhe o tradutor do agregado. Eventos do catálogo interno
-// (organizational_unit_type) não produzem triplas e devolvem string vazia.
 func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (string, error) {
 	if err := validateGraphIRI(graph); err != nil {
 		return "", fmt.Errorf("graph-writer: grafo inválido: %w", err)
@@ -150,8 +120,7 @@ func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (strin
 		return translateOrganizationalUnit(graph, data, deleted || data.DeletedAt != nil)
 
 	case graph_events.AggregateOrganizationalUnitType:
-		// O tipo do catálogo é desnormalizado em organizational_unit
-		// (type_name/type_level) e não tem IRI próprio no grafo.
+
 		return "", nil
 
 	case graph_events.AggregateAcademicTerm:
@@ -201,9 +170,6 @@ func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (strin
 	}
 }
 
-// translateOrganization: foaf:Organization + rdfs:label + dcterms:modified.
-// A organização não recebe propriedades de outros agregados, então o upsert
-// pode substituir todas as triplas do IRI.
 func translateOrganization(graph string, data graph_events.OrganizationData, deleted bool) (string, error) {
 	if data.ID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: organization sem id")
@@ -229,9 +195,6 @@ func translateOrganization(graph string, data graph_events.OrganizationData, del
 	return builder.String(), nil
 }
 
-// translateOrganizationalUnit: foaf:Organization + bussola:OrganizationalUnit,
-// ligada ao pai (parent_id) ou à organização raiz via
-// bussola:organizationalUnitOf.
 func translateOrganizationalUnit(graph string, data graph_events.OrganizationalUnitData, deleted bool) (string, error) {
 	if data.ID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: organizational_unit sem id")
@@ -267,10 +230,6 @@ func translateOrganizationalUnit(graph string, data graph_events.OrganizationalU
 	return builder.String(), nil
 }
 
-// translateAcademicTerm: vivo:AcademicTerm com ano, número, organização e
-// intervalo (vivo:start/vivo:end com nós brancos). Antes de remover o IRI, os
-// nós brancos do intervalo são removidos para não deixar triplas órfãs entre
-// reaplicações.
 func translateAcademicTerm(graph string, data graph_events.AcademicTermData, deleted bool) (string, error) {
 	if data.ID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: academic_term sem id")
@@ -314,9 +273,6 @@ func translateAcademicTerm(graph string, data graph_events.AcademicTermData, del
 	return builder.String(), nil
 }
 
-// translateProfessor atualiza apenas as triplas controladas pelo agregado
-// professor. Identidade/currículo Lattes e disponibilidade escrevem no mesmo
-// nó e não podem ser apagados por um ProfessorUpdated.
 func translateProfessor(graph string, data graph_events.ProfessorData, deleted bool) (string, error) {
 	if data.ID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: professor sem id")
@@ -363,10 +319,6 @@ func translateProfessor(graph string, data graph_events.ProfessorData, deleted b
 	return builder.String(), nil
 }
 
-// translateProfessorAvailability cria o nó bussola:AdvisingAvailability, as
-// propriedades lidas por query.go (forAcademicTerm/isAvailable/maxStudents) e
-// a ligação inversa professor vivo:relatedBy disponibilidade. Notes fica
-// apenas no Postgres, conforme o contrato do evento.
 func translateProfessorAvailability(graph string, data graph_events.ProfessorAvailabilityData, deleted bool) (string, error) {
 	if data.ID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: professor_availability sem id")
@@ -406,9 +358,6 @@ func translateProfessorAvailability(graph string, data graph_events.ProfessorAva
 	return builder.String(), nil
 }
 
-// translateTccTheme cria o tema como bussola:TccTheme/skos:Concept, grava
-// isActive e dcterms:modified e liga o professor ao tema. A ligação usa
-// dcterms:subject (ver comentário em dctermsSubject).
 func translateTccTheme(graph string, data graph_events.TccThemeData, deleted bool) (string, error) {
 	if data.ID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: tcc_theme sem id")
@@ -449,10 +398,6 @@ func translateTccTheme(graph string, data graph_events.TccThemeData, deleted boo
 	return builder.String(), nil
 }
 
-// translateProfessorLattesIdentity atualiza brcris:lattesIdentifier e
-// bussola:lattesURL no nó do professor sem apagar o restante. O identificador
-// de 16 dígitos é o formato atual do Lattes; o de 10 dígitos é o fallback
-// quando o currículo ainda não trouxe o formato novo.
 func translateProfessorLattesIdentity(graph string, data graph_events.ProfessorLattesIdentityData) (string, error) {
 	if data.ProfessorID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: professor_lattes_identity sem professor_id")
@@ -487,11 +432,6 @@ func translateProfessorLattesIdentity(graph string, data graph_events.ProfessorL
 	return builder.String(), nil
 }
 
-// translateProfessorLattesCurriculum materializa cada área do caminho como
-// bussola:KnowledgeArea/skos:Concept (prefLabel, notation e broader) e
-// substitui a lista de bussola:hasKnowledgeArea do professor pelo snapshot do
-// currículo. Áreas compartilhadas por vários professores são reescritas de
-// forma idempotente.
 func translateProfessorLattesCurriculum(graph string, data graph_events.ProfessorLattesCurriculumData) (string, error) {
 	if data.ProfessorID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: professor_lattes_curriculum sem professor_id")
@@ -545,8 +485,6 @@ func translateProfessorLattesCurriculum(graph string, data graph_events.Professo
 	return builder.String(), nil
 }
 
-// parentIRI resolve o pai de uma unidade organizacional: parent_id quando
-// presente, senão a organização raiz.
 func parentIRI(parentID *uuid.UUID, organizationID uuid.UUID) string {
 	if parentID != nil && *parentID != uuid.Nil {
 		return entityIRI(entityOrganizationalUnit, *parentID)
@@ -554,15 +492,10 @@ func parentIRI(parentID *uuid.UUID, organizationID uuid.UUID) string {
 	return entityIRI(entityOrganization, organizationID)
 }
 
-// entityIRI monta o IRI canônico de uma entidade, idêntico ao de
-// internal/search/graph/query.go.
 func entityIRI(entity string, id uuid.UUID) string {
 	return "<" + graphIRIPrefix + entity + ":" + id.String() + ">"
 }
 
-// updateBuilder acumula operações SPARQL Update em sequência. Todas as
-// operações são idempotentes: aplicar a mesma string duas vezes produz o mesmo
-// conjunto de triplas.
 type updateBuilder struct {
 	graph string
 	ops   []string
@@ -572,25 +505,18 @@ func newUpdateBuilder(graph string) *updateBuilder {
 	return &updateBuilder{graph: graph}
 }
 
-// deleteSubject remove todas as triplas do sujeito no grafo.
 func (b *updateBuilder) deleteSubject(iri string) {
 	b.deletePattern(iri + " ?p ?o .")
 }
 
-// deletePattern remove as triplas que casam com o padrão informado.
 func (b *updateBuilder) deletePattern(pattern string) {
 	b.ops = append(b.ops, "DELETE WHERE {\n    GRAPH <"+b.graph+"> {\n        "+pattern+"\n    }\n}")
 }
 
-// deleteBlankNodes remove o nó branco ligado ao sujeito pelo predicado
-// informado (por exemplo, vivo:start) e as triplas internas desse nó. Deve ser
-// usado antes de deleteSubject, que apaga a própria ligação.
 func (b *updateBuilder) deleteBlankNodes(iri, predicate string) {
 	b.deletePattern(iri + " " + predicate + " ?node .\n        ?node ?p ?o .")
 }
 
-// deletePredicates remove apenas os predicados controlados pelo agregado,
-// preservando propriedades escritas por outros agregados no mesmo sujeito.
 func (b *updateBuilder) deletePredicates(iri string, predicates []string) {
 	if len(predicates) == 0 {
 		return
@@ -614,7 +540,6 @@ func (b *updateBuilder) deletePredicates(iri string, predicates []string) {
 	}, "\n"))
 }
 
-// insert adiciona as triplas em uma única operação INSERT DATA.
 func (b *updateBuilder) insert(triples []string) {
 	if len(triples) == 0 {
 		return
@@ -632,25 +557,18 @@ func (b *updateBuilder) insert(triples []string) {
 	b.ops = append(b.ops, statement.String())
 }
 
-// String serializa as operações na ordem em que devem ser executadas. O
-// Fuseki executa múltiplas operações separadas por ';' na mesma requisição.
 func (b *updateBuilder) String() string {
 	return strings.Join(b.ops, " ;\n")
 }
 
-// triple serializa uma tripla completa no formato N-Triples (IRIs já entre
-// '<' e '>' e literais já escapados).
 func triple(subject, predicate, object string) string {
 	return subject + " " + predicate + " " + object + " ."
 }
 
-// dateTimeNode representa um vivo:DateTimeValue como nó branco com
-// vivo:dateTime, como na fixture data/examples/search.ttl.
 func dateTimeNode(value string) string {
 	return "[ " + rdfType + " " + vivoDateTimeValue + " ; " + vivoDateTime + " " + value + " ]"
 }
 
-// dateTimeLiteral formata um instante como literal xsd:dateTime em UTC.
 func dateTimeLiteral(value time.Time) (string, error) {
 	if value.IsZero() {
 		return "", fmt.Errorf("updated_at/data obrigatório")
@@ -658,31 +576,22 @@ func dateTimeLiteral(value time.Time) (string, error) {
 	return literal(value.UTC().Format(time.RFC3339Nano)) + "^^" + xsdDateTime, nil
 }
 
-// literal escapa um literal simples conforme a gramática SPARQL.
 func literal(value string) string {
 	return `"` + escapeSPARQLLiteral(value) + `"`
 }
 
-// integerLiteral serializa um inteiro no formato canônico do xsd:integer,
-// conforme o range de bussola:academicYear, bussola:termNumber e
-// bussola:maxStudents em ontology.rdf.
 func integerLiteral(value int) string {
 	return `"` + strconv.Itoa(value) + `"^^` + xsdInteger
 }
 
-// booleanLiteral serializa um booleano no formato canônico do xsd:boolean,
-// conforme o range de bussola:isAvailable e bussola:isActive em ontology.rdf.
 func booleanLiteral(value bool) string {
 	return `"` + strconv.FormatBool(value) + `"^^` + xsdBoolean
 }
 
-// anyURILiteral serializa uma URI no formato xsd:anyURI, conforme o range de
-// bussola:lattesURL em ontology.rdf. O valor é escapado como literal.
 func anyURILiteral(value string) string {
 	return literal(value) + "^^" + xsdAnyURI
 }
 
-// languageLiteral escapa um literal e aplica a etiqueta de idioma.
 func languageLiteral(value, language string) string {
 	if language == "" {
 		return literal(value)
@@ -704,7 +613,6 @@ func escapeSPARQLLiteral(value string) string {
 	return sparqlLiteralEscaper.Replace(value)
 }
 
-// decodeData decodifica apenas o contrato do agregado conhecido.
 func decodeData[T any](raw json.RawMessage) (T, error) {
 	var value T
 	if err := json.Unmarshal(raw, &value); err != nil {

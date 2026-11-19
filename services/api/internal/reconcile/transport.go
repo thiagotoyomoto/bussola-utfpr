@@ -14,33 +14,24 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Service é o contrato consumido pelos handlers. *Store o implementa; os
-// testes usam um fake em memória.
 type Service interface {
 	Snapshot(ctx context.Context, aggregate graph_events.AggregateType) ([]graph_events.Event, error)
 	Repair(ctx context.Context, aggregate graph_events.AggregateType, key uuid.UUID, eventType graph_events.EventType) (graph_events.Event, error)
 }
 
-// Handler adapta o serviço para HTTP.
 type Handler struct {
 	svc Service
 }
 
-// NewHandler cria o handler.
 func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register registra as rotas sob /reconcile/v1. admin é o middleware de
-// autenticação+autorização (RequireRole(admin) em produção); os testes passam
-// um passthrough.
 func (h *Handler) Register(mux *http.ServeMux, admin func(http.Handler) http.Handler) {
 	mux.Handle("GET /reconcile/v1/snapshot", admin(http.HandlerFunc(h.snapshot)))
 	mux.Handle("POST /reconcile/v1/repair", admin(http.HandlerFunc(h.repair)))
 }
 
-// eventResponse é o envelope serializado no fio. Payload vai inline, sem o
-// envelope externo de CDC.
 type eventResponse struct {
 	ID            string          `json:"id"`
 	AggregateType string          `json:"aggregate_type"`
@@ -66,7 +57,6 @@ type snapshotResponse struct {
 	Events    []eventResponse `json:"events"`
 }
 
-// snapshot devolve todos os eventos do agregado (?aggregate=, obrigatório).
 func (h *Handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	aggregate, err := ParseAggregate(r.URL.Query().Get("aggregate"))
 	if err != nil {
@@ -93,10 +83,6 @@ type repairRequest struct {
 	EventType string `json:"event_type"`
 }
 
-// repair reconstrói um evento (novo id, occurred_at novo) e o enfileira em
-// graph_events. O chamador decide o event_type (Created para ausentes,
-// Updated para desatualizados); a pertinência ao agregado é validada na
-// construção do evento.
 func (h *Handler) repair(w http.ResponseWriter, r *http.Request) {
 	var input repairRequest
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -151,12 +137,10 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
-// Module é a raiz de composição do módulo.
 type Module struct {
 	handler *Handler
 }
 
-// New monta o módulo com o pool Postgres informado.
 func New(pool *pgxpool.Pool) (*Module, error) {
 	if pool == nil {
 		return nil, errors.New("reconcile: pool Postgres é obrigatório")
@@ -164,12 +148,10 @@ func New(pool *pgxpool.Pool) (*Module, error) {
 	return &Module{handler: NewHandler(NewStore(pool))}, nil
 }
 
-// Register registra as rotas do módulo no mux informado.
 func (m *Module) Register(mux *http.ServeMux, admin func(http.Handler) http.Handler) {
 	m.handler.Register(mux, admin)
 }
 
-// Routes devolve um mux apenas com as rotas do módulo (útil em testes).
 func (m *Module) Routes(admin func(http.Handler) http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	m.Register(mux, admin)

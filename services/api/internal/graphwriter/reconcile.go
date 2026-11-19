@@ -16,15 +16,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// ReconcileAggregateReport é o resultado da reconciliação de um agregado.
-//
-// MissingInGraph são chaves que existem no Postgres e não aparecem no grafo;
-// OrphanInGraph são chaves que só existem no grafo (ex.: remoção lógica não
-// propagada); StaleInGraph são chaves presentes nos dois lados cujo
-// dcterms:modified é anterior ao updated_at do Postgres.
-//
-// MaxLag é a idade da divergência mais antiga (now - updated_at do Postgres),
-// usada para monitorar quanto tempo uma entidade ficou dessincronizada.
 type ReconcileAggregateReport struct {
 	Aggregate graph_events.AggregateType
 	Postgres  int
@@ -38,12 +29,10 @@ type ReconcileAggregateReport struct {
 	Repaired int
 }
 
-// Divergent informa se o agregado tem qualquer divergência detectada.
 func (r ReconcileAggregateReport) Divergent() bool {
 	return len(r.MissingInGraph) > 0 || len(r.OrphanInGraph) > 0 || len(r.StaleInGraph) > 0
 }
 
-// ReconcileReport é o retrato completo de uma execução do reconciliador.
 type ReconcileReport struct {
 	Graph      string
 	CheckedAt  time.Time
@@ -51,7 +40,6 @@ type ReconcileReport struct {
 	Repaired   int
 }
 
-// OK informa se nenhuma divergência foi detectada.
 func (r ReconcileReport) OK() bool {
 	for _, aggregate := range r.Aggregates {
 		if aggregate.Divergent() {
@@ -61,7 +49,6 @@ func (r ReconcileReport) OK() bool {
 	return true
 }
 
-// Aggregate devolve o relatório de um agregado.
 func (r ReconcileReport) Aggregate(aggregateType graph_events.AggregateType) (ReconcileAggregateReport, bool) {
 	for _, aggregate := range r.Aggregates {
 		if aggregate.Aggregate == aggregateType {
@@ -71,7 +58,6 @@ func (r ReconcileReport) Aggregate(aggregateType graph_events.AggregateType) (Re
 	return ReconcileAggregateReport{}, false
 }
 
-// Differences descreve as divergências em texto, para log e erro operacional.
 func (r ReconcileReport) Differences() []string {
 	differences := make([]string, 0)
 	for _, aggregate := range r.Aggregates {
@@ -90,8 +76,6 @@ func (r ReconcileReport) Differences() []string {
 	return differences
 }
 
-// Log registra o relatório por agregado. O formato é estável para ser lido em
-// runbooks e alertas de log (faltantes/orfaos/desatualizados/lag).
 func (r ReconcileReport) Log(logger *log.Logger) {
 	if logger == nil {
 		logger = log.Default()
@@ -118,8 +102,6 @@ func (r ReconcileReport) Log(logger *log.Logger) {
 	)
 }
 
-// logReconcileIDs imprime os primeiros IDs de cada divergência. A lista é
-// limitada para não inundar o log em uma divergência massiva.
 func logReconcileIDs(logger *log.Logger, name string, ids []uuid.UUID) {
 	const limit = 10
 	if len(ids) == 0 {
@@ -138,9 +120,6 @@ func logReconcileIDs(logger *log.Logger, name string, ids []uuid.UUID) {
 	logger.Printf("graph-writer: reconcile %s%s: %s", name, suffix, strings.Join(values, ", "))
 }
 
-// WriteMetrics escreve as métricas da reconciliação no formato de texto do
-// Prometheus. O reconciliador roda como comando pontual; a saída pode ser
-// redirecionada para o textfile collector do node_exporter.
 func (r ReconcileReport) WriteMetrics(w io.Writer) error {
 	if w == nil {
 		return errors.New("graph-writer: destino de métricas nulo")
@@ -224,39 +203,19 @@ func (r ReconcileReport) WriteMetrics(w io.Writer) error {
 	return nil
 }
 
-// ReconcileGraphSource consulta os sujeitos de um tipo no grafo e devolve o
-// dcterms:modified de cada um. Os sujeitos sem dcterms:modified aparecem com
-// time.Time zero.
 type ReconcileGraphSource interface {
 	Subjects(ctx context.Context, graph, entity, pattern string) (map[uuid.UUID]time.Time, error)
 }
 
-// ReconcileEventQueue grava eventos de reparo no outbox. A reparação
-// nunca escreve direto no Fuseki: o Worker consome os eventos e aplica as
-// triplas pelo mesmo tradutor da sincronização contínua.
 type ReconcileEventQueue interface {
 	Enqueue(ctx context.Context, events []graph_events.Event) (int, error)
 }
 
-// ReconcileOptions controla uma execução.
-//
-// Repair reemite Created/Upserted para entidades ausentes e Updated/Upserted
-// para entidades desatualizadas. Órfãos do grafo (presentes no Fuseki e sem
-// registro ativo no Postgres) são apenas reportados: apagar triplas é uma
-// operação destrutiva e fica para intervenção manual no MVP.
 type ReconcileOptions struct {
 	Graph  string
 	Repair bool
 }
 
-// Reconciler compara o Postgres com o grafo em dois níveis:
-//
-//	(a) diff de IDs por tipo: entidades do Postgres ausentes no grafo e
-//	    sujeitos do grafo sem entidade ativa no Postgres;
-//	(b) nos IDs em comum, updated_at do Postgres × dcterms:modified no grafo.
-//
-// A reparação (opcional) só enfileira eventos no outbox. O Reconciler
-// não monta triplas nem acessa o endpoint de update do Fuseki.
 type Reconciler struct {
 	source BackfillSource
 	graph  ReconcileGraphSource
@@ -264,7 +223,6 @@ type Reconciler struct {
 	logger *log.Logger
 }
 
-// NewReconciler monta o reconciliador. logger nil usa log.Default.
 func NewReconciler(
 	source BackfillSource,
 	graph ReconcileGraphSource,
@@ -286,9 +244,6 @@ func NewReconciler(
 	return &Reconciler{source: source, graph: graph, queue: queue, logger: logger}, nil
 }
 
-// reconcileStep descreve como comparar um agregado. entity é usado para
-// extrair o UUID do IRI retornado pelo Fuseki; pattern é o bloco SPARQL que
-// seleciona os sujeitos do tipo (?s).
 type reconcileStep struct {
 	aggregate  graph_events.AggregateType
 	entity     string
@@ -299,8 +254,6 @@ type reconcileStep struct {
 	observable func(reconcileSnapshot) bool
 }
 
-// reconcileSteps segue a ordem de dependência do backfill para que os reparos
-// sejam enfileirados com a organização/unidade antes dos dependentes.
 func reconcileSteps() []reconcileStep {
 	return []reconcileStep{
 		{
@@ -383,10 +336,7 @@ func reconcileSteps() []reconcileStep {
 			},
 			created: graph_events.ProfessorLattesCurriculumUpserted,
 			updated: graph_events.ProfessorLattesCurriculumUpserted,
-			// Currículo sem áreas não produz bussola:hasKnowledgeArea; a
-			// ausência do marcador é o estado correto. Se o grafo ainda tiver
-			// áreas para esse professor, trata como desatualizado para que o
-			// upsert limpe as triplas remanescentes.
+
 			observable: func(snapshot reconcileSnapshot) bool {
 				data, err := decodeData[graph_events.ProfessorLattesCurriculumData](snapshot.data)
 				return err == nil && len(data.Areas) > 0
@@ -395,9 +345,6 @@ func reconcileSteps() []reconcileStep {
 	}
 }
 
-// reconcileSnapshot é a visão normalizada de um evento de snapshot: a chave
-// usada no diff (id do agregado ou professor, no caso do Lattes), o updated_at
-// e o evento original usado na reparação.
 type reconcileSnapshot struct {
 	key        uuid.UUID
 	updatedAt  time.Time
@@ -406,9 +353,6 @@ type reconcileSnapshot struct {
 	observable bool
 }
 
-// Run executa a reconciliação de todos os agregados. Erros de leitura do
-// Postgres ou do grafo interrompem a execução: sem os dois lados completos,
-// qualquer diff seria falso. Erros de enfileiramento também interrompem.
 func (r *Reconciler) Run(ctx context.Context, opts ReconcileOptions) (ReconcileReport, error) {
 	if err := validateGraphIRI(opts.Graph); err != nil {
 		return ReconcileReport{}, fmt.Errorf("graph-writer: grafo da reconciliação inválido: %w", err)
@@ -500,9 +444,6 @@ func (r *Reconciler) Run(ctx context.Context, opts ReconcileOptions) (ReconcileR
 	return report, nil
 }
 
-// snapshotsByKey normaliza os eventos do Postgres e resolve a chave do diff.
-// O Lattes usa professor_id como chave (o grafo não tem nó de currículo) e o
-// currículo carrega a flag observable conforme a existência de áreas.
 func snapshotsByKey(step reconcileStep, events []graph_events.Event) (map[uuid.UUID]reconcileSnapshot, error) {
 	snapshots := make(map[uuid.UUID]reconcileSnapshot, len(events))
 	for _, event := range events {
@@ -547,8 +488,7 @@ func snapshotsByKey(step reconcileStep, events []graph_events.Event) (map[uuid.U
 			event:      event,
 			observable: reconcileSnapshotObservable(step, envelope.Data),
 		}
-		// A tabela do Lattes/currículo tem UNIQUE em professor_id; ainda
-		// assim, em caso de duplicata, mantém a atualização mais recente.
+
 		if current, exists := snapshots[key]; !exists || snapshot.updatedAt.After(current.updatedAt) {
 			snapshots[key] = snapshot
 		}
@@ -563,7 +503,6 @@ func reconcileSnapshotObservable(step reconcileStep, data json.RawMessage) bool 
 	return step.observable(reconcileSnapshot{data: data})
 }
 
-// compareSnapshots calcula o diff de IDs e de timestamps do agregado.
 func compareSnapshots(
 	step reconcileStep,
 	snapshots map[uuid.UUID]reconcileSnapshot,
@@ -576,8 +515,7 @@ func compareSnapshots(
 		modified, exists := subjects[key]
 		switch {
 		case !snapshot.observable:
-			// O agregado não produz marcador no grafo (currículo sem áreas).
-			// Se o marcador existe, o conteúdo está desatualizado.
+
 			if exists {
 				report.StaleInGraph = append(report.StaleInGraph, key)
 				report.MaxLag = maxDuration(report.MaxLag, now.Sub(snapshot.updatedAt))
@@ -603,9 +541,6 @@ func compareSnapshots(
 	return report
 }
 
-// rebuildReconcileEvent reconstrói o snapshot com o event_type da reparação e
-// um occurred_at novo. O data (e portanto updated_at/dcterms:modified) é
-// preservado do Postgres.
 func rebuildReconcileEvent(
 	snapshot graph_events.Event,
 	eventType graph_events.EventType,

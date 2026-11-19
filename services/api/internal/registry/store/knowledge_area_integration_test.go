@@ -9,9 +9,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
 
-// TestPostgresUpsertKnowledgeAreaIsIdempotent grava a réplica de um nó do
-// catálogo do `lattes` e repete a gravação: o segundo upsert deve atualizar a
-// linha sem duplicar (redelivery do consumer é seguro).
 func TestPostgresUpsertKnowledgeAreaIsIdempotent(t *testing.T) {
 	pool := registryTestPool(t)
 	truncateRegistryTables(t, pool)

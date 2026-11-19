@@ -6,36 +6,17 @@ import (
 	"strings"
 )
 
-// Domínios institucionais usados pela heurística de role base. A regra espelha
-// a política de e-mail (policy.EmailDomains): o domínio raiz e seus subdomínios
-// são aceitos, mas um sufixo que apenas termina com o texto (ex.:
-// fakeutfpr.edu.br) não é.
 const (
 	emailDomain        = "utfpr.edu.br"
 	studentEmailDomain = "alunos.utfpr.edu.br"
 )
 
 var (
-	// ErrInvalidEmail indica um e-mail sintaticamente inválido (sem @, sem
-	// parte local, domínio vazio ou com rótulos vazios).
 	ErrInvalidEmail = errors.New("rbac: invalid email")
-	// ErrEmailDomainNotAllowed indica um e-mail bem formado cujo domínio está
-	// fora dos domínios institucionais aceitos pela política.
+
 	ErrEmailDomainNotAllowed = errors.New("rbac: email domain not allowed")
 )
 
-// BaseRoleForEmail resolve a role base (student ou professor) a partir do
-// e-mail institucional. É uma função pura: não consulta banco nem persiste
-// nada no Casbin.
-//
-// A normalização é lower(trim) e o domínio é extraído após o último @. Domínios
-// iguais a alunos.utfpr.edu.br ou subdomínios dele (ex.:
-// foo.alunos.utfpr.edu.br) resultam em RoleStudent; os demais domínios
-// institucionais válidos (utfpr.edu.br e subdomínios fora de alunos.*)
-// resultam em RoleProfessor.
-//
-// E-mails fora da política de domínio retornam ErrEmailDomainNotAllowed;
-// e-mails malformados retornam ErrInvalidEmail.
 func BaseRoleForEmail(email string) (string, error) {
 	domain, err := institutionalEmailDomain(email)
 	if err != nil {
@@ -48,10 +29,6 @@ func BaseRoleForEmail(email string) (string, error) {
 	return RoleProfessor, nil
 }
 
-// institutionalEmailDomain valida o formato mínimo do e-mail e devolve o
-// domínio normalizado (lowercase, sem espaços nas pontas). A validação é
-// deliberadamente simples: o objetivo é classificar, não substituir a política
-// completa de e-mail aplicada no login.
 func institutionalEmailDomain(email string) (string, error) {
 	normalized := strings.ToLower(strings.TrimSpace(email))
 	if normalized == "" {
@@ -86,8 +63,6 @@ func institutionalEmailDomain(email string) (string, error) {
 	return domain, nil
 }
 
-// validDomainLabels rejeita domínios com rótulos vazios (ex.: ".utfpr.edu.br",
-// "utfpr..edu.br" ou "utfpr.edu.br."), que passariam por um simples HasSuffix.
 func validDomainLabels(domain string) bool {
 	labels := strings.Split(domain, ".")
 	if len(labels) < 2 {

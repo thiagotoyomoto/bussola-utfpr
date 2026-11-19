@@ -1,7 +1,3 @@
--- Disponibilidade de um professor para orientação de TCC.
---
--- A disponibilidade é única por par professor + período letivo, permitindo
--- manter o histórico por semestre. FKs internas ao schema `registry`.
 CREATE TABLE IF NOT EXISTS registry."professor_tcc_availability" (
     id UUID PRIMARY KEY,
     professor_id UUID NOT NULL

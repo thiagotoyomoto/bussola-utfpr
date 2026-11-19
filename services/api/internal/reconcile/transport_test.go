@@ -15,7 +15,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// fakeStore implementa Store sem banco, com falhas programáveis.
 type fakeStore struct {
 	events  []graph_events.Event
 	snapErr error

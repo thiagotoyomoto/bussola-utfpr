@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// fakeFuseki responde ao fluxo de consultas com um grafo vazio: nenhum período
-// letivo e nenhum professor. As consultas de contagem devolvem total 0.
 func fakeFuseki(t *testing.T) *httptest.Server {
 	t.Helper()
 

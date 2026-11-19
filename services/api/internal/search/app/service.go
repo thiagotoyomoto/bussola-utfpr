@@ -1,5 +1,3 @@
-// Package app contém o caso de uso do módulo de busca. Depende apenas da porta
-// domain.Graph, sem conhecer HTTP nem o Fuseki.
 package app
 
 import (
@@ -17,20 +15,14 @@ const (
 	defaultPageSize    = 20
 	defaultPageSizeMax = 100
 
-	// maxKnowledgeAreas é o limite de áreas aceito por requisição. Os valores
-	// são combinados com OR pelo adapter.
 	maxKnowledgeAreas = 20
 )
 
-// Config reúne os limites de paginação aplicados pelo caso de uso. Os valores
-// vêm da configuração do módulo na composição.
 type Config struct {
 	PageSizeDefault int
 	PageSizeMax     int
 }
 
-// SearchInput reúne os filtros crus recebidos pelo transporte, ainda como
-// strings. O caso de uso é responsável por validar e normalizar cada campo.
 type SearchInput struct {
 	Name           string
 	KnowledgeAreas []string
@@ -41,17 +33,12 @@ type SearchInput struct {
 	PageSize       string
 }
 
-// Service valida os filtros e orquestra a consulta à porta Graph.
 type Service struct {
 	graph           domain.Graph
 	pageSizeDefault int
 	pageSizeMax     int
 }
 
-// NewService monta o caso de uso com a porta de grafo e os limites de
-// paginação informados. Limites ausentes ou inválidos caem nos defaults para
-// manter a composição tolerante; a validação estrita da configuração acontece
-// no boot do módulo.
 func NewService(graph domain.Graph, cfg Config) *Service {
 	max := cfg.PageSizeMax
 	if max < 1 {
@@ -73,9 +60,6 @@ func NewService(graph domain.Graph, cfg Config) *Service {
 	}
 }
 
-// Search valida e normaliza os filtros crus e consulta o grafo. Entradas
-// inválidas devolvem domain.ErrInvalidInput antes de qualquer chamada ao
-// grafo.
 func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result, error) {
 	filters, page, err := s.build(input)
 	if err != nil {
@@ -92,11 +76,9 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 	return result, nil
 }
 
-// build converte os filtros crus em domain.Filters/domain.Page. A ordem das
-// áreas é preservada: o builder as combina com OR.
 func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) {
 	filters := domain.Filters{
-		// Nome vazio ou só com espaços é ignorado pela normalização.
+
 		Name: graph_events.NormalizePersonName(input.Name),
 	}
 
@@ -147,8 +129,6 @@ func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) 
 	return filters, page, nil
 }
 
-// parseUUID aceita apenas UUIDs canônicos. IRIs, slugs, UUIDs nulos e texto
-// livre são rejeitados com ErrInvalidInput.
 func parseUUID(field, raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil || id == uuid.Nil {
@@ -157,7 +137,6 @@ func parseUUID(field, raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// parseAvailable converte o booleano cru. Vazio significa filtro ausente.
 func parseAvailable(raw string) (*bool, error) {
 	if raw == "" {
 		return nil, nil
@@ -169,8 +148,6 @@ func parseAvailable(raw string) (*bool, error) {
 	return &value, nil
 }
 
-// parsePage aplica os defaults e valida page/page_size. Valores fora da faixa
-// retornam ErrInvalidInput.
 func (s *Service) parsePage(rawPage, rawPageSize string) (domain.Page, error) {
 	page := domain.Page{Page: 1, PageSize: s.pageSizeDefault}
 

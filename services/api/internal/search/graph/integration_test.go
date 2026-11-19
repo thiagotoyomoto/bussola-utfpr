@@ -18,8 +18,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
-// integrationGraph é o grafo temporário usado pelo teste de integração. A
-// fixture nunca é carregada no grafo de produção urn:bussola:search.
 const integrationGraph = "urn:bussola:test-search"
 
 var (
@@ -27,18 +25,6 @@ var (
 	integrationAna    = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
 )
 
-// TestFusekiIntegration valida o contrato de busca ponta a ponta contra um
-// Fuseki real. O teste é opcional: sem TEST_FUSEKI_URL ele é pulado.
-//
-// A fixture data/examples/search.ttl é carregada via Graph Store Protocol no
-// grafo temporário urn:bussola:test-search e removida ao final. O período
-// letivo é fixado em 2026/2 para que o resultado não dependa do relógio.
-//
-// Exemplo:
-//
-//	TEST_FUSEKI_URL='http://localhost:3030/bussola' \
-//	FUSEKI_SERVICE_PASSWORD='change-me-service' \
-//	  go test ./internal/search/graph -run TestFusekiIntegration -v
 func TestFusekiIntegration(t *testing.T) {
 	baseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("TEST_FUSEKI_URL")), "/")
 	if baseURL == "" {
@@ -53,7 +39,7 @@ func TestFusekiIntegration(t *testing.T) {
 		deleteIntegrationGraph(t, client, baseURL, username, password)
 	})
 
-	override := term // 2026/2 na fixture; evita depender do relógio.
+	override := term
 	fuseki, err := NewFuseki(Config{
 		QueryURL:     baseURL + "/query",
 		Username:     username,
@@ -67,8 +53,7 @@ func TestFusekiIntegration(t *testing.T) {
 	}
 
 	t.Run("nome sem acento encontra nome acentuado", func(t *testing.T) {
-		// A fixture guarda bussola:normalizedName "joao da silva" para
-		// "João da Silva"; o filtro já chega normalizado pelo caso de uso.
+
 		result := integrationSearch(t, fuseki, domain.Filters{Name: "joao"}, domain.Page{Page: 1, PageSize: 20})
 		requireIntegrationTotal(t, result, 1)
 		joao := requireIntegrationProfessor(t, result, professorB)
@@ -78,8 +63,7 @@ func TestFusekiIntegration(t *testing.T) {
 	})
 
 	t.Run("area pai retorna professores de areas filhas", func(t *testing.T) {
-		// areaB (Ciência da Computação) é pai de areaA (Engenharia de
-		// Software); Maria e Ana estão apenas na área filha.
+
 		result := integrationSearch(t, fuseki, domain.Filters{KnowledgeAreas: []uuid.UUID{areaB}}, domain.Page{Page: 1, PageSize: 20})
 		requireIntegrationTotal(t, result, 3)
 		requireIntegrationProfessor(t, result, professorA)
@@ -199,8 +183,7 @@ func TestFusekiIntegration(t *testing.T) {
 		if len(firstPage.Items) != 2 {
 			t.Fatalf("len(items) = %d, esperado 2", len(firstPage.Items))
 		}
-		// Ordem por nome normalizado: ana beatriz conceicao, joao da silva,
-		// maria silva.
+
 		if firstPage.Items[0].ID != integrationAna || firstPage.Items[1].ID != professorB {
 			t.Fatalf("ordem da página 1 = %v, esperado [%s %s]", integrationIDs(firstPage.Items), integrationAna, professorB)
 		}
@@ -213,9 +196,6 @@ func TestFusekiIntegration(t *testing.T) {
 	})
 }
 
-// integrationCredentials reaproveita as credenciais do módulo de busca. Sem
-// senha configurada, o teste tenta acesso anônimo e pula se o Fuseki exigir
-// autenticação.
 func integrationCredentials() (string, string) {
 	username := strings.TrimSpace(os.Getenv("TEST_FUSEKI_USERNAME"))
 	if username == "" {
@@ -302,7 +282,7 @@ func integrationFixturePath(t *testing.T) string {
 	if !ok {
 		t.Fatal("não foi possível localizar o arquivo do teste")
 	}
-	// services/api/internal/search/graph -> raiz do repositório.
+
 	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..", "data", "examples", "search.ttl")
 }
 

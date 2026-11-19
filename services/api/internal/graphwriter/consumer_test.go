@@ -30,7 +30,7 @@ func testEnvelope(t *testing.T, eventType graph_events.EventType) []byte {
 	if err != nil {
 		t.Fatalf("construir evento: %v", err)
 	}
-	// ID determinístico para asserções estáveis.
+
 	event.ID = testEventID
 	envelope, err := event.Envelope()
 	if err != nil {
@@ -68,8 +68,6 @@ func TestDecodeDeliveryOK(t *testing.T) {
 func TestDecodeDeliveryTipoViaHeader(t *testing.T) {
 	body := testEnvelope(t, graph_events.ProfessorUpdated)
 
-	// Remove o event_type do envelope: o fallback usa o header `type`
-	// (legado do sink antigo).
 	var raw map[string]any
 	if err := json.Unmarshal(body, &raw); err != nil {
 		t.Fatalf("decodificar: %v", err)
@@ -103,7 +101,6 @@ func TestDecodeDeliveryRejeitaRuim(t *testing.T) {
 		}
 	}
 
-	// Header `type` com valor inválido também falha (na validação).
 	var raw map[string]any
 	if err := json.Unmarshal(testEnvelope(t, graph_events.ProfessorCreated), &raw); err != nil {
 		t.Fatalf("decodificar: %v", err)
@@ -118,7 +115,6 @@ func TestDecodeDeliveryRejeitaRuim(t *testing.T) {
 	}
 }
 
-// fakeTranslator responde update fixo ou erro.
 type fakeTranslator struct {
 	update string
 	err    error
@@ -130,7 +126,6 @@ func (f *fakeTranslator) Translate(_ graph_events.Event, _ string) (string, erro
 	return f.update, f.err
 }
 
-// fakeGraph responde ok ou erro no Update.
 type fakeGraphUpdater struct {
 	err     error
 	calls   int
@@ -143,7 +138,6 @@ func (f *fakeGraphUpdater) Update(_ context.Context, update string) error {
 	return f.err
 }
 
-// recordingDelivery registra ack/nack para asserção.
 type recordingDelivery struct {
 	body        []byte
 	headers     map[string]any
@@ -290,12 +284,11 @@ func TestProcessDisjuntorDescartaParaDLQ(t *testing.T) {
 		return a.Load(), n.Load(), r
 	}
 
-	// 1ª falha transitória: requeue.
 	_, _, r := process()
 	if r == nil || !*r {
 		t.Fatal("1ª falha deveria reenfileirar")
 	}
-	// 2ª falha consecutiva atinge MaxAttempts=2: descarta sem requeue.
+
 	_, _, r = process()
 	if r == nil || *r {
 		t.Fatal("2ª falha consecutiva deveria descartar para DLQ")
@@ -303,7 +296,7 @@ func TestProcessDisjuntorDescartaParaDLQ(t *testing.T) {
 	if metrics.Snapshot().Rejected != 1 {
 		t.Fatal("rejeição para DLQ não contabilizada")
 	}
-	// Sucesso zera o contador: próxima falha volta a reenfileirar.
+
 	graph.err = nil
 	var a, n atomic.Int64
 	rec := &recordingDelivery{body: testEnvelope(t, graph_events.ProfessorCreated), acked: &a, nacked: &n}

@@ -22,14 +22,11 @@ const (
 	defaultFusekiPageSize  = 20
 	defaultFusekiPageSizeM = 100
 
-	// maxResponseBytes limita a resposta do Fuseki a 10 MiB.
 	maxResponseBytes = 10 << 20
 
 	sparqlResultsJSON = "application/sparql-results+json"
 )
 
-// Config reúne os parâmetros do cliente Fuseki. Os campos espelham a
-// configuração do módulo para que a composição apenas transporte os valores.
 type Config struct {
 	QueryURL        string
 	Username        string
@@ -38,14 +35,10 @@ type Config struct {
 	Timeout         time.Duration
 	PageSizeDefault int
 	PageSizeMax     int
-	// AcademicTerm sobrepõe a resolução automática do período letivo.
+
 	AcademicTerm *uuid.UUID
 }
 
-// Fuseki é o adapter HTTP que consulta a visão materializada no Fuseki.
-//
-// O cliente não faz retry no MVP: uma falha do grafo é devolvida como
-// ErrUnavailable ou ErrTimeout e o handler decide o status HTTP.
 type Fuseki struct {
 	queryURL     string
 	username     string
@@ -57,16 +50,11 @@ type Fuseki struct {
 	pageSizeDefault int
 	pageSizeMax     int
 
-	// now é injetável para que a resolução do período letivo seja
-	// determinística nos testes. A query usa um literal xsd:dateTime derivado
-	// desse instante, nunca NOW() do SPARQL.
 	now func() time.Time
 }
 
 var _ domain.Graph = (*Fuseki)(nil)
 
-// NewFuseki cria o cliente. A validação é estrutural: URL, grafo, timeout,
-// credencial e período. O Fuseki não é contactado durante a construção.
 func NewFuseki(cfg Config) (*Fuseki, error) {
 	if err := validateQueryURL(cfg.QueryURL); err != nil {
 		return nil, fmt.Errorf("graph: SEARCH_FUSEKI_QUERY_URL inválida: %w", err)
@@ -116,8 +104,6 @@ func NewFuseki(cfg Config) (*Fuseki, error) {
 	}, nil
 }
 
-// SearchProfessors executa o fluxo período → total → página → detalhes e
-// devolve o resultado tipado.
 func (f *Fuseki) SearchProfessors(ctx context.Context, filters domain.Filters, page domain.Page) (domain.Result, error) {
 	page = f.normalizePage(page)
 
@@ -126,7 +112,6 @@ func (f *Fuseki) SearchProfessors(ctx context.Context, filters domain.Filters, p
 		return domain.Result{}, err
 	}
 
-	// Sem período no grafo, available=true não pode ser satisfeito.
 	if len(terms) == 0 && filters.Available != nil && *filters.Available {
 		return domain.Result{Items: []domain.Professor{}, Total: 0}, nil
 	}
@@ -175,8 +160,6 @@ func (f *Fuseki) SearchProfessors(ctx context.Context, filters domain.Filters, p
 	return result, nil
 }
 
-// resolveTerms devolve todos os períodos usados no filtro e o período escolhido
-// para exibição de available/maxStudents.
 func (f *Fuseki) resolveTerms(ctx context.Context) ([]uuid.UUID, *uuid.UUID, error) {
 	if f.academicTerm != nil {
 		term := *f.academicTerm
@@ -218,8 +201,6 @@ func (f *Fuseki) resolveTerms(ctx context.Context) ([]uuid.UUID, *uuid.UUID, err
 	return []uuid.UUID{displayID}, &displayID, nil
 }
 
-// normalizePage aplica defaults e limites de paginação como defesa adicional;
-// a validação de entrada continua no caso de uso.
 func (f *Fuseki) normalizePage(page domain.Page) domain.Page {
 	if page.Page < 1 {
 		page.Page = 1
@@ -233,7 +214,6 @@ func (f *Fuseki) normalizePage(page domain.Page) domain.Page {
 	return page
 }
 
-// execute envia uma consulta SPARQL ao Fuseki e devolve o corpo JSON.
 func (f *Fuseki) execute(ctx context.Context, query string) ([]byte, error) {
 	form := url.Values{"query": {query}}.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, f.queryURL, strings.NewReader(form))
@@ -253,8 +233,7 @@ func (f *Fuseki) execute(ctx context.Context, query string) ([]byte, error) {
 	defer response.Body.Close()
 
 	if response.StatusCode != http.StatusOK {
-		// Descarta o corpo limitado para permitir reutilização da conexão sem
-		// expor detalhes da consulta em mensagens de erro.
+
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
 		if response.StatusCode == http.StatusBadRequest {
 			return nil, fmt.Errorf("graph: consulta rejeitada pelo Fuseki (status %d)", response.StatusCode)
@@ -279,7 +258,6 @@ func (f *Fuseki) execute(ctx context.Context, query string) ([]byte, error) {
 	return body, nil
 }
 
-// requestError classifica falhas de rede, timeout e cancelamento.
 func requestError(ctx context.Context, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("%w: %v", domain.ErrTimeout, ctxErr)

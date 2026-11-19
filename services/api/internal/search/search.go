@@ -9,13 +9,10 @@ import (
 	"br.edu.utfpr.bussola/api/internal/search/transport"
 )
 
-// Module é a raiz de composição do módulo de busca.
 type Module struct {
 	handler *transport.Handler
 }
 
-// New monta o módulo a partir da configuração. O Fuseki não é contactado
-// durante a inicialização.
 func New(cfg Config) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("search: configuração inválida: %w", err)
@@ -45,7 +42,6 @@ func New(cfg Config) (*Module, error) {
 	}, nil
 }
 
-// Register registra as rotas do módulo no mux informado.
 func (m *Module) Register(mux *http.ServeMux) {
 	m.handler.Register(mux)
 }

@@ -1,4 +1,3 @@
-// Package store implementa a persistência do módulo registry em Postgres.
 package store
 
 import (
@@ -18,21 +17,12 @@ import (
 	idgen "br.edu.utfpr.bussola/api/internal/shared/id"
 )
 
-// Postgres implementa domain.Store sobre as tabelas organization,
-// organizational_unit, organizational_unit_type, professors,
-// professor_tcc_availability, professor_tcc_themes e knowledge_area
-// (réplica local do catálogo do `lattes`, sem FKs entre schemas). A criação
-// de professor também enfileira uma requisição `identity` em
-// lattes.lattes_request, na mesma transação, para que o worker do Lattes
-// resolva o currículo sem etapa manual.
-// O payload usa professor_id como referência lógica (sem FK entre schemas).
 type Postgres struct {
 	pool    *pgxpool.Pool
 	newID   func() uuid.UUID
 	publish eventPublisher
 }
 
-// NewPostgres cria o adapter. newID é injetável para testes determinísticos.
 func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID) *Postgres {
 	if newID == nil {
 		generator := idgen.Generator{}
@@ -44,8 +34,6 @@ func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID) *Postgres {
 type queryRower interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
-
-// --- Organizações ---
 
 func (s *Postgres) ListOrganizations(ctx context.Context) ([]domain.Organization, error) {
 	rows, err := s.pool.Query(ctx, `
@@ -184,8 +172,6 @@ func (s *Postgres) UpdateOrganization(ctx context.Context, id uuid.UUID, patch d
 	}
 	return &organization, nil
 }
-
-// --- Períodos letivos ---
 
 const academicTermSelect = `
 	SELECT id, organization_id, year, term, name, starts_on, ends_on, created_at, updated_at
@@ -340,8 +326,6 @@ func (s *Postgres) UpdateAcademicTerm(ctx context.Context, organizationID, acade
 	return &result, nil
 }
 
-// --- Tipos de unidade organizacional ---
-
 func (s *Postgres) ListOrganizationalUnitTypes(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnitType, error) {
 	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
@@ -398,8 +382,7 @@ func (s *Postgres) CreateOrganizationalUnitType(ctx context.Context, organizatio
 
 	var parentTypeID any
 	if input.ParentTypeID != nil {
-		// Bloqueia o tipo-pai ativo da mesma organização durante a validação e
-		// a inserção, impedindo que ele seja removido concorrentemente.
+
 		var found uuid.UUID
 		err := tx.QueryRow(ctx, `
 			SELECT id
@@ -456,8 +439,6 @@ func (s *Postgres) DeleteOrganizationalUnitType(ctx context.Context, organizatio
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Bloqueia o tipo até o fim da transação, serializando exclusões
-	// concorrentes e criação de tipos-filho/unidades que o referenciem.
 	var found uuid.UUID
 	err = tx.QueryRow(ctx, `
 		SELECT id
@@ -566,16 +547,12 @@ func (s *Postgres) DeleteOrganizationalUnitType(ctx context.Context, organizatio
 	return nil
 }
 
-// timeOrNil converte o retorno nullable de deleted_at no ponteiro usado pelo
-// contrato do envelope.
 func timeOrNil(value sql.NullTime) *time.Time {
 	if !value.Valid {
 		return nil
 	}
 	return &value.Time
 }
-
-// --- Unidades organizacionais ---
 
 const organizationalUnitSelect = `
 	SELECT id, organization_id, parent_id::text, type_id, name,
@@ -635,8 +612,6 @@ func (s *Postgres) CreateOrganizationalUnit(ctx context.Context, organizationID 
 		return nil, err
 	}
 
-	// Bloqueia o tipo ativo da mesma organização durante a validação e a
-	// inserção, impedindo que ele seja removido concorrentemente.
 	var typeParent sql.NullString
 	err = tx.QueryRow(ctx, `
 		SELECT parent_type_id::text
@@ -791,8 +766,6 @@ func (s *Postgres) UpdateOrganizationalUnit(ctx context.Context, organizationID,
 	return &unit, nil
 }
 
-// --- Professores ---
-
 const professorSelect = `
 	SELECT p.id, p.organizational_unit_id, p.full_name, p.created_at, p.updated_at
 	  FROM registry."professors" p`
@@ -861,8 +834,6 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 		return nil, err
 	}
 
-	// Nome da organização (instituição) para o payload de identidade do
-	// Lattes. A busca é feita na mesma transação do cadastro.
 	var institutionName string
 	if err := tx.QueryRow(ctx, `
 		SELECT o.name
@@ -904,10 +875,6 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 		return nil, err
 	}
 
-	// Enfileira a resolução de identidade no Lattes (nome + instituição).
-	// O payload segue o formato de lattes/domain.IdentityRequest e o mesmo
-	// layout do script scripts/enqueue-lattes-identity.sql. Como o professor
-	// acabou de ser criado, não há risco de duplicata pendente.
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)
 		VALUES ($1, 'identity', jsonb_build_object(
@@ -1011,8 +978,6 @@ func (s *Postgres) UpdateProfessor(ctx context.Context, id uuid.UUID, patch doma
 	}
 	return s.GetProfessor(ctx, id)
 }
-
-// --- Temas de TCC ---
 
 const themeSelect = `
 	SELECT id, professor_id, title, description, active, created_at, updated_at
@@ -1168,11 +1133,6 @@ func (s *Postgres) UpdateTheme(ctx context.Context, professorID, themeID uuid.UU
 	return &theme, nil
 }
 
-// --- Réplica de áreas do conhecimento ---
-
-// UpsertKnowledgeArea grava a réplica local de um nó do catálogo do `lattes`.
-// Idempotente por id: o mesmo evento pode ser entregue mais de uma vez
-// (at-least-once). Não publica outbox — a réplica é sorvedouro, não fonte.
 func (s *Postgres) UpsertKnowledgeArea(ctx context.Context, area domain.KnowledgeArea) (*domain.KnowledgeArea, error) {
 	if area.ID == uuid.Nil {
 		return nil, fmt.Errorf("%w: id da área é obrigatório", domain.ErrInvalidInput)
@@ -1197,7 +1157,6 @@ func (s *Postgres) UpsertKnowledgeArea(ctx context.Context, area domain.Knowledg
 	return &stored, nil
 }
 
-// nullableUUID converte *uuid.UUID em any nulo para colunas UUID anuláveis.
 func nullableUUID(id *uuid.UUID) any {
 	if id == nil {
 		return nil
@@ -1205,7 +1164,6 @@ func nullableUUID(id *uuid.UUID) any {
 	return *id
 }
 
-// scanKnowledgeArea lê uma linha de registry."knowledge_area".
 func scanKnowledgeArea(row pgx.Row) (domain.KnowledgeArea, error) {
 	var (
 		area     domain.KnowledgeArea
@@ -1227,8 +1185,6 @@ func scanKnowledgeArea(row pgx.Row) (domain.KnowledgeArea, error) {
 	}
 	return area, nil
 }
-
-// --- Auxiliares ---
 
 func scanOrganization(row pgx.Row) (domain.Organization, error) {
 	var (

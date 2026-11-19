@@ -1,28 +1,13 @@
--- Réplica local das áreas do conhecimento publicadas pelo módulo `lattes`.
---
--- Cada nó de `lattes.lattes_knowledge_areas` é publicado como evento
--- `KnowledgeAreaUpserted` (aggregate_type `knowledge_area`) em `lattes.outbox`
--- (routing key `bussola.lattes.knowledge_area`) e consumido desta fila pelo
--- registry, que grava aqui uma cópia desnormalizada para consulta local sem
--- acoplamento de leitura ao schema `lattes`.
---
--- `id` é o mesmo UUID do agregado de origem: o consumo faz upsert por `id`,
--- então redelivery é idempotente. `parent_id` é referência lógica ao próprio
--- `knowledge_area` (SEM FK, para tolerar entrega fora de ordem: o filho pode
--- chegar antes do pai; sem constraint a gravação não falha).
---
--- Invariantes espelham `lattes.lattes_knowledge_areas`: unicidade de
--- (parent_id, name_normalized) e de path, formato e nível.
 CREATE TABLE IF NOT EXISTS "knowledge_area" (
     id              UUID PRIMARY KEY,
     name            TEXT NOT NULL,
     name_normalized TEXT NOT NULL,
     parent_id       UUID,
 
-    -- 1 = primeiro termo do caminho, 2 = segundo, e assim por diante.
+    -- level: 1=primeiro termo
     level SMALLINT NOT NULL,
 
-    -- Nomes normalizados da raiz até este nó, unidos por '/'.
+    -- path: slugs unidos por '/'
     path TEXT NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

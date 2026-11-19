@@ -1,7 +1,3 @@
--- Temas de TCC cadastrados pelos professores.
---
--- A remoção é lógica (deleted_at) para preservar o histórico; as listagens
--- ignoram linhas removidas.
 CREATE TABLE IF NOT EXISTS "professor_tcc_themes" (
     id UUID PRIMARY KEY,
     professor_id UUID NOT NULL

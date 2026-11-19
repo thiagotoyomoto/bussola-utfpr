@@ -23,15 +23,10 @@ const (
 	defaultPendingCookie = "bussola_oauth"
 	defaultPendingTTL    = 5 * time.Minute
 
-	// maxPasswordLoginBody limita o corpo do login local. E-mail e senha são
-	// pequenos; o limite evita consumir memória com payloads arbitrários.
 	maxPasswordLoginBody = 1 << 20
 
-	// maxApiKeyBody limita o corpo da criação de API Key (nome, descrição e
-	// expiração), que é ainda menor que o do login.
 	maxApiKeyBody = 1 << 16
 
-	// maxRoleBody limita o corpo de grant/revoke de roles (user_id + role).
 	maxRoleBody = 1 << 16
 )
 
@@ -73,8 +68,6 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
-// RoleService é o contrato de gestão manual de roles usado pelo transporte. A
-// implementação padrão é *app.RoleService.
 type RoleService interface {
 	List(ctx context.Context, userID uuid.UUID) ([]string, error)
 	Grant(ctx context.Context, userID uuid.UUID, role string) ([]string, error)
@@ -99,15 +92,13 @@ func NewHandler(svc Service, keys ApiKeyService, roles RoleService, authorizer r
 	}
 }
 
-// BasePath é o prefixo versionado do módulo: /<módulo>/<versão>.
 const basePath = "/auth/v1"
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+basePath+"/{provider}/login", h.login)
 	mux.HandleFunc("GET "+basePath+"/{provider}/callback", h.callback)
 	mux.Handle("GET "+basePath+"/me", h.authenticate(http.HandlerFunc(h.me)))
-	// /auth/v1/roles/me não exige autenticação: sem sessão/Bearer responde guest,
-	// o que mantém o conceito de visitante sem persistir nada no Casbin.
+
 	mux.HandleFunc("GET "+basePath+"/roles/me", h.myRoles)
 	mux.HandleFunc("POST "+basePath+"/logout", h.logout)
 	if h.cfg.PasswordEnabled {
@@ -118,9 +109,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		mux.Handle("GET "+basePath+"/admin/api-key", h.authenticate(http.HandlerFunc(h.listApiKeys)))
 		mux.Handle("DELETE "+basePath+"/admin/api-key/{id}", h.authenticate(http.HandlerFunc(h.revokeApiKey)))
 	}
-	// A gestão manual de roles só existe quando o Authorizer está configurado.
-	// RequireRole autentica (Bearer antes da sessão) e devolve 403 sem tocar no
-	// Casbin quando o chamador não é admin.
+
 	if h.roles != nil && h.authorizer != nil {
 		mux.Handle("GET "+basePath+"/admin/roles", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.listUserRoles)))
 		mux.Handle("POST "+basePath+"/admin/roles/grant", h.RequireRole(rbac.RoleAdmin)(http.HandlerFunc(h.grantUserRole)))
@@ -171,7 +160,6 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// O cookie de sessão é escrito pelo middleware scs.LoadAndSave.
 	http.Redirect(w, r, h.cfg.PostLoginURL, http.StatusFound)
 }
 
@@ -188,8 +176,6 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// O usuário já resolvido é injetado no contexto para CurrentRoles não
-	// consultar a sessão uma segunda vez.
 	roles, err := h.svc.CurrentRoles(domain.WithUser(r.Context(), user))
 	if err != nil {
 		h.writeError(w, http.StatusInternalServerError)
@@ -199,8 +185,6 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newMeResponse(user, roles))
 }
 
-// myRoles devolve as roles do usuário corrente e responde guest (200) quando
-// não há sessão nem Bearer válido. É a rota pública de consulta de roles.
 func (h *Handler) myRoles(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -213,10 +197,6 @@ func (h *Handler) myRoles(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, rolesResponse{Roles: normalizeRoles(roles)})
 }
 
-// passwordLogin autentica contas locais provisionadas por administrador. O
-// sucesso devolve 200 com o mesmo corpo mínimo de /auth/v1/me, evitando uma
-// segunda requisição para descobrir quem entrou. Qualquer falha de credencial
-// vira 401 genérico, sem distinguir e-mail inexistente de senha incorreta.
 func (h *Handler) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -256,9 +236,6 @@ func (h *Handler) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newMeResponse(&user, roles))
 }
 
-// createApiKey emite uma key para o usuário autenticado (somente contas locais
-// de e-mail/senha). O segredo em claro aparece apenas nesta resposta; o banco
-// guarda somente o hash.
 func (h *Handler) createApiKey(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -305,8 +282,6 @@ func (h *Handler) createApiKey(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusCreated, newApiKeyCreatedResponse(created))
 }
 
-// listApiKeys lista as keys do usuário autenticado. Hash e segredo nunca são
-// serializados: a resposta usa domain.ApiKey, que não os carrega.
 func (h *Handler) listApiKeys(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -333,8 +308,6 @@ func (h *Handler) listApiKeys(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, apiKeyListResponse{ApiKeys: newApiKeyResponses(keys)})
 }
 
-// revokeApiKey faz o soft-delete (revoked_at) de uma key do próprio usuário.
-// Key inexistente ou de outro dono retorna 404 genérico.
 func (h *Handler) revokeApiKey(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -369,8 +342,6 @@ func (h *Handler) revokeApiKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// listUserRoles devolve as roles do usuário indicado em ?user_id=UUID. A rota
-// é restrita a admin pelo middleware RequireRole.
 func (h *Handler) listUserRoles(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -389,9 +360,6 @@ func (h *Handler) listUserRoles(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
 }
 
-// grantUserRole concede uma role ao usuário indicado. O corpo é
-// {"user_id":"UUID","role":"..."}. As invariantes (ex.: tcc-professor também
-// concede professor) são aplicadas pelo caso de uso.
 func (h *Handler) grantUserRole(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -409,8 +377,6 @@ func (h *Handler) grantUserRole(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
 }
 
-// revokeUserRole remove uma role do usuário indicado. Revogar professor com
-// tcc-professor ativo ou a última role base retorna 400.
 func (h *Handler) revokeUserRole(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
@@ -428,8 +394,6 @@ func (h *Handler) revokeUserRole(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
 }
 
-// decodeRoleChange lê o corpo JSON de grant/revoke. Qualquer corpo malformado,
-// com dados extras, UUID inválido ou role vazia vira 400 sem chamar o serviço.
 func (h *Handler) decodeRoleChange(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, bool) {
 	var in roleChangeRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRoleBody))
@@ -455,7 +419,6 @@ func (h *Handler) decodeRoleChange(w http.ResponseWriter, r *http.Request) (uuid
 	return userID, role, true
 }
 
-// writeRoleError mapeia os erros do caso de uso para o contrato HTTP.
 func (h *Handler) writeRoleError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
@@ -474,7 +437,6 @@ func (h *Handler) writeRoleError(w http.ResponseWriter, err error) {
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
 
-	// scs.Destroy invalida a sessão no Postgres e o middleware expira o cookie.
 	_ = h.svc.Logout(r.Context())
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -591,8 +553,6 @@ type rolesResponse struct {
 	Roles []string `json:"roles"`
 }
 
-// adminRolesResponse é usada por GET/POST /auth/v1/admin/roles*: sempre devolve
-// user_id e o conjunto ordenado de roles após a operação.
 type adminRolesResponse struct {
 	UserID string   `json:"user_id"`
 	Roles  []string `json:"roles"`
@@ -610,8 +570,6 @@ type roleChangeRequest struct {
 	Role   string `json:"role"`
 }
 
-// normalizeRoles garante uma lista não nula e ordenada no contrato HTTP,
-// independentemente da ordem devolvida pelo Authorizer.
 func normalizeRoles(roles []string) []string {
 	out := append([]string(nil), roles...)
 	sort.Strings(out)
@@ -638,8 +596,6 @@ type apiKeyResponse struct {
 	LastUsedAt  *time.Time `json:"last_used_at"`
 }
 
-// apiKeyCreatedResponse é a única resposta que carrega o segredo (Token). Ele
-// não é reapresentado em listagens.
 type apiKeyCreatedResponse struct {
 	apiKeyResponse
 	Token string `json:"token"`

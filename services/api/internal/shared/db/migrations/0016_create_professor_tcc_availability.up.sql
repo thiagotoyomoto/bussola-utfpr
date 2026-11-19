@@ -1,7 +1,3 @@
--- Disponibilidade de um professor para orientação de TCC.
---
--- Cada professor tem no máximo uma linha (UNIQUE em professor_id). O endpoint
--- de atualização faz upsert, então a linha pode ser criada depois do professor.
 CREATE TABLE IF NOT EXISTS "professor_tcc_availability" (
     id UUID PRIMARY KEY,
     professor_id UUID UNIQUE NOT NULL

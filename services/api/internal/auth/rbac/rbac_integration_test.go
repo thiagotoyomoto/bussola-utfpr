@@ -11,13 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas. Eles
-// ficam desligados por padrão; para rodá-los:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/auth/rbac -run TestPostgres
-//
-// O teste trunca apenas a tabela auth.casbin_rule.
 func rbacTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -96,7 +89,6 @@ func TestPostgresEnforcerAutoSaveAndReload(t *testing.T) {
 		t.Fatalf("linhas persistidas após Grant = %d; esperava 1", count)
 	}
 
-	// Grant repetido é idempotente e não duplica a policy.
 	if err := first.Grant(ctx, subject, RoleStudent); err != nil {
 		t.Fatalf("Grant repetido: %v", err)
 	}
@@ -104,7 +96,6 @@ func TestPostgresEnforcerAutoSaveAndReload(t *testing.T) {
 		t.Fatalf("linhas após Grant repetido = %d; esperava 1", count)
 	}
 
-	// Um novo Enforcer recarrega a policy persistida via LoadPolicy.
 	second, err := NewEnforcer(ctx, pool)
 	if err != nil {
 		t.Fatalf("NewEnforcer após Grant: %v", err)
@@ -124,7 +115,6 @@ func TestPostgresEnforcerAutoSaveAndReload(t *testing.T) {
 		t.Fatalf("RolesFor = %v; esperava [%s]", roles, RoleStudent)
 	}
 
-	// Revoke também persiste e é visível a um novo Enforcer.
 	if err := second.Revoke(ctx, subject, RoleStudent); err != nil {
 		t.Fatalf("Revoke: %v", err)
 	}
@@ -144,9 +134,6 @@ func TestPostgresEnforcerAutoSaveAndReload(t *testing.T) {
 	}
 }
 
-// TestPostgresManualRoleGrantSurvivesRestart garante que as roles manuais
-// concedidas via AutoSave (incluindo o par tcc-professor + professor) são
-// recarregadas por um novo Enforcer, simulando um restart da API.
 func TestPostgresManualRoleGrantSurvivesRestart(t *testing.T) {
 	pool := rbacTestPool(t)
 	truncateCasbinRules(t, pool)
@@ -163,7 +150,6 @@ func TestPostgresManualRoleGrantSurvivesRestart(t *testing.T) {
 		}
 	}
 
-	// "Restart": um Enforcer novo chama LoadPolicy e lê o que o AutoSave gravou.
 	restarted, err := NewEnforcer(ctx, pool)
 	if err != nil {
 		t.Fatalf("NewEnforcer após grant: %v", err)
@@ -268,7 +254,6 @@ func TestPostgresEnsureBaseRoleIsIdempotentAndSwitchesClass(t *testing.T) {
 		t.Fatalf("role manual admin foi removida: %d linha(s)", count)
 	}
 
-	// O estado sobrevive a um novo Enforcer (LoadPolicy).
 	reloaded, err := NewEnforcer(ctx, pool)
 	if err != nil {
 		t.Fatalf("NewEnforcer após troca: %v", err)
@@ -283,8 +268,6 @@ func TestPostgresEnsureBaseRoleIsIdempotentAndSwitchesClass(t *testing.T) {
 	}
 }
 
-// TestAuthorizerValidation cobre as validações que acontecem antes de tocar no
-// Enforcer do Casbin, por isso não precisa de Postgres.
 func TestAuthorizerValidation(t *testing.T) {
 	enforcer := &Enforcer{}
 	ctx := context.Background()

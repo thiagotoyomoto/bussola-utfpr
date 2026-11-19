@@ -88,17 +88,11 @@ func run() error {
 
 	authStore := store.NewPostgres(pool)
 
-	// A fundação RBAC reutiliza o pool existente. NewEnforcer carrega as
-	// policies do Postgres e falha o boot se a tabela/modelo não estiverem
-	// utilizáveis.
 	rbacEnforcer, err := rbac.NewEnforcer(ctx, pool)
 	if err != nil {
 		return fmt.Errorf("auth: inicializar RBAC: %w", err)
 	}
 
-	// Bootstrap do primeiro admin. A variável só concede `admin` para e-mails
-	// já presentes em `users`; usuários ausentes são registrados no log e não
-	// criados. Falhas aqui não derrubam o boot.
 	adminEmails := auth.ParseAdminEmails(env("AUTH_ADMIN_EMAILS", ""))
 	if len(adminEmails) > 0 {
 		if err := auth.BootstrapAdmins(ctx, auth.AdminBootstrapConfig{
@@ -183,10 +177,6 @@ func run() error {
 	}
 	reconcileModule.Register(mux, authModule.RequireRole(rbac.RoleAdmin))
 
-	// Consumidores do graph-writer: consomem as filas
-	// bussola.<module>.<aggregate_type> via RabbitMQ e aplicam os eventos no
-	// grafo do Fuseki. O consumo é sequencial com reconexão automática; falhas
-	// de boot aqui derrubam o processo como nos demais módulos.
 	gwCfg, err := graphwriter.ConfigFromEnv()
 	if err != nil {
 		return err
@@ -223,11 +213,6 @@ func run() error {
 		gwCfg.Queues, gwCfg.Prefetch, gwCfg.MaxAttempts, gwCfg.Graph,
 	)
 
-	// Réplica local do catálogo do `lattes`: consome a fila
-	// bussola.registry.lattes.knowledge_area e grava em `knowledge_area`.
-	// Usa o mesmo RABBITMQ_URL do graph-writer (guest no dev tem acesso total;
-	// em prod use credencial com leitura na fila). Desligável via
-	// REGISTRY_KNOWLEDGE_AREA_ENABLED=false.
 	if envBool("REGISTRY_KNOWLEDGE_AREA_ENABLED", true) {
 		kaConsumer := regconsumer.NewConsumer(
 			regstore.NewPostgres(pool, nil),
@@ -330,9 +315,6 @@ func durationEnv(key string, fallback time.Duration) (time.Duration, error) {
 	return value, nil
 }
 
-// passwordHasherFromEnv monta o Argon2id com os parâmetros de custo
-// configuráveis. Os defaults são os recomendados pela OWASP e batem com o
-// provisionamento administrativo (`cmd/auth-passwd`).
 func passwordHasherFromEnv() (*hash.Argon2id, error) {
 	memory, err := uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", hash.DefaultMemoryKiB)
 	if err != nil {

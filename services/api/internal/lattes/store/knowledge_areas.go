@@ -27,13 +27,11 @@ type curriculumContent struct {
 	ResearchAreas []curriculumArea `json:"research_areas"`
 }
 
-// areaTerm é um termo do caminho já normalizado.
 type areaTerm struct {
 	Name       string
 	Normalized string
 }
 
-// areaNode é um nó do caminho, com o nível já compactado e o path acumulado.
 type areaNode struct {
 	Name       string
 	Normalized string
@@ -49,9 +47,6 @@ func parseCurriculumAreas(content json.RawMessage) ([]curriculumArea, error) {
 	return parsed.ResearchAreas, nil
 }
 
-// terms devolve os termos preenchidos na ordem em que o Lattes os apresenta.
-// Termos vazios são ignorados, de modo que os níveis são compactados: se a
-// subárea não foi informada, a especialidade passa a ser o nível seguinte.
 func (a curriculumArea) terms() []areaTerm {
 	raw := []string{a.LargeArea, a.Area, a.Subarea, a.Specialty}
 	terms := make([]areaTerm, 0, len(raw))
@@ -69,7 +64,6 @@ func (a curriculumArea) terms() []areaTerm {
 	return terms
 }
 
-// nodes devolve os nós do caminho na ordem dos termos, já com nível e path.
 func (a curriculumArea) nodes() []areaNode {
 	terms := a.terms()
 	nodes := make([]areaNode, 0, len(terms))
@@ -86,8 +80,6 @@ func (a curriculumArea) nodes() []areaNode {
 	return nodes
 }
 
-// normalizeAreaName gera a chave canônica usada para comparar áreas: minúscula,
-// sem acentos e com sequências de caracteres não alfanuméricos trocadas por '-'.
 func normalizeAreaName(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
@@ -100,7 +92,7 @@ func normalizeAreaName(value string) string {
 	for _, r := range norm.NFD.String(value) {
 		switch {
 		case unicode.Is(unicode.Mn, r):
-			// Sinal diacrítico: já foi considerado na letra base.
+
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
 			if pendingSeparator && builder.Len() > 0 {
 				builder.WriteByte('-')
@@ -114,10 +106,6 @@ func normalizeAreaName(value string) string {
 	return builder.String()
 }
 
-// replaceKnowledgeAreas grava as áreas do currículo e as vincula a todos os
-// nós do caminho. A operação roda na mesma transação que grava o currículo e
-// conclui a requisição. Devolve os nós persistidos (já com os valores reais de
-// lattes.lattes_knowledge_areas) para o evento de currículo.
 func replaceKnowledgeAreas(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -165,9 +153,6 @@ func replaceKnowledgeAreas(
 	return stored, nil
 }
 
-// storedArea é um nó de lattes.lattes_knowledge_areas como persistido. O payload do
-// evento de currículo espelha a linha real, e não o texto informado pelo
-// Lattes, que pode divergir em caixa e acentuação.
 type storedArea struct {
 	ID         uuid.UUID
 	Name       string
@@ -177,8 +162,6 @@ type storedArea struct {
 	ParentID   *uuid.UUID
 }
 
-// knowledgeAreaData converte os nós persistidos no contrato desnormalizado do
-// evento: path vira skos:notation e ParentID vira skos:broader no consumidor.
 func knowledgeAreaData(areas []storedArea) []graph_events.KnowledgeAreaData {
 	result := make([]graph_events.KnowledgeAreaData, 0, len(areas))
 	for _, area := range areas {
@@ -194,9 +177,6 @@ func knowledgeAreaData(areas []storedArea) []graph_events.KnowledgeAreaData {
 	return result
 }
 
-// upsertKnowledgeArea devolve o nó correspondente a (pai, nome normalizado),
-// criando-o se ainda não existir. A comparação do pai garante que a hierarquia
-// inteira coincida, não apenas o nível e o nome.
 func upsertKnowledgeArea(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -226,10 +206,6 @@ func upsertKnowledgeArea(
 		return storedArea{}, fmt.Errorf("gravar área %q (nível %d): %w", name, level, err)
 	}
 
-	// A área já existia (ou foi criada por outra requisição concorrente). A
-	// consulta é uma instrução separada para enxergar o commit de quem venceu a
-	// corrida: no READ COMMITTED, o snapshot da instrução de INSERT não vê a
-	// linha que foi inserida enquanto ele esperava pelo índice único.
 	area, err = scanStoredArea(tx.QueryRow(ctx, `
 		SELECT id, name, name_normalized, parent_id, level, path
 		  FROM lattes.lattes_knowledge_areas
@@ -242,8 +218,6 @@ func upsertKnowledgeArea(
 	return area, nil
 }
 
-// scanStoredArea lê a linha de lattes.lattes_knowledge_areas, convertendo o parent_id
-// anulável no ponteiro usado pelo contrato do evento.
 func scanStoredArea(row pgx.Row) (storedArea, error) {
 	var (
 		area     storedArea

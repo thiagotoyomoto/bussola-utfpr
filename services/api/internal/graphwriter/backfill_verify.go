@@ -14,8 +14,6 @@ import (
 
 const maxCountResponseBytes = 1 << 20
 
-// DeriveQueryURL monta a URL de consulta a partir da URL de update do Fuseki.
-// O dataset é o mesmo; só o endpoint muda de /update para /query.
 func DeriveQueryURL(updateURL string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(updateURL))
 	if err != nil {
@@ -34,28 +32,21 @@ func DeriveQueryURL(updateURL string) (string, error) {
 	return parsed.String(), nil
 }
 
-// backfillCounter é o subconjunto de BackfillStore usado pela verificação.
 type backfillCounter interface {
 	Counts(ctx context.Context) (BackfillCounts, error)
 }
 
-// BackfillCount compara a contagem de uma tabela do Postgres com o número de
-// sujeitos do tipo correspondente no grafo.
 type BackfillCount struct {
 	Postgres int64
 	Graph    int64
 }
 
-// OK informa se as contagens coincidem.
 func (c BackfillCount) OK() bool { return c.Postgres == c.Graph }
 
 func (c BackfillCount) String() string {
 	return fmt.Sprintf("postgres=%d grafo=%d", c.Postgres, c.Graph)
 }
 
-// BackfillComparison é o retrato da verificação pós-backfill. As contagens de
-// conhecimento/currículo usam apenas nós/currículos com áreas vinculadas,
-// porque lattes_knowledge_areas pode reter nós órfãos de coletas anteriores.
 type BackfillComparison struct {
 	Organizations       BackfillCount
 	OrganizationalUnits BackfillCount
@@ -68,7 +59,6 @@ type BackfillComparison struct {
 	LattesCurriculums   BackfillCount
 }
 
-// OK informa se todas as contagens coincidem.
 func (c BackfillComparison) OK() bool {
 	return c.Organizations.OK() &&
 		c.OrganizationalUnits.OK() &&
@@ -81,7 +71,6 @@ func (c BackfillComparison) OK() bool {
 		c.LattesCurriculums.OK()
 }
 
-// Differences descreve apenas as contagens divergentes, para log/erro.
 func (c BackfillComparison) Differences() []string {
 	checks := []struct {
 		name  string
@@ -106,7 +95,6 @@ func (c BackfillComparison) Differences() []string {
 	return differences
 }
 
-// BackfillVerifier consulta o Fuseki por contagens de sujeitos por tipo.
 type BackfillVerifier struct {
 	queryURL string
 	username string
@@ -114,8 +102,6 @@ type BackfillVerifier struct {
 	client   *http.Client
 }
 
-// NewBackfillVerifier valida a URL de consulta e as credenciais. O Fuseki não
-// é contactado na construção.
 func NewBackfillVerifier(queryURL, username, password string, timeout time.Duration) (*BackfillVerifier, error) {
 	if err := validateHTTPURL(queryURL); err != nil {
 		return nil, fmt.Errorf("graph-writer: URL de consulta do backfill inválida: %w", err)
@@ -134,9 +120,6 @@ func NewBackfillVerifier(queryURL, username, password string, timeout time.Durat
 	}, nil
 }
 
-// Verify compara as tabelas do Postgres com as triplas do grafo alvo. É uma
-// checagem de contagem por tipo; a comparação semântica do mapeamento com a
-// fixture data/examples/search.ttl é feita pelo integration_test.go.
 func (v *BackfillVerifier) Verify(
 	ctx context.Context,
 	graph string,
@@ -195,7 +178,6 @@ func (v *BackfillVerifier) Verify(
 	}, nil
 }
 
-// count executa um SELECT de contagem com ?s como variável do sujeito.
 func (v *BackfillVerifier) count(ctx context.Context, graph, pattern string) (int64, error) {
 	query := "SELECT (COUNT(DISTINCT ?s) AS ?count) WHERE {\n" +
 		"  GRAPH <" + graph + "> {\n" +

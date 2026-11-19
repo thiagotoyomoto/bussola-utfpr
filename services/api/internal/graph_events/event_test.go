@@ -30,8 +30,6 @@ var (
 	testEndsOn     = time.Date(2026, time.July, 10, 0, 0, 0, 0, time.UTC)
 )
 
-// fixedEventIDs torna os goldens determinísticos. Os testes não rodam em
-// paralelo, portanto a troca da função geradora é segura.
 func fixedEventIDs(t *testing.T) {
 	t.Helper()
 	previous := newEventID
@@ -39,9 +37,6 @@ func fixedEventIDs(t *testing.T) {
 	t.Cleanup(func() { newEventID = previous })
 }
 
-// eventBuilder devolve uma função que converte (Event, error) em Event e
-// aborta o teste em caso de erro. O formato permite passar diretamente o
-// retorno múltiplo dos construtores para a função retornada.
 func eventBuilder(t *testing.T) func(Event, error) Event {
 	t.Helper()
 	return func(event Event, err error) Event {

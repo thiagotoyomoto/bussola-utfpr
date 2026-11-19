@@ -16,14 +16,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas (até a
-// 0025_create_outbox). Eles ficam desligados por padrão; para rodá-los:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/registry/store -run TestPostgres -count=1
-//
-// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo registry e pela
-// tabela outbox.
 func registryTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -61,8 +53,6 @@ func newRegistryTestStore(pool *pgxpool.Pool) *Postgres {
 	return NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) })
 }
 
-// createRegistryFixtures cria a organização, o tipo raiz, a unidade e o
-// período letivo usados pelos cenários de professor.
 func createRegistryFixtures(t *testing.T, store *Postgres) (domain.Organization, domain.OrganizationalUnit, domain.AcademicTerm) {
 	t.Helper()
 	ctx := context.Background()
@@ -178,7 +168,7 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 
 	store := newRegistryTestStore(pool)
 	_, unit, _ := createRegistryFixtures(t, store)
-	// Isola os eventos do cenário dos writes de fixture.
+
 	truncateOutbox(t, pool)
 
 	professor, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
@@ -222,13 +212,12 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 		t.Fatalf("disponibilidades = %d; esperava 0", got)
 	}
 
-	// O cadastro enfileira a resolução de identidade no Lattes.
 	var (
-		requestType string
+		requestType   string
 		requestStatus string
-		professorID string
-		fullName string
-		institution string
+		professorID   string
+		fullName      string
+		institution   string
 	)
 	if err := pool.QueryRow(context.Background(), `
 		SELECT type, status,
@@ -396,8 +385,6 @@ func TestPostgresCRUDWritesPublishOutboxEvents(t *testing.T) {
 		}
 	}
 
-	// A remoção do tipo é catalog-only: o payload carrega deleted_at, mas o
-	// agregado não pode ser confundido com uma unidade organizacional.
 	var payload []byte
 	if err := pool.QueryRow(context.Background(), `
 		SELECT payload FROM registry.outbox WHERE type = $1`,

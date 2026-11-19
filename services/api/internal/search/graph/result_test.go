@@ -62,7 +62,7 @@ func TestDecodeTerms(t *testing.T) {
 			"academicYear": typedBinding("2026", xsdInteger),
 			"termNumber":   typedBinding("2", xsdInteger),
 		},
-		// Linha repetida: deve ser descartada.
+
 		sparqlRow{
 			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
 			"academicYear": typedBinding("2026", xsdInteger),
@@ -365,8 +365,6 @@ func TestDecodeDetailsEmptyResponse(t *testing.T) {
 	}
 }
 
-// detailsRow monta uma linha da consulta de detalhes no formato devolvido pelo
-// Fuseki. Valores vazios de organização/área omitem o binding correspondente.
 func detailsRow(professor uuid.UUID, name string, organization uuid.UUID, organizationName string, institutionID uuid.UUID, institutionName string, area uuid.UUID, areaName, areaPath string) sparqlRow {
 	row := sparqlRow{
 		"professor": uriBinding(entityIRI(entityProfessor, professor)),
@@ -396,7 +394,6 @@ func detailsRow(professor uuid.UUID, name string, organization uuid.UUID, organi
 	return row
 }
 
-// resultsJSON serializa bindings no envelope SPARQL Results JSON.
 func resultsJSON(t *testing.T, rows ...sparqlRow) []byte {
 	t.Helper()
 	payload := map[string]any{

@@ -1,9 +1,3 @@
-// Package hash implementa domain.PasswordHasher com Argon2id e codificação
-// PHC (`$argon2id$v=19$m=...,t=...,p=...$salt$key`).
-//
-// O adapter não guarda a senha em claro e nunca a inclui em erros. A
-// verificação compara as chaves derivadas em tempo constante e devolve um
-// único erro genérico para qualquer falha.
 package hash
 
 import (
@@ -20,19 +14,16 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 )
 
-// Defaults OWASP para Argon2id.
 const (
-	DefaultMemoryKiB   uint32 = 64 * 1024 // 64 MiB
+	DefaultMemoryKiB   uint32 = 64 * 1024
 	DefaultIterations  uint32 = 3
 	DefaultParallelism uint8  = 4
 	DefaultSaltLength  uint32 = 16
 	DefaultKeyLength   uint32 = 32
 )
 
-// Limites aplicados ao ler hashes para evitar parâmetros absurdos (por
-// exemplo, um hash corrompido que peça memória excessiva) e panics do Argon2.
 const (
-	maxMemoryKiB   uint32 = 2 * 1024 * 1024 // 2 GiB
+	maxMemoryKiB   uint32 = 2 * 1024 * 1024
 	maxIterations  uint32 = 64
 	maxParallelism uint8  = 64
 	maxSaltLength  uint32 = 64
@@ -41,12 +32,8 @@ const (
 
 const algorithm = "argon2id"
 
-// ErrMismatch é o erro genérico de Verify: não distingue senha incorreta,
-// hash malformado, parâmetros inválidos ou versão/ algoritmo desconhecidos.
 var ErrMismatch = errors.New("auth: password verification failed")
 
-// Config define os parâmetros de custo do Argon2id. Campos zero assumem os
-// defaults OWASP. Memory está em KiB.
 type Config struct {
 	Memory      uint32
 	Iterations  uint32
@@ -55,14 +42,12 @@ type Config struct {
 	KeyLength   uint32
 }
 
-// Argon2id implementa domain.PasswordHasher com Argon2id.
 type Argon2id struct {
 	cfg Config
 }
 
 var _ domain.PasswordHasher = (*Argon2id)(nil)
 
-// NewArgon2id cria o hasher aplicando os defaults OWASP aos campos zero.
 func NewArgon2id(cfg Config) (*Argon2id, error) {
 	cfg = cfg.withDefaults()
 	if err := cfg.validate(); err != nil {
@@ -106,8 +91,6 @@ func (c Config) validate() error {
 	return nil
 }
 
-// Hash deriva uma chave com sal aleatório e devolve o hash em formato PHC.
-// O retorno não contém a senha em claro.
 func (h *Argon2id) Hash(password string) (string, error) {
 	salt := make([]byte, h.cfg.SaltLength)
 	if _, err := rand.Read(salt); err != nil {
@@ -135,9 +118,6 @@ func (h *Argon2id) Hash(password string) (string, error) {
 	), nil
 }
 
-// Verify recalcula a chave usando os parâmetros gravados no próprio hash PHC
-// e a compara em tempo constante com a chave esperada. Qualquer falha retorna
-// ErrMismatch, sem detalhar o motivo.
 func (h *Argon2id) Verify(encodedHash, password string) error {
 	params, err := decode(encodedHash)
 	if err != nil {
@@ -169,7 +149,6 @@ type parameters struct {
 func decode(encodedHash string) (parameters, error) {
 	var params parameters
 
-	// Formato: $argon2id$v=19$m=...,t=...,p=...$salt$key
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 || parts[0] != "" {
 		return params, ErrMismatch

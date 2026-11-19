@@ -11,31 +11,11 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graphwriter"
 )
 
-// backfillOptions controla a execução pontual de hidratação do grafo. Por
-// padrão o alvo é urn:bussola:test-search: o grafo de produção só é aceito
-// quando informado explicitamente em --backfill-graph, depois de validar o
-// resultado no grafo temporário.
 type backfillOptions struct {
 	Graph  string
 	Verify bool
 }
 
-// runBackfill lê o Postgres, traduz cada snapshot com o mesmo tradutor do
-// consumidor e escreve no grafo alvo via SPARQL Update. É a carga inicial,
-// anterior ao consumo contínuo via RabbitMQ; eventos não passam pelo outbox.
-//
-// Uso:
-//
-//	graph-writer --backfill
-//	    hidrata urn:bussola:test-search e compara as contagens por tipo.
-//
-//	graph-writer --backfill --backfill-graph urn:bussola:search
-//	    repete a hidratação no grafo de produção, somente após validar o
-//	    grafo temporário com data/examples/search.ttl e o integration_test.go.
-//
-//	graph-writer --backfill --backfill-verify=false
-//	    pula a verificação de contagens (útil quando o endpoint /query está
-//	    indisponível mas /update responde).
 func runBackfill(
 	ctx context.Context,
 	cfg graphwriter.Config,
@@ -111,8 +91,6 @@ func runBackfill(
 	return nil
 }
 
-// logBackfillComparison registra as contagens Postgres × grafo por tipo para
-// auditoria da hidratação.
 func logBackfillComparison(comparison graphwriter.BackfillComparison) {
 	checks := []struct {
 		name  string

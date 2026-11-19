@@ -531,8 +531,7 @@ func TestCurrentUserRejectsInvalidSession(t *testing.T) {
 }
 
 func TestCurrentUserPrefersContextUser(t *testing.T) {
-	// O middleware Bearer injeta o usuário no contexto; CurrentUser não deve
-	// consultar a sessão nesse caso.
+
 	sessions := &stubSessions{currentErr: domain.ErrUnauthorized}
 	svc := newTestService(&stubProvider{name: "google"}, &stubUsers{}, sessions, &stubPolicy{}, &stubTokens{}, time.Now())
 
@@ -568,9 +567,6 @@ func TestLogoutDestroysSession(t *testing.T) {
 	}
 }
 
-// fakeAuthorizer implementa rbac.Authorizer em memória, reproduzindo a
-// semântica de EnsureBaseRole (garante a base e remove a oposta) para os testes
-// do caso de uso.
 type fakeAuthorizer struct {
 	roles       map[string]map[string]struct{}
 	ensureCalls []authorizerCall
@@ -655,7 +651,6 @@ func TestLoginWithPasswordEnsuresBaseRoleAndSwitchesClass(t *testing.T) {
 	}
 	assertRoles(t, authorizer, rbac.RoleStudent)
 
-	// Logins repetidos são idempotentes: uma única grouping policy student.
 	if _, err := svc.LoginWithPassword(context.Background(), "aluno@alunos.utfpr.edu.br", "senha-correta"); err != nil {
 		t.Fatalf("login repetido: %v", err)
 	}
@@ -664,7 +659,6 @@ func TestLoginWithPasswordEnsuresBaseRoleAndSwitchesClass(t *testing.T) {
 		t.Fatalf("EnsureBaseRole chamado %d vezes; esperava 2", len(authorizer.ensureCalls))
 	}
 
-	// O mesmo subject muda de classe: student é removida ao virar professor.
 	users.emailUser.Email = "professor@utfpr.edu.br"
 	if _, err := svc.LoginWithPassword(context.Background(), "professor@utfpr.edu.br", "senha-correta"); err != nil {
 		t.Fatalf("login como professor: %v", err)

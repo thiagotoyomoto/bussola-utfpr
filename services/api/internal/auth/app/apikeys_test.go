@@ -109,7 +109,6 @@ func TestCreateRequiresLocalPasswordAccount(t *testing.T) {
 	user := &domain.User{ID: testUserID, Email: "admin@utfpr.edu.br"}
 	keys := &stubApiKeys{created: &domain.ApiKeyCreated{Token: "bussola_segredo"}}
 
-	// Conta local (tem hash em user_passwords) pode emitir.
 	users := &stubUsers{passwordHash: "encoded-hash"}
 	svc := newTestApiKeyService(t, users, keys)
 	input := domain.ApiKeyCreate{Name: "deploy"}
@@ -124,7 +123,6 @@ func TestCreateRequiresLocalPasswordAccount(t *testing.T) {
 		t.Fatalf("Create não recebeu usuário/input esperados: %s %+v", keys.createUserID, keys.createInput)
 	}
 
-	// Conta sem senha (ex. Google) não pode emitir.
 	keys = &stubApiKeys{created: &domain.ApiKeyCreated{Token: "nao-deveria"}}
 	svc = newTestApiKeyService(t, &stubUsers{}, keys)
 	if _, err := svc.Create(context.Background(), user, input); !errors.Is(err, domain.ErrForbidden) {

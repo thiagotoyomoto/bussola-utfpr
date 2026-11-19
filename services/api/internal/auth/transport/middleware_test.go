@@ -15,9 +15,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 )
 
-// fakeApiKeyService simula a resolução Bearer e a gestão de keys. Em especial,
-// Resolve devolve ErrUnauthorized para qualquer token desconhecido/expirado/
-// revogado, que é o contrato observável pelo middleware.
 type fakeApiKeyService struct {
 	resolvedToken string
 	resolveUser   *domain.User
@@ -84,7 +81,7 @@ func TestBearerValidWithoutCookieAccessesMe(t *testing.T) {
 		Email: "admin-api@utfpr.edu.br",
 		Name:  "Admin API",
 	}
-	// Sem sessão scs: só o Bearer pode autenticar.
+
 	svc := &fakeService{currentErr: domain.ErrUnauthorized}
 	keys := &fakeApiKeyService{resolveUser: apiUser}
 	mux := newTestHandlerWithKeys(svc, keys)
@@ -151,7 +148,7 @@ func TestInvalidBearerReturnsGenericUnauthorizedWithoutSessionFallback(t *testin
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			// Sessão válida de propósito: Bearer inválido não pode cair para o cookie.
+
 			svc := &fakeService{user: sessionUser}
 			keys := &fakeApiKeyService{resolveErr: tc.resolveErr}
 			mux := newTestHandlerWithKeys(svc, keys)

@@ -1,5 +1,3 @@
-// Package app contém os casos de uso do módulo registry. Depende apenas das
-// portas de domain, sem conhecer HTTP ou Postgres.
 package app
 
 import (
@@ -20,12 +18,10 @@ const (
 	maxOrganizationalUnitTypeNameLength = 120
 )
 
-// Service orquestra o cadastro e a consulta dos dados de registro.
 type Service struct {
 	store domain.Store
 }
 
-// NewService monta o serviço com a porta de persistência informada.
 func NewService(store domain.Store) *Service {
 	return &Service{store: store}
 }
@@ -100,8 +96,6 @@ func (s *Service) UpdateOrganization(ctx context.Context, id uuid.UUID, patch do
 	return s.store.UpdateOrganization(ctx, id, patch)
 }
 
-// --- Tipos de unidade organizacional ---
-
 func (s *Service) ListOrganizationalUnitTypes(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnitType, error) {
 	if organizationID == uuid.Nil {
 		return nil, fmt.Errorf("%w: organization_id inválido", domain.ErrInvalidInput)
@@ -142,8 +136,6 @@ func (s *Service) DeleteOrganizationalUnitType(ctx context.Context, organization
 	}
 	return s.store.DeleteOrganizationalUnitType(ctx, organizationID, organizationalUnitTypeID)
 }
-
-// --- Períodos letivos ---
 
 func (s *Service) ListAcademicTerms(ctx context.Context, organizationID uuid.UUID) ([]domain.AcademicTerm, error) {
 	if organizationID == uuid.Nil {

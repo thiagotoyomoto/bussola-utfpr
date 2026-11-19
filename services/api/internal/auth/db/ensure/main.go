@@ -1,18 +1,3 @@
-// Command ensure prepara o banco para o chain de migrations do módulo auth.
-//
-// É idempotente e executa, em uma única transação:
-//  1. CREATE SCHEMA IF NOT EXISTS auth (o driver do golang-migrate não cria
-//     schema — sem isso, ele falha com `schema "auth" does not exist`);
-//  2. CREATE TABLE IF NOT EXISTS auth.schema_migrations, com a DDL idêntica
-//     à do driver, para a tabela de versão viver dentro do schema do módulo
-//     e não ser compartilhada com o chain shared;
-//  3. move único do estado legado: se public.auth_schema_migrations existir
-//     (tabela usada antes desta separação) e a nova estiver vazia, copia a
-//     linha (version, dirty) e remove a antiga. Se ambas tiverem estado, a
-//     antiga só é removida quando coincidir; divergência é apenas avisada e
-//     nada é apagado.
-//
-// Uso (CWD = internal/auth): go run ./db/ensure
 package main
 
 import (
@@ -77,10 +62,6 @@ func run() error {
 	return nil
 }
 
-// moveLegacyState migra o estado de public.auth_schema_migrations (usada antes
-// da tabela de versão viver no schema do módulo) para auth.schema_migrations.
-// Nunca apaga estado divergente: só remove a antiga quando a nova já contém o
-// mesmo estado ou quando a cópia acabou de acontecer.
 func moveLegacyState(ctx context.Context, tx pgx.Tx) error {
 	var oldExists bool
 	if err := tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, legacyTable).Scan(&oldExists); err != nil {
@@ -149,8 +130,6 @@ func moveLegacyState(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// dsn monta a URL de conexão com as mesmas variáveis do scripts/migrate.sh
-// (DATABASE_DEFAULT_*), para o bootstrap falar com o mesmo banco das migrations.
 func dsn() string {
 	u := &url.URL{
 		Scheme: "postgres",

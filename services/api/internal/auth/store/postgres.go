@@ -15,9 +15,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 )
 
-// Postgres implementa domain.UserRepository sobre as tabelas auth.users,
-// auth.user_identities e auth.user_passwords. O upsert OIDC inteiro roda em uma
-// transação; o segredo local fica isolado em auth.user_passwords e nunca é logado.
 type Postgres struct {
 	pool *pgxpool.Pool
 }
@@ -33,7 +30,6 @@ func (r *Postgres) UpsertFromProvider(ctx context.Context, identity domain.Ident
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Serializa first-logins concorrentes. A ordem fixa evita deadlock.
 	for _, key := range []string{
 		"email:" + strings.ToLower(strings.TrimSpace(identity.Email)),
 		identity.Provider + ":" + identity.ProviderUserID,
@@ -118,9 +114,6 @@ func (r *Postgres) GetByID(ctx context.Context, id uuid.UUID) (*domain.User, err
 	return &user, nil
 }
 
-// GetByEmail resolve o usuário pela identidade canônica local. A normalização
-// lower(trim(email)) acompanha o índice auth.users_email_lower_uidx, aceitando
-// e-mails em caixa alta e com espaços nas pontas.
 func (r *Postgres) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
 	var (
 		user      domain.User
@@ -141,9 +134,6 @@ func (r *Postgres) GetByEmail(ctx context.Context, email string) (*domain.User, 
 	return &user, nil
 }
 
-// GetPasswordHash lê o hash Argon2id persistido. Usuário inexistente e senha
-// ausente produzem o mesmo ErrNotFound, para que o caso de uso não exponha
-// qual parte falhou.
 func (r *Postgres) GetPasswordHash(ctx context.Context, userID uuid.UUID) (string, error) {
 	var hash string
 	err := r.pool.QueryRow(ctx, `
@@ -160,15 +150,10 @@ func (r *Postgres) GetPasswordHash(ctx context.Context, userID uuid.UUID) (strin
 	return hash, nil
 }
 
-// SetPasswordHash faz upsert do hash em auth.user_passwords. O hash é apenas
-// persistido: nunca entra em mensagens de erro ou logs.
 func (r *Postgres) SetPasswordHash(ctx context.Context, userID uuid.UUID, hash string, now time.Time) error {
 	return setPasswordHash(ctx, r.pool, userID, hash, now)
 }
 
-// UpsertPasswordUser cria a conta local quando o e-mail ainda não existe ou
-// atualiza apenas o hash quando ela já existe. auth.users e auth.user_passwords são
-// gravados na mesma transação; o segundo retorno indica criação.
 func (r *Postgres) UpsertPasswordUser(
 	ctx context.Context,
 	email string,

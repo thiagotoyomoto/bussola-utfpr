@@ -11,8 +11,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 )
 
-// ApiKeyService é o contrato mínimo de resolução/gestão usado pelo transporte.
-// A implementação padrão é *app.ApiKeyService.
 type ApiKeyService interface {
 	Resolve(ctx context.Context, token string) (*domain.User, error)
 	Create(ctx context.Context, user *domain.User, input domain.ApiKeyCreate) (*domain.ApiKeyCreated, error)
@@ -20,11 +18,6 @@ type ApiKeyService interface {
 	Revoke(ctx context.Context, user *domain.User, keyID uuid.UUID) error
 }
 
-// authenticate protege rotas que exigem usuário autenticado. A precedência é
-// Bearer (API Key), tentado antes da sessão `scs`: se o cabeçalho
-// Authorization estiver presente, ele precisa ser um Bearer válido e não há
-// fallback para o cookie. Sem Authorization, a sessão existente é usada como
-// antes (Google/senha), preservando a regressão do fluxo atual.
 func (h *Handler) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.noStore(w)
@@ -72,21 +65,12 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 	})
 }
 
-// RequireRole devolve um middleware que autentica a requisição (cookie de
-// sessão ou Bearer) e exige a role indicada como grouping policy direta.
-// Sem usuário autenticado devolve 401; com usuário sem a role devolve 403 sem
-// alterar policies. Erros do Authorizer viram 500 genérico.
-//
-// O middleware reutiliza authenticate, preservando a precedência Bearer antes
-// de sessão. Nesta etapa ele é usado somente pelos endpoints
-// /auth/v1/admin/roles/*; nenhuma rota de negócio chama Enforce(obj, act).
 func (h *Handler) RequireRole(role string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return h.authenticate(h.requireRole(role, next))
 	}
 }
 
-// requireRole assume que authenticate já injetou o usuário no contexto.
 func (h *Handler) requireRole(role string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.noStore(w)
@@ -115,8 +99,6 @@ func (h *Handler) requireRole(role string, next http.Handler) http.Handler {
 	})
 }
 
-// bearerToken extrai o token de um Authorization: Bearer. O esquema é
-// comparado sem diferenciar caixa; token vazio é inválido.
 func bearerToken(header string) (string, bool) {
 	scheme, token, found := strings.Cut(strings.TrimSpace(header), " ")
 	if !found || !strings.EqualFold(scheme, "Bearer") {

@@ -12,14 +12,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas.
-// Eles ficam desligados por padrão:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/reconcile -run TestIntegration -count=1
-//
-// São somente leitura, exceto o reparo de chave inexistente (que falha antes
-// de escrever). Nenhum teste deixa linhas em graph_events.
 func newIntegrationStore(t *testing.T) *Store {
 	t.Helper()
 
@@ -36,8 +28,6 @@ func newIntegrationStore(t *testing.T) *Store {
 	return NewStore(pool)
 }
 
-// missingProfessorID é um UUID fixo que nunca existe no banco: os testes de
-// reparo falham antes de qualquer escrita, sem precisar de limpeza.
 var missingProfessorID = uuid.MustParse("0190a1b2-c3d4-4e5f-a6b7-ffffffffffff")
 
 func TestIntegrationSnapshotAggregates(t *testing.T) {
@@ -60,7 +50,6 @@ func TestIntegrationSnapshotAggregates(t *testing.T) {
 func TestIntegrationRepairNotFound(t *testing.T) {
 	store := newIntegrationStore(t)
 
-	// UUID inexistente: deve falhar com ErrNotFound sem escrever nada.
 	_, err := store.Repair(
 		context.Background(),
 		graph_events.AggregateProfessor,
@@ -75,7 +64,6 @@ func TestIntegrationRepairNotFound(t *testing.T) {
 func TestIntegrationRepairInvalidEventType(t *testing.T) {
 	store := newIntegrationStore(t)
 
-	// event_type de outro agregado: validação barra antes de qualquer escrita.
 	_, err := store.Repair(
 		context.Background(),
 		graph_events.AggregateProfessor,

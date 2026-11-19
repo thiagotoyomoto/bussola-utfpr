@@ -1,11 +1,3 @@
--- Identidade Lattes resolvida de um professor.
---
--- Um professor tem no máximo uma identidade (UNIQUE em professor_id). O
--- upsert por professor_id permite atualizar os IDs quando o currículo mudar.
---
--- Tabela isolada no schema `lattes`; `professor_id` é referência lógica ao
--- agregado de outro módulo, sem FK (para não acoplar o ciclo de vida e
--- permitir a extração do módulo).
 CREATE TABLE IF NOT EXISTS lattes.professor_lattes_identity (
     id UUID PRIMARY KEY,
     professor_id UUID UNIQUE NOT NULL,

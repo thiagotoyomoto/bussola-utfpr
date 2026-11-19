@@ -1,7 +1,5 @@
 DROP INDEX IF EXISTS "professor_tcc_availability_professor_term_uidx";
 
--- Mantém apenas a disponibilidade mais recente de cada professor antes de
--- restaurar a unicidade antiga.
 DELETE FROM "professor_tcc_availability" a
  USING "professor_tcc_availability" b
  WHERE a.professor_id = b.professor_id

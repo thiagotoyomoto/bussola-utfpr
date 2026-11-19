@@ -13,15 +13,8 @@ import (
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
 
-// eventPublisher persiste um evento de domínio na mesma transação do write.
-// É injetável para que os testes de integração simulem falhas de publicação e
-// comprovem o rollback atômico do write.
 type eventPublisher func(ctx context.Context, tx pgx.Tx, event graph_events.Event) error
 
-// insertOutboxEvent grava o envelope em registry.outbox na mesma transação do write.
-// As colunas aggregate_type/aggregate_id/type espelham o envelope e servem ao
-// roteamento do CDC (routing key bussola.registry.<aggregate_type> para os
-// agregados deste módulo); o contrato completo fica em payload.
 func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 	if err := event.Validate(); err != nil {
 		return fmt.Errorf("registry: validar outbox event: %w", err)
@@ -38,8 +31,6 @@ func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event)
 	return nil
 }
 
-// publishEvent aciona o publicador configurado. A falha retorna erro ao
-// chamador antes do Commit, abortando a transação do write.
 func (s *Postgres) publishEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 	if s.publish == nil {
 		return insertOutboxEvent(ctx, tx, event)
@@ -47,9 +38,6 @@ func (s *Postgres) publishEvent(ctx context.Context, tx pgx.Tx, event graph_even
 	return s.publish(ctx, tx, event)
 }
 
-// eventTime escolhe o timestamp que vira occurred_at/dcterms:modified: a
-// coluna updated_at do Postgres, com fallback para created_at quando a linha
-// ainda não foi atualizada.
 func eventTime(createdAt time.Time, updatedAt *time.Time) time.Time {
 	if updatedAt != nil && !updatedAt.IsZero() {
 		return updatedAt.UTC()
@@ -57,8 +45,6 @@ func eventTime(createdAt time.Time, updatedAt *time.Time) time.Time {
 	return createdAt.UTC()
 }
 
-// organizationalUnitTypeInfo carrega o nome e o nível derivado do catálogo,
-// usados no payload desnormalizado de organizational_unit.
 type organizationalUnitTypeInfo struct {
 	Name  string
 	Level int
@@ -147,9 +133,6 @@ func themeEventData(theme domain.Theme) graph_events.TccThemeData {
 	}
 }
 
-// availabilitySnapshot é o retorno completo da linha de
-// professor_tcc_availability, necessário para emitir o evento com o estado
-// pós-write (o upsert pode manter o id de uma linha existente).
 type availabilitySnapshot struct {
 	ID             uuid.UUID
 	ProfessorID    uuid.UUID

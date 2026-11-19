@@ -12,14 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Os testes abaixo precisam de um Postgres com as migrations aplicadas. Eles
-// ficam desligados por padrão; para rodá-los:
-//
-//	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
-//	    go test ./internal/lattes/store -run TestPostgres
-//
-// O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes
-// (schema `lattes`).
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DB_DSN")
@@ -93,8 +85,6 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 		t.Fatalf("vínculos do currículo = %d; esperava 6", got)
 	}
 
-	// Outro professor reutiliza as áreas existentes mesmo com diferenças de
-	// caixa/acentuação e cria somente a área nova.
 	secondContent := json.RawMessage(`{"research_areas":[
 		{"large_area":"CIENCIAS EXATAS E DA TERRA","area":"Ciencia da Computacao","subarea":"Metodologia e Tecnicas da Computacao","specialty":"Banco de Dados"},
 		{"large_area":"Ciências Agrárias","area":"Agronomia"}
@@ -112,8 +102,6 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 		t.Fatalf("vínculos após segundo currículo = %d; esperava 12", got)
 	}
 
-	// Atualizar o currículo do primeiro professor remove apenas os vínculos
-	// antigos; o catálogo é compartilhado e permanece intacto.
 	updatedContent := json.RawMessage(`{"research_areas":[
 		{"large_area":"Engenharias","area":"Engenharia Elétrica"}
 	]}`)

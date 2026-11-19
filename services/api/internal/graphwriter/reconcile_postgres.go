@@ -11,28 +11,16 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// ReconcileStore grava os eventos de reparo nas outboxes. O reconciliador
-// gera Created/Updated e nunca escreve no Fuseki: os eventos entram na fila
-// do CDC e o consumidor AMQP os aplica com o mesmo tradutor e a mesma
-// idempotência.
-//
-// Roteamento por módulo: eventos de agregados do `lattes` vão para
-// lattes.outbox, os demais (registry) para registry.outbox — o mesmo critério
-// dos stores de domínio, para a routing key do Conduit
-// (bussola.<module>.<aggregate_type>) continuar válida no reparo.
 type ReconcileStore struct {
 	pool *pgxpool.Pool
 }
 
-// NewReconcileStore cria o adapter.
 func NewReconcileStore(pool *pgxpool.Pool) *ReconcileStore {
 	return &ReconcileStore{pool: pool}
 }
 
 var _ ReconcileEventQueue = (*ReconcileStore)(nil)
 
-// Enqueue insere os eventos em uma única transação. Se qualquer evento for
-// inválido ou a inserção falhar, nada é gravado.
 func (s *ReconcileStore) Enqueue(
 	ctx context.Context,
 	events []graph_events.Event,
@@ -79,9 +67,6 @@ func (s *ReconcileStore) Enqueue(
 	return inserted, nil
 }
 
-// reconcileOutboxTable escolhe a outbox do módulo dono do agregado, com o
-// mesmo critério dos stores de domínio: `lattes` publica em lattes.outbox,
-// `registry` em registry.outbox.
 func reconcileOutboxTable(aggregateType string) string {
 	switch graph_events.AggregateType(aggregateType) {
 	case graph_events.AggregateProfessorLattesIdentity,

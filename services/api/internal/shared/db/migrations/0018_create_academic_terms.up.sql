@@ -1,7 +1,3 @@
--- Período letivo (semestre/trimestre) do calendário de uma instituição.
---
--- A disponibilidade de TCC passa a ser única por (professor, período letivo),
--- permitindo manter o histórico de disponibilidades por semestre.
 CREATE TABLE IF NOT EXISTS "academic_terms" (
     id UUID PRIMARY KEY,
     institution_id UUID NOT NULL
@@ -36,8 +32,6 @@ ALTER TABLE "professor_tcc_availability"
     ADD COLUMN IF NOT EXISTS academic_term_id UUID
         REFERENCES "academic_terms" (id);
 
--- Antes havia no máximo uma disponibilidade por professor. Agora a
--- unicidade é por professor + período letivo.
 ALTER TABLE "professor_tcc_availability"
     DROP CONSTRAINT IF EXISTS professor_tcc_availability_professor_id_key;
 

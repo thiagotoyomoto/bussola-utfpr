@@ -1,14 +1,3 @@
-// Package search é a raiz de composição do módulo de busca de docentes.
-//
-// O módulo consulta a visão materializada urn:bussola:search no Fuseki e expõe
-// GET /search/v1. As camadas seguem o padrão dos demais módulos:
-//
-//	domain/      entidades, erros e portas (interfaces)
-//	app/         casos de uso, validação e normalização
-//	graph/       adapter de consulta ao Fuseki
-//	transport/   handlers HTTP
-//
-// O módulo não importa registry/lattes nem acessa o Postgres.
 package search
 
 import (
@@ -34,7 +23,6 @@ const (
 	graphIRIPrefix        = "urn:bussola:"
 )
 
-// Config reúne os parâmetros do módulo de busca.
 type Config struct {
 	FusekiQueryURL  string
 	FusekiUsername  string
@@ -43,11 +31,10 @@ type Config struct {
 	Timeout         time.Duration
 	PageSizeDefault int
 	PageSizeMax     int
-	// AcademicTerm sobrepõe a resolução automática do período letivo.
+
 	AcademicTerm *uuid.UUID
 }
 
-// DefaultConfig devolve os defaults usados quando a variável não existe.
 func DefaultConfig() Config {
 	return Config{
 		FusekiQueryURL:  defaultFusekiQueryURL,
@@ -59,7 +46,6 @@ func DefaultConfig() Config {
 	}
 }
 
-// ConfigFromEnv lê a configuração das variáveis de ambiente e a valida.
 func ConfigFromEnv() (Config, error) {
 	cfg := DefaultConfig()
 
@@ -93,8 +79,6 @@ func ConfigFromEnv() (Config, error) {
 	return cfg, nil
 }
 
-// Validate confere a configuração estrutural do módulo. O Fuseki não é
-// contactado: uma indisponibilidade do grafo não impede a API de subir.
 func (c Config) Validate() error {
 	if err := validateFusekiURL(c.FusekiQueryURL); err != nil {
 		return fmt.Errorf("SEARCH_FUSEKI_QUERY_URL inválida: %w", err)

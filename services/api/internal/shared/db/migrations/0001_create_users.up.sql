@@ -7,5 +7,4 @@ CREATE TABLE IF NOT EXISTS "users" (
     updated_at TIMESTAMPTZ
 );
 
--- E-mail é a identidade canônica local; unicidade case-insensitive sem depender de CITEXT.
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uidx ON "users" (lower(email));

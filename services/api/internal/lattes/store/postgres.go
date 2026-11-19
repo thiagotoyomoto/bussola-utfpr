@@ -1,4 +1,3 @@
-// Package store implementa a persistência do módulo Lattes em Postgres.
 package store
 
 import (
@@ -18,12 +17,6 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
 )
 
-// Postgres implementa domain.Store sobre as tabelas lattes.lattes_request,
-// lattes.professor_lattes_identity, lattes.professor_lattes_curriculum,
-// lattes.lattes_knowledge_areas,
-// lattes.professor_lattes_curriculum_knowledge_areas e lattes.outbox. Sem FKs
-// para fora do schema `lattes`; professor_id é referência lógica, sem
-// constraint. Eventos de domínio publicam somente em lattes.outbox.
 type Postgres struct {
 	pool      *pgxpool.Pool
 	newID     func() uuid.UUID
@@ -31,7 +24,6 @@ type Postgres struct {
 	publish   eventPublisher
 }
 
-// NewPostgres cria o adapter. newID é injetável para testes determinísticos.
 func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID, leaseTime time.Duration) *Postgres {
 	if newID == nil {
 		newID = func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
@@ -39,7 +31,6 @@ func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID, leaseTime time.Dura
 	return &Postgres{pool: pool, newID: newID, leaseTime: leaseTime, publish: insertOutboxEvent}
 }
 
-// Enqueue grava uma requisição pendente e devolve o ID gerado.
 func (s *Postgres) Enqueue(ctx context.Context, requestType domain.RequestType, payload any) (uuid.UUID, error) {
 	requestID := s.newID()
 	if err := insertRequest(ctx, s.pool, requestID, requestType, payload); err != nil {
@@ -48,14 +39,10 @@ func (s *Postgres) Enqueue(ctx context.Context, requestType domain.RequestType, 
 	return requestID, nil
 }
 
-// execer é implementado por *pgxpool.Pool e pgx.Tx.
 type execer interface {
 	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
 }
 
-// insertRequest grava uma requisição pendente. Aceita pool ou transação para
-// que o enfileiramento do currículo possa acontecer na mesma transação da
-// conclusão da identidade.
 func insertRequest(
 	ctx context.Context,
 	db execer,
@@ -79,8 +66,6 @@ func insertRequest(
 	return nil
 }
 
-// Claim reserva uma requisição pendente ou com lease expirado. A transação é
-// curta: o lock é liberado antes do scraping.
 func (s *Postgres) Claim(ctx context.Context) (*domain.Request, error) {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -132,10 +117,6 @@ func (s *Postgres) Claim(ctx context.Context) (*domain.Request, error) {
 	return &request, nil
 }
 
-// CompleteIdentityAndEnqueueCurriculum grava a identidade, enfileira o
-// currículo e conclui a requisição de identidade atomicamente. Se qualquer
-// etapa falhar, nada é gravado: a identidade não fica sem o currículo
-// correspondente na fila.
 func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 	ctx context.Context,
 	requestID uuid.UUID,
@@ -202,8 +183,6 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 	return curriculumRequestID, nil
 }
 
-// CompleteCurriculum grava o currículo extraído e conclui a requisição
-// atomicamente.
 func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, professorID uuid.UUID, content json.RawMessage) error {
 	areas, err := parseCurriculumAreas(content)
 	if err != nil {
@@ -266,7 +245,6 @@ func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, 
 	return nil
 }
 
-// Fail marca a requisição como failed e anexa o erro ao payload.
 func (s *Postgres) Fail(ctx context.Context, requestID uuid.UUID, cause string) error {
 	if len(cause) > 2000 {
 		cause = cause[:2000]
