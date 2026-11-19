@@ -272,13 +272,11 @@ const (
 )
 
 type graphNode struct {
-	ID          string `json:"id"`
-	Type        string `json:"type"`
-	Label       string `json:"label"`
-	Name        string `json:"name,omitempty"`
-	Path        string `json:"path,omitempty"`
-	Available   *bool  `json:"available,omitempty"`
-	MaxStudents *int   `json:"max_students,omitempty"`
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Label string `json:"label"`
+	Name  string `json:"name,omitempty"`
+	Path  string `json:"path,omitempty"`
 }
 
 type graphEdge struct {
@@ -323,11 +321,9 @@ func newGraphData(result domain.Result) graphData {
 	for _, professor := range result.Items {
 		professorID := professor.ID.String()
 		addNode(graphNode{
-			ID:          professorID,
-			Type:        graphNodeProfessor,
-			Label:       professor.Name,
-			Available:   professor.Available,
-			MaxStudents: professor.MaxStudents,
+			ID:    professorID,
+			Type:  graphNodeProfessor,
+			Label: professor.Name,
 		})
 
 		for _, organization := range professor.Organizations {

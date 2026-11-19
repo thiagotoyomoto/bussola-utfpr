@@ -752,7 +752,7 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if got := rawString(t, professor, "label"); got != "Maria Silva" {
 		t.Errorf("nó professor label = %q, esperado nome completo", got)
 	}
-	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id", "name", "lattes_url"} {
+	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id", "name", "lattes_url", "available", "max_students"} {
 		if _, ok := professor[forbidden]; ok {
 			t.Errorf("nó professor contém %q, esperado ausente", forbidden)
 		}
