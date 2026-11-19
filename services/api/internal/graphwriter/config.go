@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+
+	z "github.com/Oudwins/zog"
+	"github.com/Oudwins/zog/zenv"
 )
 
 const (
@@ -45,26 +47,26 @@ var DefaultConsumerQueues = []string{
 }
 
 type Config struct {
-	DatabaseURL string
+	DatabaseURL string `env:"DATABASE_URL"`
 
-	FusekiUpdateURL string
-	FusekiUsername  string
-	FusekiPassword  string
-	FusekiTimeout   time.Duration
-	Graph           string
+	FusekiUpdateURL string        `env:"FUSEKI_UPDATE_URL"`
+	FusekiUsername  string        `env:"FUSEKI_USERNAME"`
+	FusekiPassword  string        `env:"FUSEKI_SERVICE_PASSWORD"`
+	FusekiTimeout   time.Duration `env:"FUSEKI_UPDATE_TIMEOUT"`
+	Graph           string        `env:"SEARCH_GRAPH"`
 
-	RabbitMQURL string
-	Queues      []string
-	Prefetch    int
-	MaxAttempts int
+	RabbitMQURL string   `env:"RABBITMQ_URL"`
+	Queues      []string `env:"GRAPH_WRITER_QUEUES"`
+	Prefetch    int      `env:"GRAPH_WRITER_PREFETCH"`
+	MaxAttempts int      `env:"GRAPH_WRITER_MAX_ATTEMPTS"`
 
-	HTTPPort string
+	HTTPPort string `env:"GRAPH_WRITER_HTTP_PORT"`
 
-	ReconcileEnabled  bool
-	ReconcileInterval time.Duration
-	ReconcileRepair   bool
-	ReconcileGraph    string
-	ReconcileTimeout  time.Duration
+	ReconcileEnabled  bool          `env:"RECONCILE_ENABLED"`
+	ReconcileInterval time.Duration `env:"RECONCILE_INTERVAL"`
+	ReconcileRepair   bool          `env:"RECONCILE_REPAIR"`
+	ReconcileGraph    string        `env:"RECONCILE_GRAPH"`
+	ReconcileTimeout  time.Duration `env:"RECONCILE_TIMEOUT"`
 }
 
 func DefaultConfig() Config {
@@ -86,41 +88,37 @@ func DefaultConfig() Config {
 	}
 }
 
+var envSchema = z.Struct(z.Shape{
+	"DatabaseURL":       z.String().Trim(),
+	"FusekiUpdateURL":   z.String().Trim().Min(1).URL().TestFunc(isHTTPScheme, z.Message("FUSEKI_UPDATE_URL deve usar http ou https")),
+	"FusekiUsername":    z.String().Trim(),
+	"FusekiPassword":    z.String().Trim(),
+	"FusekiTimeout":     durationSchema("FUSEKI_UPDATE_TIMEOUT deve ser maior que zero"),
+	"Graph":             z.String().Trim().Min(1).TestFunc(isGraphIRI, z.Message("SEARCH_GRAPH deve ser um IRI iniciado por \"urn:bussola:\"")),
+	"RabbitMQURL":       z.String().Trim().Min(1).URL().TestFunc(isAMQPScheme, z.Message("RABBITMQ_URL deve usar amqp ou amqps")),
+	"Queues":            z.Slice(z.String().Trim().Min(1), z.WithCoercer(csvCoercer)).Min(1, z.Message("GRAPH_WRITER_QUEUES deve ter ao menos uma fila")),
+	"Prefetch":          z.Int().GTE(1, z.Message("GRAPH_WRITER_PREFETCH deve ser maior ou igual a 1")),
+	"MaxAttempts":       z.Int().GTE(1, z.Message("GRAPH_WRITER_MAX_ATTEMPTS deve ser maior ou igual a 1")),
+	"HTTPPort":          z.String().Trim().TestFunc(isPort, z.Message("GRAPH_WRITER_HTTP_PORT deve ser uma porta TCP 1-65535")),
+	"ReconcileEnabled":  z.Bool(),
+	"ReconcileInterval": durationSchema("RECONCILE_INTERVAL deve ser maior que zero"),
+	"ReconcileRepair":   z.Bool(),
+	"ReconcileGraph":    z.String().Trim().TestFunc(isOptionalGraphIRI, z.Message("RECONCILE_GRAPH deve ser um IRI iniciado por \"urn:bussola:\"")),
+	"ReconcileTimeout":  durationSchema("RECONCILE_TIMEOUT deve ser maior que zero"),
+})
+
 func ConfigFromEnv() (Config, error) {
 	cfg := DefaultConfig()
 
-	cfg.DatabaseURL = databaseURL()
-	cfg.FusekiUpdateURL = env("FUSEKI_UPDATE_URL", cfg.FusekiUpdateURL)
-	cfg.FusekiUsername = env("FUSEKI_USERNAME", cfg.FusekiUsername)
-	cfg.FusekiPassword = strings.TrimSpace(os.Getenv("FUSEKI_SERVICE_PASSWORD"))
-	cfg.Graph = env("SEARCH_GRAPH", cfg.Graph)
-	cfg.HTTPPort = env("GRAPH_WRITER_HTTP_PORT", cfg.HTTPPort)
-	cfg.RabbitMQURL = env("RABBITMQ_URL", cfg.RabbitMQURL)
-	cfg.Queues = envStringSlice("GRAPH_WRITER_QUEUES", cfg.Queues)
+	if errs := envSchema.Parse(zenv.NewDataProvider(), &cfg); len(errs) > 0 {
+		return Config{}, issuesError(errs)
+	}
 
-	var err error
-	if cfg.FusekiTimeout, err = envDuration("FUSEKI_UPDATE_TIMEOUT", cfg.FusekiTimeout); err != nil {
+	databaseURL, err := resolveDatabaseURL(cfg.DatabaseURL)
+	if err != nil {
 		return Config{}, err
 	}
-	if cfg.Prefetch, err = envInt("GRAPH_WRITER_PREFETCH", cfg.Prefetch); err != nil {
-		return Config{}, err
-	}
-	if cfg.MaxAttempts, err = envInt("GRAPH_WRITER_MAX_ATTEMPTS", cfg.MaxAttempts); err != nil {
-		return Config{}, err
-	}
-	if cfg.ReconcileEnabled, err = envBool("RECONCILE_ENABLED", cfg.ReconcileEnabled); err != nil {
-		return Config{}, err
-	}
-	if cfg.ReconcileInterval, err = envDuration("RECONCILE_INTERVAL", cfg.ReconcileInterval); err != nil {
-		return Config{}, err
-	}
-	if cfg.ReconcileRepair, err = envBool("RECONCILE_REPAIR", cfg.ReconcileRepair); err != nil {
-		return Config{}, err
-	}
-	if cfg.ReconcileTimeout, err = envDuration("RECONCILE_TIMEOUT", cfg.ReconcileTimeout); err != nil {
-		return Config{}, err
-	}
-	cfg.ReconcileGraph = env("RECONCILE_GRAPH", cfg.ReconcileGraph)
+	cfg.DatabaseURL = databaseURL
 
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -183,27 +181,60 @@ func (c Config) ReconcileGraphResolved() string {
 	return c.Graph
 }
 
-func databaseURL() string {
-	if value := strings.TrimSpace(os.Getenv("DATABASE_URL")); value != "" {
-		return value
+// databaseParts espelha as variáveis DATABASE_DEFAULT_* usadas para montar a
+// URL quando DATABASE_URL está vazia.
+type databaseParts struct {
+	Host     string `env:"DATABASE_DEFAULT_HOST"`
+	Port     string `env:"DATABASE_DEFAULT_PORT"`
+	Database string `env:"DATABASE_DEFAULT_DATABASE"`
+	Username string `env:"DATABASE_DEFAULT_USERNAME"`
+	Password string `env:"DATABASE_DEFAULT_PASSWORD"`
+}
+
+func defaultDatabaseParts() databaseParts {
+	return databaseParts{
+		Host:     "localhost",
+		Port:     "5432",
+		Database: "postgres",
+		Username: "postgres",
+		Password: "postgres",
+	}
+}
+
+var databasePartsSchema = z.Struct(z.Shape{
+	"Host":     z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_HOST é obrigatório")),
+	"Port":     z.String().Trim().TestFunc(isPort, z.Message("DATABASE_DEFAULT_PORT deve ser uma porta TCP 1-65535")),
+	"Database": z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_DATABASE é obrigatório")),
+	"Username": z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_USERNAME é obrigatório")),
+	"Password": z.String().Trim(),
+})
+
+func resolveDatabaseURL(explicit string) (string, error) {
+	if value := strings.TrimSpace(explicit); value != "" {
+		return value, nil
+	}
+
+	parts := defaultDatabaseParts()
+	if errs := databasePartsSchema.Parse(zenv.NewDataProvider(), &parts); len(errs) > 0 {
+		return "", issuesError(errs)
 	}
 
 	u := &url.URL{
 		Scheme: "postgres",
 		User: url.UserPassword(
-			env("DATABASE_DEFAULT_USERNAME", "postgres"),
-			env("DATABASE_DEFAULT_PASSWORD", "postgres"),
+			strings.TrimSpace(parts.Username),
+			parts.Password,
 		),
 		Host: net.JoinHostPort(
-			env("DATABASE_DEFAULT_HOST", "localhost"),
-			env("DATABASE_DEFAULT_PORT", "5432"),
+			strings.TrimSpace(parts.Host),
+			strings.TrimSpace(parts.Port),
 		),
-		Path: "/" + env("DATABASE_DEFAULT_DATABASE", "postgres"),
+		Path: "/" + strings.TrimSpace(parts.Database),
 	}
 	query := u.Query()
 	query.Set("sslmode", "disable")
 	u.RawQuery = query.Encode()
-	return u.String()
+	return u.String(), nil
 }
 
 func validateDatabaseURL(raw string) error {
@@ -252,70 +283,79 @@ func validateGraphIRI(value string) error {
 	return nil
 }
 
-func env(key, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-		return value
+func issuesError(issues z.ZogIssueList) error {
+	parts := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		if issue == nil {
+			continue
+		}
+		parts = append(parts, strings.Join(issue.Path, ".")+": "+issue.Message)
 	}
-	return fallback
+	return errors.New("graphwriter: variáveis de ambiente inválidas: " + strings.Join(parts, "; "))
 }
 
-func envInt(key string, fallback int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
+func durationSchema(msg string) z.ZogSchema {
+	return z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).GTE(time.Duration(1), z.Message(msg))
+}
+
+func durationCoercer(data any) (any, error) {
+	raw, ok := data.(string)
+	if !ok {
+		return nil, fmt.Errorf("duração esperava string, recebeu %T", data)
 	}
-	value, err := strconv.Atoi(raw)
+	duration, err := time.ParseDuration(strings.TrimSpace(raw))
 	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
+		return nil, err
 	}
-	if value < 1 {
-		return 0, fmt.Errorf("%s deve ser maior ou igual a 1", key)
-	}
-	return value, nil
+	return duration, nil
 }
 
-func envBool(key string, fallback bool) (bool, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
+func csvCoercer(data any) (any, error) {
+	raw, ok := data.(string)
+	if !ok {
+		return nil, fmt.Errorf("lista esperava string separada por vírgula, recebeu %T", data)
 	}
-	value, err := strconv.ParseBool(raw)
-	if err != nil {
-		return false, fmt.Errorf("%s inválido: %w", key, err)
-	}
-	return value, nil
-}
-
-func envDuration(key string, fallback time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
-	}
-	if value <= 0 {
-		return 0, fmt.Errorf("%s deve ser maior que zero", key)
-	}
-	return value, nil
-}
-
-func envStringSlice(key string, fallback []string) []string {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	values := make([]string, 0)
-	for _, part := range strings.Split(raw, ",") {
+	parts := strings.Split(raw, ",")
+	out := make([]any, 0, len(parts))
+	for _, part := range parts {
 		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			values = append(values, trimmed)
+			out = append(out, trimmed)
 		}
 	}
-	if len(values) == 0 {
-		return fallback
+	if len(out) == 0 {
+		return nil, errors.New("lista não pode ser vazia")
 	}
-	return values
+	return out, nil
+}
+
+func isPort(val *string, _ z.Ctx) bool {
+	port, err := strconv.Atoi(strings.TrimSpace(*val))
+	return err == nil && port >= 1 && port <= 65535
+}
+
+func isHTTPScheme(val *string, _ z.Ctx) bool {
+	parsed, err := url.Parse(strings.TrimSpace(*val))
+	if err != nil {
+		return false
+	}
+	return (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
+}
+
+func isAMQPScheme(val *string, _ z.Ctx) bool {
+	parsed, err := url.Parse(strings.TrimSpace(*val))
+	if err != nil {
+		return false
+	}
+	return (parsed.Scheme == "amqp" || parsed.Scheme == "amqps") && parsed.Host != ""
+}
+
+func isGraphIRI(val *string, _ z.Ctx) bool {
+	return validateGraphIRI(strings.TrimSpace(*val)) == nil
+}
+
+func isOptionalGraphIRI(val *string, _ z.Ctx) bool {
+	raw := strings.TrimSpace(*val)
+	return raw == "" || validateGraphIRI(raw) == nil
 }
 
 func validateAMQPURL(raw string) error {

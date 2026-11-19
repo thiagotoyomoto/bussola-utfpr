@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	z "github.com/Oudwins/zog"
+	"github.com/Oudwins/zog/zenv"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -26,18 +27,18 @@ const (
 )
 
 type Config struct {
-	Enabled            bool
-	PollInterval       time.Duration
-	LeaseDuration      time.Duration
-	Headless           bool
-	ChromiumPath       string
-	PageTimeout        time.Duration
-	PageSettle         time.Duration
-	SearchPageURL      string
-	PreviewURLTemplate string
-	ProfileURLTemplate string
-	MaxHits            int
-	IncludeMasters     bool
+	Enabled            bool          `env:"LATTES_ENABLED"`
+	PollInterval       time.Duration `env:"LATTES_POLL_INTERVAL"`
+	LeaseDuration      time.Duration `env:"LATTES_LEASE_DURATION"`
+	Headless           bool          `env:"LATTES_HEADLESS"`
+	ChromiumPath       string        `env:"LATTES_CHROMIUM_PATH"`
+	PageTimeout        time.Duration `env:"LATTES_PAGE_TIMEOUT"`
+	PageSettle         time.Duration `env:"LATTES_PAGE_SETTLE"`
+	SearchPageURL      string        `env:"LATTES_SEARCH_PAGE_URL"`
+	PreviewURLTemplate string        `env:"LATTES_PREVIEW_URL_TEMPLATE"`
+	ProfileURLTemplate string        `env:"LATTES_PROFILE_URL_TEMPLATE"`
+	MaxHits            int           `env:"LATTES_MAX_HITS"`
+	IncludeMasters     bool          `env:"LATTES_INCLUDE_MASTERS"`
 }
 
 func DefaultConfig() Config {
@@ -56,35 +57,31 @@ func DefaultConfig() Config {
 	}
 }
 
+var envSchema = z.Struct(z.Shape{
+	"Enabled":            z.Bool(),
+	"PollInterval":       durationSchema("LATTES_POLL_INTERVAL deve ser maior que zero"),
+	"LeaseDuration":      durationSchema("LATTES_LEASE_DURATION deve ser maior que zero"),
+	"Headless":           z.Bool(),
+	"ChromiumPath":       z.String().Trim(),
+	"PageTimeout":        durationSchema("LATTES_PAGE_TIMEOUT deve ser maior que zero"),
+	"PageSettle":         z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).GTE(time.Duration(0), z.Message("LATTES_PAGE_SETTLE deve ser maior ou igual a zero")),
+	"SearchPageURL":      z.String().Trim().Min(1).URL().TestFunc(isHTTPScheme, z.Message("LATTES_SEARCH_PAGE_URL deve usar http ou https")),
+	"PreviewURLTemplate": z.String().Trim().Min(1).Contains("{lattesId}", z.Message("LATTES_PREVIEW_URL_TEMPLATE deve conter {lattesId}")),
+	"ProfileURLTemplate": z.String().Trim().Min(1).Contains("{lattesId}", z.Message("LATTES_PROFILE_URL_TEMPLATE deve conter {lattesId}")),
+	"MaxHits":            z.Int().GTE(1, z.Message("LATTES_MAX_HITS deve ser maior ou igual a 1")),
+	"IncludeMasters":     z.Bool(),
+})
+
 func ConfigFromEnv() (Config, error) {
 	cfg := DefaultConfig()
 
-	cfg.Enabled = envBool("LATTES_ENABLED", cfg.Enabled)
-	cfg.Headless = envBool("LATTES_HEADLESS", cfg.Headless)
-	cfg.IncludeMasters = envBool("LATTES_INCLUDE_MASTERS", cfg.IncludeMasters)
+	if errs := envSchema.Parse(zenv.NewDataProvider(), &cfg); len(errs) > 0 {
+		return Config{}, issuesError(errs)
+	}
+
 	cfg.ChromiumPath = strings.TrimSpace(os.Getenv("LATTES_CHROMIUM_PATH"))
 	if cfg.ChromiumPath == "" {
 		cfg.ChromiumPath = strings.TrimSpace(os.Getenv("BUSSOLA_LATTES_CHROMIUM_PATH"))
-	}
-	cfg.SearchPageURL = env("LATTES_SEARCH_PAGE_URL", cfg.SearchPageURL)
-	cfg.PreviewURLTemplate = env("LATTES_PREVIEW_URL_TEMPLATE", cfg.PreviewURLTemplate)
-	cfg.ProfileURLTemplate = env("LATTES_PROFILE_URL_TEMPLATE", cfg.ProfileURLTemplate)
-
-	var err error
-	if cfg.PollInterval, err = envDuration("LATTES_POLL_INTERVAL", cfg.PollInterval); err != nil {
-		return Config{}, err
-	}
-	if cfg.LeaseDuration, err = envDuration("LATTES_LEASE_DURATION", cfg.LeaseDuration); err != nil {
-		return Config{}, err
-	}
-	if cfg.PageTimeout, err = envDuration("LATTES_PAGE_TIMEOUT", cfg.PageTimeout); err != nil {
-		return Config{}, err
-	}
-	if cfg.PageSettle, err = envDuration("LATTES_PAGE_SETTLE", cfg.PageSettle); err != nil {
-		return Config{}, err
-	}
-	if cfg.MaxHits, err = envInt("LATTES_MAX_HITS", cfg.MaxHits); err != nil {
-		return Config{}, err
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -220,51 +217,34 @@ func (m *Module) EnqueueCurriculum(ctx context.Context, request domain.Curriculu
 	return m.store.Enqueue(ctx, domain.RequestCurriculum, request)
 }
 
-func env(key, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-		return value
+func issuesError(issues z.ZogIssueList) error {
+	parts := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		if issue == nil {
+			continue
+		}
+		parts = append(parts, strings.Join(issue.Path, ".")+": "+issue.Message)
 	}
-	return fallback
+	return errors.New("lattes: variáveis de ambiente inválidas: " + strings.Join(parts, "; "))
 }
 
-func envBool(key string, fallback bool) bool {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	value, err := strconv.ParseBool(raw)
-	if err != nil {
-		return fallback
-	}
-	return value
+func durationSchema(msg string) z.ZogSchema {
+	return z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).GTE(time.Duration(1), z.Message(msg))
 }
 
-func envInt(key string, fallback int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
+func durationCoercer(data any) (any, error) {
+	raw, ok := data.(string)
+	if !ok {
+		return nil, fmt.Errorf("duração esperava string, recebeu %T", data)
 	}
-	value, err := strconv.Atoi(raw)
+	duration, err := time.ParseDuration(strings.TrimSpace(raw))
 	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
+		return nil, err
 	}
-	if value < 1 {
-		return 0, fmt.Errorf("%s deve ser maior ou igual a 1", key)
-	}
-	return value, nil
+	return duration, nil
 }
 
-func envDuration(key string, fallback time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
-	}
-	if value < 0 {
-		return 0, fmt.Errorf("%s deve ser maior ou igual a zero", key)
-	}
-	return value, nil
+func isHTTPScheme(val *string, _ z.Ctx) bool {
+	trimmed := strings.TrimSpace(*val)
+	return strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://")
 }

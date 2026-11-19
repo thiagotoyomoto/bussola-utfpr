@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	z "github.com/Oudwins/zog"
+	"github.com/Oudwins/zog/zenv"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -27,24 +29,36 @@ const (
 )
 
 type Config struct {
-	DatabaseURL string
-	Interval    time.Duration
-	HTTPPort    string
+	DatabaseURL string        `env:"DATABASE_URL"`
+	Interval    time.Duration `env:"HEARTBEAT_INTERVAL"`
+	HTTPPort    string        `env:"HEARTBEAT_HTTP_PORT"`
 }
 
-func ConfigFromEnv() (Config, error) {
-	cfg := Config{
-		DatabaseURL: databaseURL(),
-		Interval:    defaultInterval,
-		HTTPPort:    strings.TrimSpace(os.Getenv("HEARTBEAT_HTTP_PORT")),
+func defaultConfig() Config {
+	return Config{
+		Interval: defaultInterval,
+		HTTPPort: defaultHTTPPort,
 	}
-	if cfg.HTTPPort == "" {
-		cfg.HTTPPort = defaultHTTPPort
-	}
+}
 
-	var err error
-	if cfg.Interval, err = envDuration("HEARTBEAT_INTERVAL", defaultInterval); err != nil {
-		return Config{}, err
+var envSchema = z.Struct(z.Shape{
+	"DatabaseURL": z.String().Trim(),
+	"Interval":    z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).GTE(time.Duration(1), z.Message("HEARTBEAT_INTERVAL deve ser maior que zero")),
+	"HTTPPort":    z.String().Trim().TestFunc(isPort, z.Message("HEARTBEAT_HTTP_PORT deve ser uma porta TCP 1-65535")),
+})
+
+func ConfigFromEnv() (Config, error) {
+	cfg := defaultConfig()
+
+	if errs := envSchema.Parse(zenv.NewDataProvider(), &cfg); len(errs) > 0 {
+		return Config{}, issuesError(errs)
+	}
+	if strings.TrimSpace(cfg.DatabaseURL) == "" {
+		databaseURL, err := databaseURL()
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.DatabaseURL = databaseURL
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -236,46 +250,88 @@ cdc_heartbeat_uptime_seconds %d
 	return mux
 }
 
-func envDuration(key string, def time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return def, nil
-	}
-	parsed, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("%s invalido: %w", key, err)
-	}
-	return parsed, nil
+// databaseParts espelha as variáveis DATABASE_DEFAULT_* usadas para montar a
+// URL quando DATABASE_URL está vazia.
+type databaseParts struct {
+	Host     string `env:"DATABASE_DEFAULT_HOST"`
+	Port     string `env:"DATABASE_DEFAULT_PORT"`
+	Database string `env:"DATABASE_DEFAULT_DATABASE"`
+	Username string `env:"DATABASE_DEFAULT_USERNAME"`
+	Password string `env:"DATABASE_DEFAULT_PASSWORD"`
 }
 
-func env(key, def string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-		return value
+func defaultDatabaseParts() databaseParts {
+	return databaseParts{
+		Host:     "localhost",
+		Port:     "5432",
+		Database: "postgres",
+		Username: "postgres",
+		Password: "postgres",
 	}
-	return def
 }
 
-func databaseURL() string {
+var databasePartsSchema = z.Struct(z.Shape{
+	"Host":     z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_HOST é obrigatório")),
+	"Port":     z.String().Trim().TestFunc(isPort, z.Message("DATABASE_DEFAULT_PORT deve ser uma porta TCP 1-65535")),
+	"Database": z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_DATABASE é obrigatório")),
+	"Username": z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_USERNAME é obrigatório")),
+	"Password": z.String().Trim(),
+})
+
+func databaseURL() (string, error) {
 	if value := strings.TrimSpace(os.Getenv("DATABASE_URL")); value != "" {
-		return value
+		return value, nil
+	}
+
+	parts := defaultDatabaseParts()
+	if errs := databasePartsSchema.Parse(zenv.NewDataProvider(), &parts); len(errs) > 0 {
+		return "", issuesError(errs)
 	}
 
 	u := &url.URL{
 		Scheme: "postgres",
 		User: url.UserPassword(
-			env("DATABASE_DEFAULT_USERNAME", "postgres"),
-			env("DATABASE_DEFAULT_PASSWORD", "postgres"),
+			strings.TrimSpace(parts.Username),
+			parts.Password,
 		),
 		Host: net.JoinHostPort(
-			env("DATABASE_DEFAULT_HOST", "localhost"),
-			env("DATABASE_DEFAULT_PORT", "5432"),
+			strings.TrimSpace(parts.Host),
+			strings.TrimSpace(parts.Port),
 		),
-		Path: "/" + env("DATABASE_DEFAULT_DATABASE", "postgres"),
+		Path: "/" + strings.TrimSpace(parts.Database),
 	}
 	query := u.Query()
 	query.Set("sslmode", "disable")
 	u.RawQuery = query.Encode()
-	return u.String()
+	return u.String(), nil
+}
+
+func issuesError(issues z.ZogIssueList) error {
+	parts := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		if issue == nil {
+			continue
+		}
+		parts = append(parts, strings.Join(issue.Path, ".")+": "+issue.Message)
+	}
+	return errors.New("cdc-heartbeat: variáveis de ambiente inválidas: " + strings.Join(parts, "; "))
+}
+
+func durationCoercer(data any) (any, error) {
+	raw, ok := data.(string)
+	if !ok {
+		return nil, fmt.Errorf("duração esperava string, recebeu %T", data)
+	}
+	duration, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil {
+		return nil, err
+	}
+	return duration, nil
+}
+
+func isPort(val *string, _ z.Ctx) bool {
+	port, err := strconv.Atoi(strings.TrimSpace(*val))
+	return err == nil && port >= 1 && port <= 65535
 }
 
 func validateDatabaseURL(raw string) error {

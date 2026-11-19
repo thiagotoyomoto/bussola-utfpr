@@ -2,21 +2,14 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
-	"net/url"
-	"os"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"br.edu.utfpr.bussola/api/internal/auth"
-	"br.edu.utfpr.bussola/api/internal/auth/hash"
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
@@ -41,9 +34,12 @@ func main() {
 func run() error {
 	ctx := context.Background()
 
-	dsn := databaseURL()
+	cfg, err := ConfigFromEnv()
+	if err != nil {
+		return err
+	}
 
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := pgxpool.New(ctx, cfg.ResolvedDatabaseURL())
 	if err != nil {
 		return err
 	}
@@ -52,37 +48,25 @@ func run() error {
 		return err
 	}
 
-	clientID := strings.TrimSpace(os.Getenv("AUTH_PROVIDER_GOOGLE_CLIENT_ID"))
-	clientSecret := strings.TrimSpace(os.Getenv("AUTH_PROVIDER_GOOGLE_CLIENT_SECRET"))
-	if clientID == "" || clientSecret == "" {
-		return errors.New("AUTH_PROVIDER_GOOGLE_CLIENT_ID e AUTH_PROVIDER_GOOGLE_CLIENT_SECRET são obrigatórios")
-	}
+	clientID := cfg.GoogleClientID
+	clientSecret := cfg.GoogleClientSecret
 
-	sessionTTL, err := durationEnv("AUTH_SESSION_TTL", 8*time.Hour)
-	if err != nil {
-		return err
-	}
-	sessionIdle, err := durationEnv("AUTH_SESSION_IDLE_TIMEOUT", sessionTTL)
-	if err != nil {
-		return err
-	}
+	sessionTTL := cfg.SessionTTL
+	sessionIdle := cfg.SessionIdleTimeout
 
-	baseURL, err := appBaseURL()
+	baseURL := cfg.BaseURL()
+
+	passwordEnabled := cfg.PasswordEnabled
+	passwordHasher, err := cfg.PasswordHasher()
 	if err != nil {
 		return err
 	}
 
-	passwordEnabled := envBool("AUTH_PASSWORD_ENABLED", true)
-	passwordHasher, err := passwordHasherFromEnv()
-	if err != nil {
-		return err
-	}
-
-	cookieSecure := envBool("AUTH_SESSION_COOKIE_SECURE", false)
+	cookieSecure := cfg.SessionCookieSecure
 	sessions := session.NewSCS(pool, session.SCSConfig{
 		Lifetime:     sessionTTL,
 		IdleTimeout:  sessionIdle,
-		CookieName:   env("AUTH_SESSION_COOKIE_NAME", "bussola_session"),
+		CookieName:   cfg.SessionCookieName,
 		CookieSecure: cookieSecure,
 	})
 	defer sessions.Close()
@@ -94,7 +78,7 @@ func run() error {
 		return fmt.Errorf("auth: inicializar RBAC: %w", err)
 	}
 
-	adminEmails := auth.ParseAdminEmails(env("AUTH_ADMIN_EMAILS", ""))
+	adminEmails := auth.ParseAdminEmails(cfg.AdminEmails)
 	if len(adminEmails) > 0 {
 		if err := auth.BootstrapAdmins(ctx, auth.AdminBootstrapConfig{
 			Users:               authStore,
@@ -214,13 +198,13 @@ func run() error {
 		gwCfg.Queues, gwCfg.Prefetch, gwCfg.MaxAttempts, gwCfg.Graph,
 	)
 
-	if envBool("REGISTRY_KNOWLEDGE_AREA_ENABLED", true) {
+	if cfg.RegistryKnowledgeAreaEnabled {
 		kaConsumer := regconsumer.NewConsumer(
 			regstore.NewPostgres(pool, nil),
 			log.Default(),
 			regconsumer.Config{
 				URL:   gwCfg.RabbitMQURL,
-				Queue: env("REGISTRY_KNOWLEDGE_AREA_QUEUE", regconsumer.DefaultQueue),
+				Queue: cfg.RegistryKnowledgeAreaQueue,
 			},
 		)
 		kaCtx, kaCancel := context.WithCancel(ctx)
@@ -228,132 +212,14 @@ func run() error {
 		go func() {
 			_ = kaConsumer.Run(kaCtx)
 		}()
-		log.Printf("registry: consumer knowledge_area ativo (fila=%s)", env("REGISTRY_KNOWLEDGE_AREA_QUEUE", regconsumer.DefaultQueue))
+		log.Printf("registry: consumer knowledge_area ativo (fila=%s)", cfg.RegistryKnowledgeAreaQueue)
 	}
 
 	httpapi.Health{
 		Ping: pool.Ping,
 	}.Mount(r)
 
-	addr := ":" + env("HTTP_PORT", "8080")
+	addr := ":" + cfg.HTTPPort
 	log.Printf("auth: listening on %s (base_url=%s)", addr, baseURL)
 	return http.ListenAndServe(addr, sessions.LoadAndSave(r))
-}
-
-func appBaseURL() (string, error) {
-	schema := strings.ToLower(env("HTTP_SCHEMA", "http"))
-	if schema != "http" && schema != "https" {
-		return "", fmt.Errorf("HTTP_SCHEMA deve ser http ou https")
-	}
-
-	prefix := env("HTTP_PREFIX", "")
-	if prefix != "" && !strings.HasPrefix(prefix, "/") {
-		return "", errors.New("HTTP_PREFIX deve começar com '/'")
-	}
-
-	return schema + "://" + env("HTTP_DOMAIN", "localhost") + ":" + env("HTTP_PORT", "8080") + prefix, nil
-}
-
-func databaseURL() string {
-	u := &url.URL{
-		Scheme: "postgres",
-		User: url.UserPassword(
-			env("DATABASE_DEFAULT_USERNAME", "postgres"),
-			env("DATABASE_DEFAULT_PASSWORD", "postgres"),
-		),
-		Host: net.JoinHostPort(
-			env("DATABASE_DEFAULT_HOST", "localhost"),
-			env("DATABASE_DEFAULT_PORT", "5432"),
-		),
-		Path: "/" + env("DATABASE_DEFAULT_DATABASE", "postgres"),
-	}
-
-	query := u.Query()
-	query.Set("sslmode", "disable")
-	u.RawQuery = query.Encode()
-	return u.String()
-}
-
-func env(key, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-		return value
-	}
-	return fallback
-}
-
-func envBool(key string, fallback bool) bool {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	value, err := strconv.ParseBool(raw)
-	if err != nil {
-		return fallback
-	}
-	return value
-}
-
-func durationEnv(key string, fallback time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
-	}
-	if value <= 0 {
-		return 0, fmt.Errorf("%s deve ser maior que zero", key)
-	}
-	return value, nil
-}
-
-func passwordHasherFromEnv() (*hash.Argon2id, error) {
-	memory, err := uint32Env("AUTH_PASSWORD_ARGON2_MEMORY", hash.DefaultMemoryKiB)
-	if err != nil {
-		return nil, err
-	}
-	iterations, err := uint32Env("AUTH_PASSWORD_ARGON2_TIME", hash.DefaultIterations)
-	if err != nil {
-		return nil, err
-	}
-	parallelism, err := uint8Env("AUTH_PASSWORD_ARGON2_THREADS", hash.DefaultParallelism)
-	if err != nil {
-		return nil, err
-	}
-	return hash.NewArgon2id(hash.Config{
-		Memory:      memory,
-		Iterations:  iterations,
-		Parallelism: parallelism,
-	})
-}
-
-func uint32Env(key string, fallback uint32) (uint32, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := strconv.ParseUint(raw, 10, 32)
-	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
-	}
-	if value == 0 {
-		return 0, fmt.Errorf("%s deve ser maior que zero", key)
-	}
-	return uint32(value), nil
-}
-
-func uint8Env(key string, fallback uint8) (uint8, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := strconv.ParseUint(raw, 10, 8)
-	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
-	}
-	if value == 0 {
-		return 0, fmt.Errorf("%s deve ser maior que zero", key)
-	}
-	return uint8(value), nil
 }

@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
+	z "github.com/Oudwins/zog"
+	"github.com/Oudwins/zog/zenv"
 	"github.com/google/uuid"
 )
 
@@ -24,13 +25,13 @@ const (
 )
 
 type Config struct {
-	FusekiQueryURL  string
-	FusekiUsername  string
-	FusekiPassword  string
-	Graph           string
-	Timeout         time.Duration
-	PageSizeDefault int
-	PageSizeMax     int
+	FusekiQueryURL  string        `env:"SEARCH_FUSEKI_QUERY_URL"`
+	FusekiUsername  string        `env:"SEARCH_FUSEKI_USERNAME"`
+	FusekiPassword  string        `env:"FUSEKI_SERVICE_PASSWORD"`
+	Graph           string        `env:"SEARCH_GRAPH"`
+	Timeout         time.Duration `env:"SEARCH_TIMEOUT"`
+	PageSizeDefault int           `env:"SEARCH_PAGE_SIZE_DEFAULT"`
+	PageSizeMax     int           `env:"SEARCH_PAGE_SIZE_MAX"`
 
 	AcademicTerm *uuid.UUID
 }
@@ -46,23 +47,21 @@ func DefaultConfig() Config {
 	}
 }
 
+var envSchema = z.Struct(z.Shape{
+	"FusekiQueryURL":  z.String().Trim().Min(1).URL().TestFunc(isHTTPScheme, z.Message("SEARCH_FUSEKI_QUERY_URL deve usar http ou https")),
+	"FusekiUsername":  z.String().Trim(),
+	"FusekiPassword":  z.String().Trim(),
+	"Graph":           z.String().Trim().Min(1).TestFunc(isGraphIRI, z.Message("SEARCH_GRAPH deve ser um IRI iniciado por \"urn:bussola:\"")),
+	"Timeout":         z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).GTE(time.Duration(1), z.Message("SEARCH_TIMEOUT deve ser maior que zero")),
+	"PageSizeDefault": z.Int().GTE(1, z.Message("SEARCH_PAGE_SIZE_DEFAULT deve ser maior ou igual a 1")),
+	"PageSizeMax":     z.Int().GTE(1, z.Message("SEARCH_PAGE_SIZE_MAX deve ser maior ou igual a 1")),
+})
+
 func ConfigFromEnv() (Config, error) {
 	cfg := DefaultConfig()
 
-	cfg.FusekiQueryURL = env("SEARCH_FUSEKI_QUERY_URL", cfg.FusekiQueryURL)
-	cfg.FusekiUsername = env("SEARCH_FUSEKI_USERNAME", cfg.FusekiUsername)
-	cfg.FusekiPassword = strings.TrimSpace(os.Getenv("FUSEKI_SERVICE_PASSWORD"))
-	cfg.Graph = env("SEARCH_GRAPH", cfg.Graph)
-
-	var err error
-	if cfg.Timeout, err = envDuration("SEARCH_TIMEOUT", cfg.Timeout); err != nil {
-		return Config{}, err
-	}
-	if cfg.PageSizeDefault, err = envInt("SEARCH_PAGE_SIZE_DEFAULT", cfg.PageSizeDefault); err != nil {
-		return Config{}, err
-	}
-	if cfg.PageSizeMax, err = envInt("SEARCH_PAGE_SIZE_MAX", cfg.PageSizeMax); err != nil {
-		return Config{}, err
+	if errs := envSchema.Parse(zenv.NewDataProvider(), &cfg); len(errs) > 0 {
+		return Config{}, issuesError(errs)
 	}
 
 	if rawTerm := strings.TrimSpace(os.Getenv("SEARCH_ACADEMIC_TERM")); rawTerm != "" {
@@ -133,39 +132,37 @@ func validateGraphIRI(value string) error {
 	return nil
 }
 
-func env(key, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-		return value
+func issuesError(issues z.ZogIssueList) error {
+	parts := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		if issue == nil {
+			continue
+		}
+		parts = append(parts, strings.Join(issue.Path, ".")+": "+issue.Message)
 	}
-	return fallback
+	return errors.New("search: variáveis de ambiente inválidas: " + strings.Join(parts, "; "))
 }
 
-func envInt(key string, fallback int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
+func durationCoercer(data any) (any, error) {
+	raw, ok := data.(string)
+	if !ok {
+		return nil, fmt.Errorf("duração esperava string, recebeu %T", data)
 	}
-	value, err := strconv.Atoi(raw)
+	duration, err := time.ParseDuration(strings.TrimSpace(raw))
 	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
+		return nil, err
 	}
-	if value < 1 {
-		return 0, fmt.Errorf("%s deve ser maior ou igual a 1", key)
-	}
-	return value, nil
+	return duration, nil
 }
 
-func envDuration(key string, fallback time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback, nil
-	}
-	value, err := time.ParseDuration(raw)
+func isHTTPScheme(val *string, _ z.Ctx) bool {
+	parsed, err := url.Parse(strings.TrimSpace(*val))
 	if err != nil {
-		return 0, fmt.Errorf("%s inválido: %w", key, err)
+		return false
 	}
-	if value < 0 {
-		return 0, fmt.Errorf("%s deve ser maior ou igual a zero", key)
-	}
-	return value, nil
+	return (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
+}
+
+func isGraphIRI(val *string, _ z.Ctx) bool {
+	return validateGraphIRI(strings.TrimSpace(*val)) == nil
 }
