@@ -41,6 +41,7 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	maria1["available"] = typedBinding("true", xsdBoolean)
 	maria1["maxStudents"] = typedBinding("3", xsdInteger)
 	maria1["lattesURL"] = literalBinding("http://lattes.cnpq.br/1234567890123456")
+	maria1["organizationAbbreviation"] = literalBinding("DAINF")
 	maria2 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp")
 	maria2["available"] = typedBinding("true", xsdBoolean)
 	maria2["maxStudents"] = typedBinding("3", xsdInteger)
@@ -81,6 +82,9 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	maria := result.Items[1]
 	if maria.Name != "Maria Silva" || len(maria.Organizations) != 1 || len(maria.KnowledgeAreas) != 2 {
 		t.Fatalf("detalhes de Maria inesperados: %+v", maria)
+	}
+	if maria.Organizations[0].Abbreviation != "DAINF" {
+		t.Fatalf("abreviação da unidade de Maria = %q, esperado DAINF", maria.Organizations[0].Abbreviation)
 	}
 	if maria.Available == nil || !*maria.Available || maria.MaxStudents == nil || *maria.MaxStudents != 3 {
 		t.Fatalf("disponibilidade de Maria inesperada: %+v", maria)
@@ -589,8 +593,9 @@ func TestFusekiResolveFilterGraph(t *testing.T) {
 				"label":  literalBinding("UTFPR"),
 			},
 			{
-				"entity": uriBinding(entityIRI(entityOrganizationalUnit, unit)),
-				"label":  literalBinding("Departamento de Informática"),
+				"entity":       uriBinding(entityIRI(entityOrganizationalUnit, unit)),
+				"label":        literalBinding("Departamento de Informática"),
+				"abbreviation": literalBinding("DAINF"),
 			},
 		},
 		areaLinks: []sparqlRow{
@@ -651,7 +656,7 @@ func TestFusekiResolveFilterGraph(t *testing.T) {
 	if node := byID[organization]; node.Kind != domain.FilterNodeOrganization || node.Name != "UTFPR" {
 		t.Errorf("nó organização = %+v", node)
 	}
-	if node := byID[unit]; node.Kind != domain.FilterNodeOrganizationalUnit || node.Name != "Departamento de Informática" {
+	if node := byID[unit]; node.Kind != domain.FilterNodeOrganizationalUnit || node.Name != "Departamento de Informática" || node.Abbreviation != "DAINF" {
 		t.Errorf("nó unidade = %+v", node)
 	}
 

@@ -328,11 +328,14 @@ func newGraphData(result domain.Result) graphData {
 
 		for _, organization := range professor.Organizations {
 			unitID := organization.ID.String()
+			unitLabel := organization.Abbreviation
+			if unitLabel == "" {
+				unitLabel = organization.Name
+			}
 			addNode(graphNode{
 				ID:    unitID,
 				Type:  graphNodeOrganizationalUnit,
-				Label: organization.Name,
-				Name:  organization.Name,
+				Label: unitLabel,
 			})
 			addEdge(professorID, unitID, graphEdgeFacultyMemberIn)
 
@@ -361,6 +364,9 @@ func newGraphData(result domain.Result) graphData {
 
 	for _, node := range result.FilterGraph.Nodes {
 		label := node.Name
+		if node.Kind == domain.FilterNodeOrganizationalUnit && node.Abbreviation != "" {
+			label = node.Abbreviation
+		}
 		if label == "" {
 			label = node.ID.String()
 		}
@@ -369,7 +375,7 @@ func newGraphData(result domain.Result) graphData {
 			Type:  string(node.Kind),
 			Label: label,
 		}
-		if node.Kind != domain.FilterNodeKnowledgeArea {
+		if node.Kind == domain.FilterNodeOrganization {
 			entry.Name = node.Name
 		}
 		addNode(entry)

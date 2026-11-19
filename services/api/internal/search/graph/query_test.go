@@ -191,13 +191,14 @@ func TestQueryStructure(t *testing.T) {
 			name:  "detalhes com período de exibição",
 			query: builder.DetailsQuery([]uuid.UUID{professorA, professorB}, &term),
 			contains: []string{
-				"SELECT DISTINCT ?professor ?name ?organization",
+				"SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL",
 				"VALUES ?professor",
 				profAIRI,
 				profBIRI,
 				"VALUES ?term",
 				termIRI,
 				"bussola:maxStudents ?maxStudents",
+				"vivo:abbreviation",
 			},
 		},
 		{
@@ -217,7 +218,7 @@ func TestQueryStructure(t *testing.T) {
 				OrganizationalUnits: []uuid.UUID{unit, unitB},
 			}),
 			contains: []string{
-				"SELECT DISTINCT ?entity ?label ?notation",
+				"SELECT DISTINCT ?entity ?label ?notation ?abbreviation",
 				"VALUES ?entity",
 				areaAIRI,
 				areaBIRI,
@@ -228,6 +229,7 @@ func TestQueryStructure(t *testing.T) {
 				"OPTIONAL { ?entity skos:prefLabel ?label . }",
 				"OPTIONAL { ?entity rdfs:label ?label . }",
 				"OPTIONAL { ?entity skos:notation ?notation . }",
+				"OPTIONAL { ?entity vivo:abbreviation ?abbreviation . }",
 			},
 		},
 		{

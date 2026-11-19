@@ -20,6 +20,7 @@ type Page struct {
 type Organization struct {
 	ID              uuid.UUID
 	Name            string
+	Abbreviation    string
 	InstitutionID   uuid.UUID
 	InstitutionName string
 }
@@ -59,10 +60,11 @@ const (
 )
 
 type FilterNode struct {
-	ID   uuid.UUID
-	Kind FilterNodeKind
-	Name string
-	Path string
+	ID           uuid.UUID
+	Kind         FilterNodeKind
+	Name         string
+	Path         string
+	Abbreviation string
 }
 
 const (

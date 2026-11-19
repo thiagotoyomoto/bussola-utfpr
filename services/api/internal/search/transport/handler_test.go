@@ -682,6 +682,7 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 					{
 						ID:              testOrganizationalUnit,
 						Name:            "Departamento de Informática",
+						Abbreviation:    "DAINF",
 						InstitutionID:   testOrganization,
 						InstitutionName: "UTFPR",
 					},
@@ -707,6 +708,7 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 				Organizations: []domain.Organization{{
 					ID:              testOrganizationalUnit,
 					Name:            "Departamento de Informática",
+					Abbreviation:    "DAINF",
 					InstitutionID:   testOrganization,
 					InstitutionName: "UTFPR",
 				}},
@@ -762,12 +764,12 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if got := rawString(t, unit, "type"); got != "organizational_unit" {
 		t.Errorf("nó unidade type = %q", got)
 	}
-	if got := rawString(t, unit, "name"); got != "Departamento de Informática" {
-		t.Errorf("nó unidade name = %q", got)
+	if got := rawString(t, unit, "label"); got != "DAINF" {
+		t.Errorf("nó unidade label = %q, esperado acrônimo", got)
 	}
-	for _, forbidden := range []string{"institution_id", "organization_id"} {
+	for _, forbidden := range []string{"institution_id", "organization_id", "name"} {
 		if _, ok := unit[forbidden]; ok {
-			t.Errorf("nó unidade contém FK %q", forbidden)
+			t.Errorf("nó unidade contém %q, esperado ausente", forbidden)
 		}
 	}
 
@@ -874,6 +876,7 @@ func TestGraphIncludesFilterNodesAndLinks(t *testing.T) {
 				{ID: testAreaA, Kind: domain.FilterNodeKnowledgeArea, Name: "Engenharia de Software", Path: "exatas/comp/eng"},
 				{ID: testAreaB, Kind: domain.FilterNodeKnowledgeArea, Name: "Ciência da Computação", Path: "exatas/comp"},
 				{ID: testOrganization, Kind: domain.FilterNodeOrganization, Name: "UTFPR"},
+				{ID: testOrganizationalUnitB, Kind: domain.FilterNodeOrganizationalUnit, Name: "Campus Curitiba", Abbreviation: "CC"},
 				{ID: unknownUnit, Kind: domain.FilterNodeOrganizationalUnit},
 			},
 			Links: []domain.FilterLink{
@@ -901,10 +904,10 @@ func TestGraphIncludesFilterNodesAndLinks(t *testing.T) {
 	if len(nodesByID) != len(body.Data.Nodes) {
 		t.Fatal("ids de nós duplicados")
 	}
-	// professor + unidade + organização + 2 áreas + unidade desconhecida = 6
+	// professor + unidade + organização + 2 áreas + unidade do filtro + unidade desconhecida = 7
 	// (área do filtro com mesmo ID da área da página não duplica).
-	if len(body.Data.Nodes) != 6 {
-		t.Fatalf("len(nodes) = %d, esperado 6", len(body.Data.Nodes))
+	if len(body.Data.Nodes) != 7 {
+		t.Fatalf("len(nodes) = %d, esperado 7", len(body.Data.Nodes))
 	}
 
 	area := nodesByID[testAreaB.String()]
@@ -926,6 +929,17 @@ func TestGraphIncludesFilterNodesAndLinks(t *testing.T) {
 	}
 	if got := rawString(t, unknown, "label"); got != unknownUnit.String() {
 		t.Errorf("nó desconhecido label = %q, esperado fallback para o ID", got)
+	}
+
+	unitB := nodesByID[testOrganizationalUnitB.String()]
+	if got := rawString(t, unitB, "type"); got != "organizational_unit" {
+		t.Errorf("nó unidade do filtro type = %q", got)
+	}
+	if got := rawString(t, unitB, "label"); got != "CC" {
+		t.Errorf("nó unidade do filtro label = %q, esperado acrônimo", got)
+	}
+	if _, ok := unitB["name"]; ok {
+		t.Errorf("nó unidade do filtro contém name, esperado ausente")
 	}
 
 	edgesByID := make(map[string]map[string]json.RawMessage, len(body.Data.Edges))

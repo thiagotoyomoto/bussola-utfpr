@@ -216,6 +216,17 @@ func TestFusekiIntegration(t *testing.T) {
 			t.Fatalf("nó campus = %+v", campusNode)
 		}
 		requireFilterLink(t, unitGraph, unit, integrationCampus, domain.FilterLinkOrganizationalUnitOf)
+
+		deptGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+			OrganizationalUnits: []uuid.UUID{unit},
+		}, all.Items)
+		if err != nil {
+			t.Fatalf("ResolveFilterGraph(unidade com sigla) erro = %v", err)
+		}
+		deptNode := requireFilterNode(t, deptGraph, unit)
+		if deptNode.Abbreviation != "DAINF" {
+			t.Fatalf("sigla do departamento = %q, esperado DAINF", deptNode.Abbreviation)
+		}
 	})
 
 	t.Run("paginacao e total", func(t *testing.T) {

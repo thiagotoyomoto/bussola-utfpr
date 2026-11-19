@@ -365,6 +365,31 @@ func TestDecodeDetailsEmptyResponse(t *testing.T) {
 	}
 }
 
+func TestDecodeDetailsAbbreviation(t *testing.T) {
+	row := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", uuid.Nil, "", uuid.Nil, "", "")
+	row["organizationAbbreviation"] = literalBinding("DAINF")
+
+	items, err := decodeDetails(resultsJSON(t, row), []pageRow{{ID: professorA, Name: "Maria Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items) != 1 || len(items[0].Organizations) != 1 {
+		t.Fatalf("detalhes inesperados: %+v", items)
+	}
+	if got := items[0].Organizations[0].Abbreviation; got != "DAINF" {
+		t.Fatalf("abreviação = %q, esperado DAINF", got)
+	}
+
+	without := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", uuid.Nil, "", uuid.Nil, "", "")
+	plain, err := decodeDetails(resultsJSON(t, without), []pageRow{{ID: professorA, Name: "Maria Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if got := plain[0].Organizations[0].Abbreviation; got != "" {
+		t.Fatalf("abreviação = %q, esperado vazio sem o binding", got)
+	}
+}
+
 func TestDecodeFilterEntitiesMalformed(t *testing.T) {
 	filters := domain.Filters{KnowledgeAreas: []uuid.UUID{areaA}}
 

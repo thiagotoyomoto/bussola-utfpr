@@ -109,6 +109,7 @@ func TestSPARQLTranslatorOrganizationUpsertIsIdempotent(t *testing.T) {
 		"INSERT DATA {\n    GRAPH <"+translatorTestGraph+"> {",
 		triple(iri, rdfType, foafOrganization),
 		triple(iri, rdfsLabel, languageLiteral("Universidade Tecnológica Federal do Paraná", "pt-BR")),
+		triple(iri, vivoAbbreviation, literal("UTFPR")),
 		triple(iri, dctermsModified, `"2026-11-08T12:34:56Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`),
 	)
 	if strings.Count(first, "INSERT DATA") != 1 {
@@ -214,6 +215,7 @@ func TestSPARQLTranslatorOrganizationalUnitMapping(t *testing.T) {
 			TypeName:       "Departamento",
 			TypeLevel:      3,
 			Name:           "Departamento de Informática",
+			Acronym:        "DAINF",
 			UpdatedAt:      translatorTestTime,
 		},
 		translatorTestTime,
@@ -223,6 +225,7 @@ func TestSPARQLTranslatorOrganizationalUnitMapping(t *testing.T) {
 		triple(iri, rdfType, foafOrganization),
 		triple(iri, rdfType, bussolaOrganizationalUnit),
 		triple(iri, rdfsLabel, languageLiteral("Departamento de Informática", "pt-BR")),
+		triple(iri, vivoAbbreviation, literal("DAINF")),
 		triple(iri, bussolaOrganizationalUnitOf, "<urn:bussola:organizational-unit:"+translatorParentUnitID.String()+">"),
 	)
 
@@ -239,6 +242,7 @@ func TestSPARQLTranslatorOrganizationalUnitMapping(t *testing.T) {
 	requireContains(t, translateEvent(t, root),
 		triple(iri, bussolaOrganizationalUnitOf, "<urn:bussola:organization:"+translatorOrgID.String()+">"),
 	)
+	requireNotContains(t, translateEvent(t, root), vivoAbbreviation)
 }
 
 func TestSPARQLTranslatorAcademicTermMapping(t *testing.T) {

@@ -50,6 +50,7 @@ const (
 	vivoEnd           = "<http://vivoweb.org/ontology/core#end>"
 	vivoRelates       = "<http://vivoweb.org/ontology/core#relates>"
 	vivoRelatedBy     = "<http://vivoweb.org/ontology/core#relatedBy>"
+	vivoAbbreviation  = "<http://vivoweb.org/ontology/core#abbreviation>"
 
 	skosConcept    = "<http://www.w3.org/2004/02/skos/core#Concept>"
 	skosPrefLabel  = "<http://www.w3.org/2004/02/skos/core#prefLabel>"
@@ -176,11 +177,13 @@ func translateOrganization(graph string, data graph_events.OrganizationData, del
 		return "", fmt.Errorf("graph-writer: organization %s: %w", data.ID, err)
 	}
 
-	builder.insert([]string{
+	triples := []string{
 		triple(iri, rdfType, foafOrganization),
 		triple(iri, rdfsLabel, languageLiteral(data.Name, "pt-BR")),
-		triple(iri, dctermsModified, modified),
-	})
+	}
+	triples = append(triples, abbreviationTriples(iri, data.Acronym)...)
+	triples = append(triples, triple(iri, dctermsModified, modified))
+	builder.insert(triples)
 	return builder.String(), nil
 }
 
@@ -209,14 +212,23 @@ func translateOrganizationalUnit(graph string, data graph_events.OrganizationalU
 		return "", fmt.Errorf("graph-writer: organizational_unit %s: %w", data.ID, err)
 	}
 
-	builder.insert([]string{
+	triples := []string{
 		triple(iri, rdfType, foafOrganization),
 		triple(iri, rdfType, bussolaOrganizationalUnit),
 		triple(iri, rdfsLabel, languageLiteral(data.Name, "pt-BR")),
 		triple(iri, bussolaOrganizationalUnitOf, parentIRI(data.ParentID, data.OrganizationID)),
-		triple(iri, dctermsModified, modified),
-	})
+	}
+	triples = append(triples, abbreviationTriples(iri, data.Acronym)...)
+	triples = append(triples, triple(iri, dctermsModified, modified))
+	builder.insert(triples)
 	return builder.String(), nil
+}
+
+func abbreviationTriples(iri, acronym string) []string {
+	if acronym == "" {
+		return nil
+	}
+	return []string{triple(iri, vivoAbbreviation, literal(acronym))}
 }
 
 func translateAcademicTerm(graph string, data graph_events.AcademicTermData, deleted bool) (string, error) {

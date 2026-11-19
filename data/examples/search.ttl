@@ -46,6 +46,7 @@
 
 <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb> a foaf:Organization, bussola:OrganizationalUnit ;
     rdfs:label "Departamento de Informática"@pt-BR ;
+    vivo:abbreviation "DAINF" ;
     bussola:organizationalUnitOf <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa> .
 
 # ---------------------------------------------------------------------------

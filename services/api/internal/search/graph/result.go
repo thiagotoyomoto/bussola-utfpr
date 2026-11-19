@@ -171,6 +171,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 
 				organization := domain.Organization{ID: organizationID}
 				organization.Name, _ = bindingValue(row, "organizationName")
+				organization.Abbreviation, _ = bindingValue(row, "organizationAbbreviation")
 				if rawInstitution, ok := bindingValue(row, "institution"); ok {
 					institutionID, err := parseEntityIRI(rawInstitution, entityOrganization)
 					if err != nil {
@@ -309,8 +310,9 @@ func decodeFilterEntities(body []byte, filters domain.Filters) ([]domain.FilterN
 	}
 
 	type described struct {
-		label    string
-		notation string
+		label        string
+		notation     string
+		abbreviation string
 	}
 	byIRI := make(map[string]described, len(rows))
 	for _, row := range rows {
@@ -327,6 +329,9 @@ func decodeFilterEntities(body []byte, filters domain.Filters) ([]domain.FilterN
 		}
 		if notation, ok := bindingValue(row, "notation"); ok && entry.notation == "" {
 			entry.notation = notation
+		}
+		if abbreviation, ok := bindingValue(row, "abbreviation"); ok && entry.abbreviation == "" {
+			entry.abbreviation = abbreviation
 		}
 		byIRI[raw] = entry
 	}
@@ -353,9 +358,10 @@ func decodeFilterEntities(body []byte, filters domain.Filters) ([]domain.FilterN
 	for _, unit := range filters.OrganizationalUnits {
 		entry := byIRI[entityIRI(entityOrganizationalUnit, unit)]
 		nodes = append(nodes, domain.FilterNode{
-			ID:   unit,
-			Kind: domain.FilterNodeOrganizationalUnit,
-			Name: entry.label,
+			ID:           unit,
+			Kind:         domain.FilterNodeOrganizationalUnit,
+			Name:         entry.label,
+			Abbreviation: entry.abbreviation,
 		})
 	}
 	return nodes, nil

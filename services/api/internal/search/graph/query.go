@@ -40,6 +40,7 @@ const professorDetailsBlock = `?professor foaf:name ?name .`
 const organizationDetailsBlock = `OPTIONAL {
     ?professor bussola:facultyMemberIn ?organization .
     ?organization rdfs:label ?organizationName .
+    OPTIONAL { ?organization vivo:abbreviation ?organizationAbbreviation . }
     OPTIONAL {
         ?organization bussola:organizationalUnitOf* ?institution .
         ?institution rdfs:label ?institutionName .
@@ -55,7 +56,7 @@ const knowledgeAreaDetailsBlock = `OPTIONAL {
 
 const lattesDetailsBlock = `OPTIONAL { ?professor bussola:lattesURL ?lattesURL . }`
 
-const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL`
+const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL`
 
 type QueryBuilder struct {
 	graph string
@@ -189,13 +190,14 @@ func (b *QueryBuilder) FilterDescribeQuery(filters domain.Filters) string {
 	}
 	entities.WriteString("}")
 	body := strings.Join([]string{
-		"SELECT DISTINCT ?entity ?label ?notation",
+		"SELECT DISTINCT ?entity ?label ?notation ?abbreviation",
 		"WHERE {",
 		"    GRAPH <" + b.graph + "> {",
 		indentBlock(entities.String(), "        "),
 		"        OPTIONAL { ?entity skos:prefLabel ?label . }",
 		"        OPTIONAL { ?entity rdfs:label ?label . }",
 		"        OPTIONAL { ?entity skos:notation ?notation . }",
+		"        OPTIONAL { ?entity vivo:abbreviation ?abbreviation . }",
 		"    }",
 		"}",
 	}, "\n")
