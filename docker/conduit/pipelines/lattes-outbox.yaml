@@ -3,8 +3,8 @@
 # Le SOMENTE `lattes.outbox` + `conduit.heartbeat`, nada mais.
 # Topologia resultante:
 #   routing key bussola.lattes.<aggregate_type> no exchange `cdc` (topic),
-#   ex.: bussola.lattes.professor_lattes_identity ->
-#        bussola.graph-writer.lattes.professor_lattes_identity.
+#   ex.: bussola.lattes.professor_lattes_curriculum ->
+#        bussola.graph-writer.lattes.professor_lattes_curriculum.
 #
 # Pipeline dedicado (slot e publication próprios, conduit_lattes_outbox_*):
 # o conector resolve cada entrada de `tables` via `search_path` da url, então

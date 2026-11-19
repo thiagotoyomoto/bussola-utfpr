@@ -69,8 +69,7 @@ func (s *ReconcileStore) Enqueue(
 
 func reconcileOutboxTable(aggregateType string) string {
 	switch graph_events.AggregateType(aggregateType) {
-	case graph_events.AggregateProfessorLattesIdentity,
-		graph_events.AggregateProfessorLattesCurriculum:
+	case graph_events.AggregateProfessorLattesCurriculum:
 		return "lattes.outbox"
 	default:
 		return "registry.outbox"

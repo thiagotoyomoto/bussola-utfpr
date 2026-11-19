@@ -83,7 +83,7 @@ func decodeData[T any](t *testing.T, envelope graph_events.Envelope) T {
 	return data
 }
 
-func TestPostgresCompleteIdentityPublishesGraphEvent(t *testing.T) {
+func TestPostgresCompleteIdentityDoesNotPublishGraphEvent(t *testing.T) {
 	pool := testPool(t)
 	truncateLattes(t, pool)
 
@@ -103,42 +103,23 @@ func TestPostgresCompleteIdentityPublishesGraphEvent(t *testing.T) {
 	}
 
 	events := loadOutboxEvents(t, pool)
-	if len(events) != 1 {
-		t.Fatalf("outbox = %d; esperava 1 (ProfessorLattesIdentityUpserted)", len(events))
-	}
-	if events[0].eventType != string(graph_events.ProfessorLattesIdentityUpserted) {
-		t.Fatalf("event_type = %q; esperava %q", events[0].eventType, graph_events.ProfessorLattesIdentityUpserted)
-	}
-
-	envelope := decodeEnvelope(t, events[0].payload)
-	if envelope.EventVersion != graph_events.EventVersion {
-		t.Fatalf("event_version = %q; esperava %q", envelope.EventVersion, graph_events.EventVersion)
-	}
-	if envelope.Aggregate.Type != graph_events.AggregateProfessorLattesIdentity || envelope.Aggregate.ID != professorID {
-		t.Fatalf("aggregate inesperado: %+v", envelope.Aggregate)
-	}
-
-	data := decodeData[graph_events.ProfessorLattesIdentityData](t, envelope)
-	if data.ProfessorID != professorID || data.LattesID10 != identity.LattesID10 ||
-		data.LattesID16 != identity.LattesID16 || data.LattesURL != identity.LattesURL {
-		t.Fatalf("data inesperado: %+v", data)
+	if len(events) != 0 {
+		t.Fatalf("outbox = %d; esperava 0 (identidade não publica evento)", len(events))
 	}
 
 	var (
-		createdAt time.Time
-		updatedAt *time.Time
+		lattesID10 string
+		lattesID16 string
+		lattesURL  string
 	)
 	if err := pool.QueryRow(context.Background(), `
-		SELECT created_at, updated_at
+		SELECT lattes_10_id, lattes_16_id, lattes_url
 		  FROM lattes.professor_lattes_identity
-		 WHERE professor_id = $1`, professorID).Scan(&createdAt, &updatedAt); err != nil {
+		 WHERE professor_id = $1`, professorID).Scan(&lattesID10, &lattesID16, &lattesURL); err != nil {
 		t.Fatalf("consultar identidade persistida: %v", err)
 	}
-	if expected := eventTime(createdAt, updatedAt); !data.UpdatedAt.Equal(expected) {
-		t.Fatalf("updated_at do evento = %s; esperava %s", data.UpdatedAt, expected)
-	}
-	if !envelope.OccurredAt.Equal(data.UpdatedAt) {
-		t.Fatalf("occurred_at = %s; esperava updated_at %s", envelope.OccurredAt, data.UpdatedAt)
+	if lattesID10 != identity.LattesID10 || lattesID16 != identity.LattesID16 || lattesURL != identity.LattesURL {
+		t.Fatalf("identidade persistida diverge: %q/%q/%q", lattesID10, lattesID16, lattesURL)
 	}
 
 	if got := countRows(t, pool, `

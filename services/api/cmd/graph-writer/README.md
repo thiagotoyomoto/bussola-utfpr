@@ -31,7 +31,7 @@ Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/bussola.*) ──A
 |---|---|---|
 | `DATABASE_URL` | montada de `DATABASE_DEFAULT_*` | conexão com o Postgres (backfill, reconcile e scheduler; o consumo contínuo usa o RabbitMQ) |
 | `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | conexão AMQP (compose usa o usuário `graph-writer`, só leitura nas filas `bussola.*`) |
-| `GRAPH_WRITER_QUEUES` | `bussola.graph-writer.registry.organization,bussola.graph-writer.registry.organizational_unit,bussola.graph-writer.registry.organizational_unit_type,bussola.graph-writer.registry.academic_term,bussola.graph-writer.registry.professor,bussola.graph-writer.registry.professor_availability,bussola.graph-writer.registry.tcc_theme,bussola.graph-writer.lattes.professor_lattes_identity,bussola.graph-writer.lattes.professor_lattes_curriculum` | filas consumidas (uma por módulo/agregado; a fila é `bussola.graph-writer.<módulo>.<agregado>` com binding na routing key `bussola.<módulo>.<agregado>`) |
+| `GRAPH_WRITER_QUEUES` | `bussola.graph-writer.registry.organization,bussola.graph-writer.registry.organizational_unit,bussola.graph-writer.registry.organizational_unit_type,bussola.graph-writer.registry.academic_term,bussola.graph-writer.registry.professor,bussola.graph-writer.registry.professor_availability,bussola.graph-writer.registry.tcc_theme,bussola.graph-writer.lattes.professor_lattes_curriculum` | filas consumidas (uma por módulo/agregado; a fila é `bussola.graph-writer.<módulo>.<agregado>` com binding na routing key `bussola.<módulo>.<agregado>`) |
 | `GRAPH_WRITER_PREFETCH` | `1` | mensagens não confirmadas por vez; 1 preserva a ordem estrita (global e por agregado) |
 | `GRAPH_WRITER_MAX_ATTEMPTS` | `10` | falhas transitórias consecutivas toleradas antes de descartar para a DLQ |
 | `FUSEKI_UPDATE_URL` | `http://localhost:3030/bussola/update` | endpoint de escrita; a URL de `/query` é derivada |
@@ -129,16 +129,16 @@ apaga órfãos automaticamente.
 Detalhes do contrato:
 
 - Agregados verificados: `organization`, `organizational_unit`,
-  `academic_term`, `professor`, `professor_availability`, `tcc_theme`,
-  `professor_lattes_identity` e `professor_lattes_curriculum`.
-- Identidade e currículo Lattes são chaveados por `professor_id`, porque o
+  `academic_term`, `professor`, `professor_availability`, `tcc_theme`
+  e `professor_lattes_curriculum`.
+- O currículo Lattes é chaveado por `professor_id`, porque o
   grafo não cria nó próprio de currículo: o currículo materializa
   `bussola:hasKnowledgeArea` no nó do professor.
 - Currículo sem áreas não tem marcador no grafo. Se o professor ainda tiver
   `hasKnowledgeArea`, o reconciliador trata como desatualizado e reemite o
   upsert para limpar as triplas remanescentes.
 - `dcterms:modified` é compartilhado por mais de um agregado no nó do professor
-  (professor, identidade e currículo). A comparação só marca desatualizado
+  (professor e currículo). A comparação só marca desatualizado
   quando o grafo está **anterior** ao `updated_at`; um `modified` mais novo
   (escrito por outro agregado) não gera falso positivo.
 - O currículo do Lattes usa `Upserted` nos dois casos; disponibilidade usa
@@ -205,7 +205,7 @@ humana. Procedimento seguro:
 2. Se o evento existe, reprocesse-o a partir da DLQ (ver DLQ abaixo) — o
    tradutor remove as triplas.
 3. Se não existe, reemita um `Deleted` pela API/reconciliação (ou use o backfill
-   para os tipos sem `Deleted`, como identidade/currículo) e valide no grafo
+   para o tipo sem `Deleted`, como currículo) e valide no grafo
    temporário.
 4. Só em último caso remova as triplas manualmente no Fuseki, com o grafo e os
    IRIs anotados no chamado.

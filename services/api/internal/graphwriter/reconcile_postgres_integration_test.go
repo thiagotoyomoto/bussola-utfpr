@@ -57,8 +57,8 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 		SELECT count(*) FROM lattes.outbox`).Scan(&lattesPending); err != nil {
 		t.Fatalf("contar lattes.outbox: %v", err)
 	}
-	if lattesPending != 2 {
-		t.Fatalf("lattes.outbox = %d; esperava 2 (identity + curriculum)", lattesPending)
+	if lattesPending != 1 {
+		t.Fatalf("lattes.outbox = %d; esperava 1 (curriculum)", lattesPending)
 	}
 
 	rows, err := pool.Query(context.Background(), `
@@ -89,7 +89,6 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 		string(graph_events.ProfessorCreated),
 		string(graph_events.ProfessorAvailabilityUpdated),
 		string(graph_events.TccThemeCreated),
-		string(graph_events.ProfessorLattesIdentityUpserted),
 		string(graph_events.ProfessorLattesCurriculumUpserted),
 	} {
 		if _, ok := types[want]; !ok {

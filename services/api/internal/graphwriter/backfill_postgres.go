@@ -295,45 +295,6 @@ func (s *BackfillStore) ThemeEvents(ctx context.Context) ([]graph_events.Event, 
 	return events, nil
 }
 
-func (s *BackfillStore) LattesIdentityEvents(ctx context.Context) ([]graph_events.Event, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT professor_id, lattes_10_id, lattes_16_id, lattes_url,
-		       created_at, updated_at
-		  FROM lattes.professor_lattes_identity
-		 ORDER BY professor_id`)
-	if err != nil {
-		return nil, fmt.Errorf("consultar professor_lattes_identity: %w", err)
-	}
-	defer rows.Close()
-
-	events := make([]graph_events.Event, 0)
-	for rows.Next() {
-		var (
-			data      graph_events.ProfessorLattesIdentityData
-			createdAt time.Time
-			updatedAt sql.NullTime
-		)
-		if err := rows.Scan(
-			&data.ProfessorID, &data.LattesID10, &data.LattesID16,
-			&data.LattesURL, &createdAt, &updatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("ler professor_lattes_identity: %w", err)
-		}
-		data.UpdatedAt = backfillTime(createdAt, updatedAt)
-		event, err := graph_events.NewProfessorLattesIdentityEvent(
-			graph_events.ProfessorLattesIdentityUpserted, data, data.UpdatedAt,
-		)
-		if err != nil {
-			return nil, err
-		}
-		events = append(events, event)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterar professor_lattes_identity: %w", err)
-	}
-	return events, nil
-}
-
 func (s *BackfillStore) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, created_at, updated_at
@@ -446,7 +407,6 @@ type BackfillCounts struct {
 	Availabilities      int64
 	Themes              int64
 	KnowledgeAreas      int64
-	LattesIdentities    int64
 	LattesCurriculums   int64
 }
 
@@ -462,7 +422,6 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		    (SELECT count(*) FROM registry."professor_tcc_themes" WHERE deleted_at IS NULL),
 		    (SELECT count(DISTINCT lattes_knowledge_area_id)
 		       FROM lattes.professor_lattes_curriculum_knowledge_areas),
-		    (SELECT count(*) FROM lattes.professor_lattes_identity),
 		    (SELECT count(*)
 		       FROM lattes.professor_lattes_curriculum curriculum
 		      WHERE EXISTS (
@@ -477,7 +436,6 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		&counts.Availabilities,
 		&counts.Themes,
 		&counts.KnowledgeAreas,
-		&counts.LattesIdentities,
 		&counts.LattesCurriculums,
 	)
 	if err != nil {

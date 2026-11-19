@@ -41,7 +41,6 @@ var DefaultConsumerQueues = []string{
 	"bussola.graph-writer.registry.professor",
 	"bussola.graph-writer.registry.professor_availability",
 	"bussola.graph-writer.registry.tcc_theme",
-	"bussola.graph-writer.lattes.professor_lattes_identity",
 	"bussola.graph-writer.lattes.professor_lattes_curriculum",
 }
 

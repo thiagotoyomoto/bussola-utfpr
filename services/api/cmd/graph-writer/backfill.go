@@ -103,7 +103,6 @@ func logBackfillComparison(comparison graphwriter.BackfillComparison) {
 		{"professor_availability", comparison.Availabilities},
 		{"tcc_theme", comparison.Themes},
 		{"knowledge_area", comparison.KnowledgeAreas},
-		{"professor_lattes_identity", comparison.LattesIdentities},
 		{"professor_lattes_curriculum", comparison.LattesCurriculums},
 	}
 	for _, check := range checks {

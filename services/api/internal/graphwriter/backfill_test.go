@@ -21,9 +21,8 @@ const (
 	backfillStepProfessor    = "professor"
 	backfillStepAvailability = "professor_availability"
 	backfillStepTheme        = "tcc_theme"
-	backfillStepIdentity     = "professor_lattes_identity"
 	backfillStepCurriculum   = "professor_lattes_curriculum"
-	backfillAllStepsExpected = 8
+	backfillAllStepsExpected = 7
 )
 
 type fakeBackfillSource struct {
@@ -41,7 +40,6 @@ func newFakeBackfillSource() *fakeBackfillSource {
 			backfillStepProfessor:    {backfillProfessorEvent()},
 			backfillStepAvailability: {backfillAvailabilityEvent()},
 			backfillStepTheme:        {backfillThemeEvent()},
-			backfillStepIdentity:     {backfillIdentityEvent()},
 			backfillStepCurriculum:   {backfillCurriculumEvent()},
 		},
 		errs: make(map[string]error),
@@ -81,10 +79,6 @@ func (f *fakeBackfillSource) AvailabilityEvents(ctx context.Context) ([]graph_ev
 
 func (f *fakeBackfillSource) ThemeEvents(ctx context.Context) ([]graph_events.Event, error) {
 	return f.load(backfillStepTheme, ctx)
-}
-
-func (f *fakeBackfillSource) LattesIdentityEvents(ctx context.Context) ([]graph_events.Event, error) {
-	return f.load(backfillStepIdentity, ctx)
 }
 
 func (f *fakeBackfillSource) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
@@ -195,20 +189,6 @@ func backfillThemeEvent() graph_events.Event {
 	))
 }
 
-func backfillIdentityEvent() graph_events.Event {
-	return mustEvent(graph_events.NewProfessorLattesIdentityEvent(
-		graph_events.ProfessorLattesIdentityUpserted,
-		graph_events.ProfessorLattesIdentityData{
-			ProfessorID: translatorProfessorID,
-			LattesID10:  "1234567890",
-			LattesID16:  "1234567890123456",
-			LattesURL:   "http://lattes.cnpq.br/1234567890123456",
-			UpdatedAt:   translatorTestTime,
-		},
-		translatorTestTime,
-	))
-}
-
 func backfillCurriculumEvent() graph_events.Event {
 	parent := translatorParentAreaID
 	return mustEvent(graph_events.NewProfessorLattesCurriculumEvent(
@@ -266,7 +246,6 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 		string(graph_events.ProfessorCreated),
 		string(graph_events.ProfessorAvailabilityUpdated),
 		string(graph_events.TccThemeCreated),
-		string(graph_events.ProfessorLattesIdentityUpserted),
 		string(graph_events.ProfessorLattesCurriculumUpserted),
 	}
 	if len(graph.updates) != len(wantOrder) {
@@ -290,7 +269,6 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 		graph_events.AggregateProfessor,
 		graph_events.AggregateProfessorAvailability,
 		graph_events.AggregateTccTheme,
-		graph_events.AggregateProfessorLattesIdentity,
 		graph_events.AggregateProfessorLattesCurriculum,
 	} {
 		if stats.ByAggregate[aggregate] != 1 {

@@ -304,7 +304,6 @@ func TestSPARQLTranslatorProfessorUpsertPreservesOtherAggregates(t *testing.T) {
 	requireNotContains(t, update,
 		"DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+iri+" ?p ?o .",
 		bussolaHasKnowledgeArea,
-		brcrisLattesIdentifier,
 	)
 }
 
@@ -335,29 +334,6 @@ func TestSPARQLTranslatorAvailabilityMapping(t *testing.T) {
 		triple(iri, dctermsModified, `"2026-11-08T12:34:56Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`),
 	)
 	requireNotContains(t, update, "não escrever no grafo")
-}
-
-func TestSPARQLTranslatorLattesIdentityMapping(t *testing.T) {
-	event := mustEvent(graph_events.NewProfessorLattesIdentityEvent(
-		graph_events.ProfessorLattesIdentityUpserted,
-		graph_events.ProfessorLattesIdentityData{
-			ProfessorID: translatorProfessorID,
-			LattesID10:  "1234567890",
-			LattesID16:  "1234567890123456",
-			LattesURL:   "http://lattes.cnpq.br/1234567890123456",
-			UpdatedAt:   translatorTestTime,
-		},
-		translatorTestTime,
-	))
-	update := translateEvent(t, event)
-
-	requireContains(t, update,
-		"DELETE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+professorIRI()+" ?p ?o .",
-		"VALUES ?p { "+brcrisLattesIdentifier+" "+bussolaLattesURL,
-		triple(professorIRI(), brcrisLattesIdentifier, literal("1234567890123456")),
-		triple(professorIRI(), bussolaLattesURL, anyURILiteral("http://lattes.cnpq.br/1234567890123456")),
-	)
-	requireNotContains(t, update, "DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+professorIRI()+" ?p ?o .")
 }
 
 func TestSPARQLTranslatorLattesCurriculumMapping(t *testing.T) {

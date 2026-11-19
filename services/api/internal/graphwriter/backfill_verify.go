@@ -55,7 +55,6 @@ type BackfillComparison struct {
 	Availabilities      BackfillCount
 	Themes              BackfillCount
 	KnowledgeAreas      BackfillCount
-	LattesIdentities    BackfillCount
 	LattesCurriculums   BackfillCount
 }
 
@@ -67,7 +66,6 @@ func (c BackfillComparison) OK() bool {
 		c.Availabilities.OK() &&
 		c.Themes.OK() &&
 		c.KnowledgeAreas.OK() &&
-		c.LattesIdentities.OK() &&
 		c.LattesCurriculums.OK()
 }
 
@@ -83,7 +81,6 @@ func (c BackfillComparison) Differences() []string {
 		{"professor_availability", c.Availabilities},
 		{"tcc_theme", c.Themes},
 		{"knowledge_area", c.KnowledgeAreas},
-		{"professor_lattes_identity", c.LattesIdentities},
 		{"professor_lattes_curriculum", c.LattesCurriculums},
 	}
 	differences := make([]string, 0)
@@ -154,7 +151,6 @@ func (v *BackfillVerifier) Verify(
 		{"professor_availability", "?s a " + bussolaAdvisingAvailability + " .", &graphCounts.Availabilities},
 		{"tcc_theme", "?s a " + bussolaTccTheme + " .", &graphCounts.Themes},
 		{"knowledge_area", "?s a " + bussolaKnowledgeArea + " .", &graphCounts.KnowledgeAreas},
-		{"professor_lattes_identity", "?s " + brcrisLattesIdentifier + " ?id .", &graphCounts.LattesIdentities},
 		{"professor_lattes_curriculum", "?s " + bussolaHasKnowledgeArea + " ?area .", &graphCounts.LattesCurriculums},
 	}
 	for _, query := range queries {
@@ -173,7 +169,6 @@ func (v *BackfillVerifier) Verify(
 		Availabilities:      BackfillCount{Postgres: postgres.Availabilities, Graph: graphCounts.Availabilities},
 		Themes:              BackfillCount{Postgres: postgres.Themes, Graph: graphCounts.Themes},
 		KnowledgeAreas:      BackfillCount{Postgres: postgres.KnowledgeAreas, Graph: graphCounts.KnowledgeAreas},
-		LattesIdentities:    BackfillCount{Postgres: postgres.LattesIdentities, Graph: graphCounts.LattesIdentities},
 		LattesCurriculums:   BackfillCount{Postgres: postgres.LattesCurriculums, Graph: graphCounts.LattesCurriculums},
 	}, nil
 }

@@ -62,8 +62,6 @@ const (
 
 	dctermsSubject = "<http://purl.org/dc/terms/subject>"
 
-	brcrisLattesIdentifier = "<https://brcris.ibict.br/ontology/lattesIdentifier>"
-
 	bussolaNormalizedName       = "<https://bussola.utfpr.edu.br/ontology/normalizedName>"
 	bussolaFacultyMemberIn      = "<https://bussola.utfpr.edu.br/ontology/facultyMemberIn>"
 	bussolaOrganizationalUnit   = "<https://bussola.utfpr.edu.br/ontology/OrganizationalUnit>"
@@ -79,12 +77,10 @@ const (
 	bussolaHasKnowledgeArea     = "<https://bussola.utfpr.edu.br/ontology/hasKnowledgeArea>"
 	bussolaTccTheme             = "<https://bussola.utfpr.edu.br/ontology/TccTheme>"
 	bussolaIsActive             = "<https://bussola.utfpr.edu.br/ontology/isActive>"
-	bussolaLattesURL            = "<https://bussola.utfpr.edu.br/ontology/lattesURL>"
 
 	xsdDateTime = "<http://www.w3.org/2001/XMLSchema#dateTime>"
 	xsdInteger  = "<http://www.w3.org/2001/XMLSchema#integer>"
 	xsdBoolean  = "<http://www.w3.org/2001/XMLSchema#boolean>"
-	xsdAnyURI   = "<http://www.w3.org/2001/XMLSchema#anyURI>"
 )
 
 func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (string, error) {
@@ -150,13 +146,6 @@ func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (strin
 			return "", err
 		}
 		return translateTccTheme(graph, data, deleted || data.DeletedAt != nil)
-
-	case graph_events.AggregateProfessorLattesIdentity:
-		data, err := decodeData[graph_events.ProfessorLattesIdentityData](envelope.Data)
-		if err != nil {
-			return "", err
-		}
-		return translateProfessorLattesIdentity(graph, data)
 
 	case graph_events.AggregateProfessorLattesCurriculum:
 		data, err := decodeData[graph_events.ProfessorLattesCurriculumData](envelope.Data)
@@ -398,40 +387,6 @@ func translateTccTheme(graph string, data graph_events.TccThemeData, deleted boo
 	return builder.String(), nil
 }
 
-func translateProfessorLattesIdentity(graph string, data graph_events.ProfessorLattesIdentityData) (string, error) {
-	if data.ProfessorID == uuid.Nil {
-		return "", fmt.Errorf("graph-writer: professor_lattes_identity sem professor_id")
-	}
-	iri := entityIRI(entityProfessor, data.ProfessorID)
-
-	lattesID := strings.TrimSpace(data.LattesID16)
-	if lattesID == "" {
-		lattesID = strings.TrimSpace(data.LattesID10)
-	}
-
-	modified, err := dateTimeLiteral(data.UpdatedAt)
-	if err != nil {
-		return "", fmt.Errorf("graph-writer: professor_lattes_identity %s: %w", data.ProfessorID, err)
-	}
-
-	builder := newUpdateBuilder(graph)
-	builder.deletePredicates(iri, []string{
-		brcrisLattesIdentifier,
-		bussolaLattesURL,
-		dctermsModified,
-	})
-
-	triples := []string{triple(iri, dctermsModified, modified)}
-	if lattesID != "" {
-		triples = append(triples, triple(iri, brcrisLattesIdentifier, literal(lattesID)))
-	}
-	if url := strings.TrimSpace(data.LattesURL); url != "" {
-		triples = append(triples, triple(iri, bussolaLattesURL, anyURILiteral(url)))
-	}
-	builder.insert(triples)
-	return builder.String(), nil
-}
-
 func translateProfessorLattesCurriculum(graph string, data graph_events.ProfessorLattesCurriculumData) (string, error) {
 	if data.ProfessorID == uuid.Nil {
 		return "", fmt.Errorf("graph-writer: professor_lattes_curriculum sem professor_id")
@@ -586,10 +541,6 @@ func integerLiteral(value int) string {
 
 func booleanLiteral(value bool) string {
 	return `"` + strconv.FormatBool(value) + `"^^` + xsdBoolean
-}
-
-func anyURILiteral(value string) string {
-	return literal(value) + "^^" + xsdAnyURI
 }
 
 func languageLiteral(value, language string) string {

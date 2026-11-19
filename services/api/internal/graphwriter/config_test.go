@@ -43,7 +43,7 @@ func validConfig() Config {
 		FusekiTimeout:   10 * time.Second,
 		Graph:           "urn:bussola:search",
 		RabbitMQURL:     "amqp://graph-writer:secret@rabbitmq:5672/",
-		Queues:          []string{"bussola.graph-writer.registry.organization", "bussola.graph-writer.registry.organizational_unit", "bussola.graph-writer.registry.organizational_unit_type", "bussola.graph-writer.registry.academic_term", "bussola.graph-writer.registry.professor", "bussola.graph-writer.registry.professor_availability", "bussola.graph-writer.registry.tcc_theme", "bussola.graph-writer.lattes.professor_lattes_identity", "bussola.graph-writer.lattes.professor_lattes_curriculum"},
+		Queues:          []string{"bussola.graph-writer.registry.organization", "bussola.graph-writer.registry.organizational_unit", "bussola.graph-writer.registry.organizational_unit_type", "bussola.graph-writer.registry.academic_term", "bussola.graph-writer.registry.professor", "bussola.graph-writer.registry.professor_availability", "bussola.graph-writer.registry.tcc_theme", "bussola.graph-writer.lattes.professor_lattes_curriculum"},
 		Prefetch:        1,
 		MaxAttempts:     10,
 		HTTPPort:        "8082",

@@ -318,16 +318,6 @@ func reconcileSteps() []reconcileStep {
 			updated: graph_events.TccThemeUpdated,
 		},
 		{
-			aggregate: graph_events.AggregateProfessorLattesIdentity,
-			entity:    entityProfessor,
-			pattern:   "?s " + brcrisLattesIdentifier + " ?identifier .",
-			load: func(ctx context.Context, source BackfillSource) ([]graph_events.Event, error) {
-				return source.LattesIdentityEvents(ctx)
-			},
-			created: graph_events.ProfessorLattesIdentityUpserted,
-			updated: graph_events.ProfessorLattesIdentityUpserted,
-		},
-		{
 			aggregate: graph_events.AggregateProfessorLattesCurriculum,
 			entity:    entityProfessor,
 			pattern:   "?s " + bussolaHasKnowledgeArea + " ?area .",
@@ -461,12 +451,6 @@ func snapshotsByKey(step reconcileStep, events []graph_events.Event) (map[uuid.U
 
 		key := event.AggregateID
 		switch step.aggregate {
-		case graph_events.AggregateProfessorLattesIdentity:
-			var identity graph_events.ProfessorLattesIdentityData
-			if err := json.Unmarshal(envelope.Data, &identity); err != nil {
-				return nil, fmt.Errorf("decodificar identidade Lattes: %w", err)
-			}
-			key = identity.ProfessorID
 		case graph_events.AggregateProfessorLattesCurriculum:
 			var curriculum graph_events.ProfessorLattesCurriculumData
 			if err := json.Unmarshal(envelope.Data, &curriculum); err != nil {
@@ -588,12 +572,6 @@ func rebuildReconcileEvent(
 			return graph_events.Event{}, err
 		}
 		return graph_events.NewTccThemeEvent(eventType, data, occurredAt)
-	case graph_events.AggregateProfessorLattesIdentity:
-		data, err := decodeData[graph_events.ProfessorLattesIdentityData](envelope.Data)
-		if err != nil {
-			return graph_events.Event{}, err
-		}
-		return graph_events.NewProfessorLattesIdentityEvent(eventType, data, occurredAt)
 	case graph_events.AggregateProfessorLattesCurriculum:
 		data, err := decodeData[graph_events.ProfessorLattesCurriculumData](envelope.Data)
 		if err != nil {

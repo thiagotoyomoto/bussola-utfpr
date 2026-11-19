@@ -101,10 +101,6 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		{`INSERT INTO registry."professor_tcc_themes" (id, professor_id, title, description, active)
 		  VALUES ($1, $2, 'Busca semântica', 'descrição', true)`,
 			[]any{fixture.theme, fixture.professor}},
-		{`INSERT INTO lattes.professor_lattes_identity
-		    (id, professor_id, lattes_10_id, lattes_16_id, lattes_url)
-		  VALUES ($1, $2, '1234567890', '1234567890123456', 'http://lattes.cnpq.br/1234567890123456')`,
-			[]any{uuid.Must(uuid.NewV7()), fixture.professor}},
 		{`INSERT INTO lattes.professor_lattes_curriculum (id, professor_id, content)
 		  VALUES ($1, $2, '{"research_areas":[]}'::jsonb)`,
 			[]any{fixture.curriculum, fixture.professor}},
@@ -214,14 +210,6 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		t.Fatalf("themes = %d", len(themes))
 	}
 
-	identities, err := source.LattesIdentityEvents(ctx)
-	if err != nil {
-		t.Fatalf("LattesIdentityEvents: %v", err)
-	}
-	if len(identities) != 1 {
-		t.Fatalf("identities = %d", len(identities))
-	}
-
 	curriculums, err := source.LattesCurriculumEvents(ctx)
 	if err != nil {
 		t.Fatalf("LattesCurriculumEvents: %v", err)
@@ -251,7 +239,6 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		Availabilities:      1,
 		Themes:              1,
 		KnowledgeAreas:      2,
-		LattesIdentities:    1,
 		LattesCurriculums:   1,
 	}
 	if counts != want {

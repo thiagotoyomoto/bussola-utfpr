@@ -128,11 +128,7 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var (
-		identityCreatedAt time.Time
-		identityUpdatedAt *time.Time
-	)
-	err = tx.QueryRow(ctx, `
+	_, err = tx.Exec(ctx, `
 		INSERT INTO lattes.professor_lattes_identity
 			(id, professor_id, lattes_10_id, lattes_16_id, lattes_url, created_at)
 		VALUES ($1, $2, $3, $4, $5, now())
@@ -140,31 +136,11 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 		   SET lattes_10_id = EXCLUDED.lattes_10_id,
 		       lattes_16_id = EXCLUDED.lattes_16_id,
 		       lattes_url = EXCLUDED.lattes_url,
-		       updated_at = now()
-		RETURNING created_at, updated_at`,
+		       updated_at = now()`,
 		s.newID(), identity.ProfessorID, identity.LattesID10, identity.LattesID16, identity.LattesURL,
-	).Scan(&identityCreatedAt, &identityUpdatedAt)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("lattes: save identity: %w", err)
-	}
-
-	occurredAt := eventTime(identityCreatedAt, identityUpdatedAt)
-	event, err := graph_events.NewProfessorLattesIdentityEvent(
-		graph_events.ProfessorLattesIdentityUpserted,
-		graph_events.ProfessorLattesIdentityData{
-			ProfessorID: identity.ProfessorID,
-			LattesID10:  identity.LattesID10,
-			LattesID16:  identity.LattesID16,
-			LattesURL:   identity.LattesURL,
-			UpdatedAt:   occurredAt,
-		},
-		occurredAt,
 	)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("lattes: create identity event: %w", err)
-	}
-	if err := s.publishEvent(ctx, tx, event); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, fmt.Errorf("lattes: save identity: %w", err)
 	}
 
 	curriculumRequestID := s.newID()

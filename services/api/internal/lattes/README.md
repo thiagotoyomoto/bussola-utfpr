@@ -51,7 +51,8 @@ permite extrair o módulo para um microsserviço próprio.
   os nós do caminho de cada área (`professor_lattes_curriculum_id` e
   `lattes_knowledge_area_id`).
 - `lattes.outbox`: outbox transacional do módulo (cópia isolada da `0025` do
-  shared). Cada escrita de domínio grava o evento aqui, na mesma transação; o
+  shared). A conclusão do currículo grava o evento aqui, na mesma transação
+  (a identidade é só persistida, sem evento); o
   Conduit (pipeline `lattes-outbox.yaml`) publica no exchange `cdc` com routing
   key `bussola.lattes.<aggregate_type>`. O módulo nunca escreve em
   `public.outbox`.
