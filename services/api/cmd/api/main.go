@@ -24,6 +24,8 @@ import (
 	"br.edu.utfpr.bussola/api/internal/lattes"
 	"br.edu.utfpr.bussola/api/internal/reconcile"
 	"br.edu.utfpr.bussola/api/internal/registry"
+	regconsumer "br.edu.utfpr.bussola/api/internal/registry/consumer"
+	regstore "br.edu.utfpr.bussola/api/internal/registry/store"
 	"br.edu.utfpr.bussola/api/internal/search"
 )
 
@@ -220,6 +222,28 @@ func run() error {
 		"graph-writer: consumidores ativos (filas=%v, prefetch=%d, max_attempts=%d, grafo=%s)",
 		gwCfg.Queues, gwCfg.Prefetch, gwCfg.MaxAttempts, gwCfg.Graph,
 	)
+
+	// Réplica local do catálogo do `lattes`: consome a fila
+	// bussola.registry.lattes.knowledge_area e grava em `knowledge_area`.
+	// Usa o mesmo RABBITMQ_URL do graph-writer (guest no dev tem acesso total;
+	// em prod use credencial com leitura na fila). Desligável via
+	// REGISTRY_KNOWLEDGE_AREA_ENABLED=false.
+	if envBool("REGISTRY_KNOWLEDGE_AREA_ENABLED", true) {
+		kaConsumer := regconsumer.NewConsumer(
+			regstore.NewPostgres(pool, nil),
+			log.Default(),
+			regconsumer.Config{
+				URL:   gwCfg.RabbitMQURL,
+				Queue: env("REGISTRY_KNOWLEDGE_AREA_QUEUE", regconsumer.DefaultQueue),
+			},
+		)
+		kaCtx, kaCancel := context.WithCancel(ctx)
+		defer kaCancel()
+		go func() {
+			_ = kaConsumer.Run(kaCtx)
+		}()
+		log.Printf("registry: consumer knowledge_area ativo (fila=%s)", env("REGISTRY_KNOWLEDGE_AREA_QUEUE", regconsumer.DefaultQueue))
+	}
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

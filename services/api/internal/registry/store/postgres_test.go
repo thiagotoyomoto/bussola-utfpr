@@ -49,7 +49,8 @@ func truncateRegistryTables(t *testing.T, pool *pgxpool.Pool) {
 		         "academic_terms",
 		         "organizational_unit",
 		         "organizational_unit_type",
-		         "organization"
+		         "organization",
+		         "knowledge_area"
 		CASCADE`)
 	if err != nil {
 		t.Fatalf("limpar tabelas do registry: %v", err)

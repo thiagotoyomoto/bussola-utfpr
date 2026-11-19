@@ -65,6 +65,7 @@ const (
 	AggregateTccTheme                  AggregateType = "tcc_theme"
 	AggregateProfessorLattesIdentity   AggregateType = "professor_lattes_identity"
 	AggregateProfessorLattesCurriculum AggregateType = "professor_lattes_curriculum"
+	AggregateKnowledgeArea             AggregateType = "knowledge_area"
 )
 
 // EventType identifica a operação sofrida pelo agregado no formato
@@ -106,6 +107,10 @@ const (
 
 	ProfessorLattesIdentityUpserted   EventType = "ProfessorLattesIdentityUpserted"
 	ProfessorLattesCurriculumUpserted EventType = "ProfessorLattesCurriculumUpserted"
+
+	// KnowledgeAreaUpserted representa a criação ou atualização de um nó do
+	// catálogo de áreas do conhecimento. O agregado é o próprio nó (id).
+	KnowledgeAreaUpserted EventType = "KnowledgeAreaUpserted"
 )
 
 // allowedEventTypes restringe cada agregado aos event_types que o consumidor
@@ -148,6 +153,9 @@ var allowedEventTypes = map[AggregateType]map[EventType]struct{}{
 	},
 	AggregateProfessorLattesCurriculum: {
 		ProfessorLattesCurriculumUpserted: {},
+	},
+	AggregateKnowledgeArea: {
+		KnowledgeAreaUpserted: {},
 	},
 }
 
@@ -260,6 +268,8 @@ type ProfessorLattesIdentityData struct {
 
 // KnowledgeAreaData é um nó desnormalizado de lattes_knowledge_areas. Path é o
 // caminho completo de slugs (skos:notation) e ParentID vira skos:broader.
+// UpdatedAt é obrigatório apenas no evento standalone (KnowledgeAreaUpserted);
+// dentro do payload do currículo as áreas são snapshot sem relógio próprio.
 type KnowledgeAreaData struct {
 	ID         uuid.UUID  `json:"id"`
 	Name       string     `json:"name"`
@@ -267,6 +277,7 @@ type KnowledgeAreaData struct {
 	Path       string     `json:"path"`
 	Level      int        `json:"level"`
 	ParentID   *uuid.UUID `json:"parent_id"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 }
 
 // ProfessorLattesCurriculumData espelha professor_lattes_curriculum e já traz
@@ -370,6 +381,12 @@ func NewProfessorLattesIdentityEvent(eventType EventType, data ProfessorLattesId
 // áreas desnormalizadas. O agregado é o curriculum_id.
 func NewProfessorLattesCurriculumEvent(eventType EventType, data ProfessorLattesCurriculumData, occurredAt time.Time) (Event, error) {
 	return newEvent(AggregateProfessorLattesCurriculum, data.CurriculumID, eventType, data, occurredAt)
+}
+
+// NewKnowledgeAreaEvent cria um evento de área do conhecimento. O agregado é
+// o próprio nó (id), replicado pelo registry em `knowledge_area`.
+func NewKnowledgeAreaEvent(eventType EventType, data KnowledgeAreaData, occurredAt time.Time) (Event, error) {
+	return newEvent(AggregateKnowledgeArea, data.ID, eventType, data, occurredAt)
 }
 
 // newEvent monta o envelope, serializa o payload e valida o resultado.
@@ -560,6 +577,17 @@ func validateData(data any) error {
 		return validateUpdatedAt(value.UpdatedAt)
 	case ProfessorLattesIdentityData:
 		return validateUpdatedAt(value.UpdatedAt)
+	case KnowledgeAreaData:
+		if value.UpdatedAt == nil {
+			return fmt.Errorf("graph_events: updated_at obrigatório")
+		}
+		if err := validateUpdatedAt(*value.UpdatedAt); err != nil {
+			return err
+		}
+		// KnowledgeAreaData não carrega updated_at próprio no payload do
+		// currículo; no evento standalone o produtor preenche com o relógio
+		// de ingestão. A consistência estrutural segue a mesma regra.
+		return validateKnowledgeArea(value)
 	case ProfessorLattesCurriculumData:
 		if value.ProfessorID == uuid.Nil {
 			return fmt.Errorf("graph_events: professor_id obrigatório no currículo")

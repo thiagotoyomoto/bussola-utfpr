@@ -20,9 +20,11 @@ import (
 
 // Postgres implementa domain.Store sobre as tabelas organization,
 // organizational_unit, organizational_unit_type, professors,
-// professor_tcc_availability e professor_tcc_themes. A criação de professor
-// também enfileira uma requisição `identity` em lattes.lattes_request, na mesma
-// transação, para que o worker do Lattes resolva o currículo sem etapa manual.
+// professor_tcc_availability, professor_tcc_themes e knowledge_area
+// (réplica local do catálogo do `lattes`, sem FKs entre schemas). A criação
+// de professor também enfileira uma requisição `identity` em
+// lattes.lattes_request, na mesma transação, para que o worker do Lattes
+// resolva o currículo sem etapa manual.
 // O payload usa professor_id como referência lógica (sem FK entre schemas).
 type Postgres struct {
 	pool    *pgxpool.Pool
@@ -1164,6 +1166,66 @@ func (s *Postgres) UpdateTheme(ctx context.Context, professorID, themeID uuid.UU
 		return nil, fmt.Errorf("registry: commit update theme: %w", err)
 	}
 	return &theme, nil
+}
+
+// --- Réplica de áreas do conhecimento ---
+
+// UpsertKnowledgeArea grava a réplica local de um nó do catálogo do `lattes`.
+// Idempotente por id: o mesmo evento pode ser entregue mais de uma vez
+// (at-least-once). Não publica outbox — a réplica é sorvedouro, não fonte.
+func (s *Postgres) UpsertKnowledgeArea(ctx context.Context, area domain.KnowledgeArea) (*domain.KnowledgeArea, error) {
+	if area.ID == uuid.Nil {
+		return nil, fmt.Errorf("%w: id da área é obrigatório", domain.ErrInvalidInput)
+	}
+	stored, err := scanKnowledgeArea(s.pool.QueryRow(ctx, `
+		INSERT INTO "knowledge_area"
+			(id, name, name_normalized, parent_id, level, path, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, now(), now())
+		ON CONFLICT (id) DO UPDATE
+		   SET name = EXCLUDED.name,
+		       name_normalized = EXCLUDED.name_normalized,
+		       parent_id = EXCLUDED.parent_id,
+		       level = EXCLUDED.level,
+		       path = EXCLUDED.path,
+		       updated_at = now()
+		RETURNING id, name, name_normalized, parent_id, level, path, created_at, updated_at`,
+		area.ID, area.Name, area.Normalized, nullableUUID(area.ParentID), area.Level, area.Path,
+	))
+	if err != nil {
+		return nil, fmt.Errorf("registry: upsert knowledge area: %w", mapPGError(err))
+	}
+	return &stored, nil
+}
+
+// nullableUUID converte *uuid.UUID em any nulo para colunas UUID anuláveis.
+func nullableUUID(id *uuid.UUID) any {
+	if id == nil {
+		return nil
+	}
+	return *id
+}
+
+// scanKnowledgeArea lê uma linha de "knowledge_area".
+func scanKnowledgeArea(row pgx.Row) (domain.KnowledgeArea, error) {
+	var (
+		area     domain.KnowledgeArea
+		parentID sql.NullString
+	)
+	err := row.Scan(
+		&area.ID, &area.Name, &area.Normalized, &parentID, &area.Level,
+		&area.Path, &area.CreatedAt, &area.UpdatedAt,
+	)
+	if err != nil {
+		return area, err
+	}
+	if parentID.Valid {
+		parsed, err := uuid.Parse(parentID.String)
+		if err != nil {
+			return area, err
+		}
+		area.ParentID = &parsed
+	}
+	return area, nil
 }
 
 // --- Auxiliares ---

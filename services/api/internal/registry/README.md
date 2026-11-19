@@ -38,9 +38,22 @@ domain/      entidades, erros e portas (Store)
 app/         casos de uso e validação
 store/       adapter Postgres (organization, organizational_unit,
              organizational_unit_type, academic_terms, professors,
-             professor_tcc_availability, professor_tcc_themes)
+             professor_tcc_availability, professor_tcc_themes, knowledge_area)
+consumer/    consumer AMQP da réplica de áreas do conhecimento do `lattes`
 transport/   handlers HTTP
 ```
+
+## Réplica de áreas do conhecimento
+
+`knowledge_area` (migration `shared/0030`) é a cópia local dos nós de
+`lattes.lattes_knowledge_areas`, sem FKs entre schemas. O `lattes` publica
+cada nó como `KnowledgeAreaUpserted` (`aggregate_type knowledge_area`) em
+`lattes.outbox`; o Conduit roteia `bussola.lattes.knowledge_area` para a fila
+`bussola.registry.lattes.knowledge_area`, e `consumer/` grava com upsert por
+`id` (redelivery seguro). `parent_id` é referência lógica sem constraint, para
+tolerar entrega fora de ordem. Env: `RABBITMQ_URL` (mesmo do graph-writer),
+`REGISTRY_KNOWLEDGE_AREA_QUEUE` (default da fila) e
+`REGISTRY_KNOWLEDGE_AREA_ENABLED=false` para desligar.
 
 ## Endpoints
 

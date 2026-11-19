@@ -3,7 +3,8 @@ set -euo pipefail
 
 # Chains de migration:
 #   shared: internal/shared/db/migrations (tabelas fora dos módulos auth/lattes +
-#           0028_move_auth_to_auth_schema + 0029_move_lattes_to_lattes_schema).
+#           0028_move_auth_to_auth_schema + 0029_move_lattes_to_lattes_schema +
+#           0030_create_knowledge_area).
 #           Tabela de versão padrão.
 #   auth:   internal/auth/db/migrations (baseline standalone do módulo auth,
 #           schema `auth`, sem FKs para fora). Tabela de versão

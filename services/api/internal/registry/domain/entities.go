@@ -136,6 +136,20 @@ type Theme struct {
 	UpdatedAt   *time.Time
 }
 
+// KnowledgeArea é a réplica local de um nó do catálogo de áreas do
+// conhecimento do módulo `lattes`. O ID é o mesmo do agregado de origem;
+// ParentID é referência lógica (sem FK, para tolerar entrega fora de ordem).
+type KnowledgeArea struct {
+	ID           uuid.UUID
+	Name         string
+	Normalized   string
+	ParentID     *uuid.UUID
+	Level        int
+	Path         string
+	CreatedAt    time.Time
+	UpdatedAt    *time.Time
+}
+
 // OrganizationCreate são os dados aceitos na criação de uma organização.
 type OrganizationCreate struct {
 	Kind        OrganizationKind

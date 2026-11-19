@@ -38,4 +38,8 @@ type Store interface {
 	GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*Theme, error)
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input ThemeCreate) (*Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch ThemePatch) (*Theme, error)
+
+	// UpsertKnowledgeArea grava a réplica local de um nó do catálogo de áreas
+	// do `lattes` (idempotente por id; redelivery do consumer é seguro).
+	UpsertKnowledgeArea(ctx context.Context, area KnowledgeArea) (*KnowledgeArea, error)
 }
