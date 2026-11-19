@@ -407,6 +407,73 @@ func TestDecodeFilterEntitiesMalformed(t *testing.T) {
 	}
 }
 
+func TestDecodeFilterAreaAncestorsChain(t *testing.T) {
+	grandparent := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-444444444444")
+	body := resultsJSON(t,
+		sparqlRow{
+			"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaA)),
+			"parent":   uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+		},
+		sparqlRow{
+			"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+			"label":    literalBinding("Computação"),
+			"notation": literalBinding("exatas/comp"),
+			"parent":   uriBinding(entityIRI(entityKnowledgeArea, grandparent)),
+		},
+		sparqlRow{
+			"ancestor": uriBinding(entityIRI(entityKnowledgeArea, grandparent)),
+			"label":    literalBinding("Exatas"),
+			"notation": literalBinding("exatas"),
+		},
+	)
+
+	nodes, links, err := decodeFilterAreaAncestors(body)
+	if err != nil {
+		t.Fatalf("decodeFilterAreaAncestors erro = %v", err)
+	}
+	if len(nodes) != 3 {
+		t.Fatalf("nodes = %+v, esperado 3", nodes)
+	}
+	byID := make(map[uuid.UUID]domain.FilterNode, len(nodes))
+	for _, node := range nodes {
+		byID[node.ID] = node
+	}
+	if node := byID[areaB]; node.Name != "Computação" || node.Path != "exatas/comp" {
+		t.Errorf("nó intermediário = %+v", node)
+	}
+	if node := byID[grandparent]; node.Name != "Exatas" {
+		t.Errorf("nó raiz = %+v", node)
+	}
+	if len(links) != 2 {
+		t.Fatalf("links = %+v, esperado 2", links)
+	}
+	want := map[[2]uuid.UUID]bool{
+		{areaA, areaB}:       true,
+		{areaB, grandparent}: true,
+	}
+	for _, link := range links {
+		if link.Label != domain.FilterLinkBroader {
+			t.Errorf("link %+v label = %q", link, link.Label)
+		}
+		if !want[[2]uuid.UUID{link.From, link.To}] {
+			t.Errorf("link inesperado %+v", link)
+		}
+	}
+}
+
+func TestDecodeFilterAreaAncestorsMalformed(t *testing.T) {
+	if _, _, err := decodeFilterAreaAncestors(resultsJSON(t, sparqlRow{
+		"parent": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+	})); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+	}
+	if _, _, err := decodeFilterAreaAncestors(resultsJSON(t, sparqlRow{
+		"ancestor": uriBinding("urn:bussola:professor:" + professorA.String()),
+	})); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
+	}
+}
+
 func TestDecodeFilterLinksMalformed(t *testing.T) {
 	from := []string{entityKnowledgeArea}
 	to := []string{entityKnowledgeArea}

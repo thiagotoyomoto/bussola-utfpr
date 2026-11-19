@@ -367,6 +367,85 @@ func decodeFilterEntities(body []byte, filters domain.Filters) ([]domain.FilterN
 	return nodes, nil
 }
 
+// decodeFilterAreaAncestors returns every broader ancestor of the given page
+// areas (Computação acima de Sistemas de Informação, e assim por diante)
+// with direct broader edges ancestor->parent for the full chain.
+func decodeFilterAreaAncestors(body []byte) ([]domain.FilterNode, []domain.FilterLink, error) {
+	rows, err := decodeSPARQLResults(body)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	type described struct {
+		label    string
+		notation string
+	}
+	byIRI := make(map[string]*described)
+	byID := make(map[uuid.UUID]string)
+	ensure := func(raw string) *described {
+		if entry, ok := byIRI[raw]; ok {
+			return entry
+		}
+		entry := &described{}
+		byIRI[raw] = entry
+		if id, err := parseEntityIRI(raw, entityKnowledgeArea); err == nil {
+			byID[id] = raw
+		}
+		return entry
+	}
+
+	links := make([]domain.FilterLink, 0, len(rows))
+	seenLinks := make(map[[2]uuid.UUID]struct{}, len(rows))
+	for _, row := range rows {
+		rawAncestor, ok := bindingValue(row, "ancestor")
+		if !ok {
+			return nil, nil, malformedResult("binding ?ancestor ausente nos ancestrais do filtro")
+		}
+		ancestor, err := parseEntityIRI(rawAncestor, entityKnowledgeArea)
+		if err != nil {
+			return nil, nil, malformedResult("IRI de ancestral inválido %q: %v", rawAncestor, err)
+		}
+		entry := ensure(rawAncestor)
+		if label, ok := bindingValue(row, "label"); ok && entry.label == "" {
+			entry.label = label
+		}
+		if notation, ok := bindingValue(row, "notation"); ok && entry.notation == "" {
+			entry.notation = notation
+		}
+
+		rawParent, ok := bindingValue(row, "parent")
+		if !ok {
+			continue
+		}
+		parent, err := parseEntityIRI(rawParent, entityKnowledgeArea)
+		if err != nil {
+			return nil, nil, malformedResult("IRI de ancestral pai inválido %q: %v", rawParent, err)
+		}
+		ensure(rawParent)
+		if ancestor == parent {
+			continue
+		}
+		key := [2]uuid.UUID{ancestor, parent}
+		if _, duplicate := seenLinks[key]; duplicate {
+			continue
+		}
+		seenLinks[key] = struct{}{}
+		links = append(links, domain.FilterLink{From: ancestor, To: parent, Label: domain.FilterLinkBroader})
+	}
+
+	nodes := make([]domain.FilterNode, 0, len(byIRI))
+	for id, raw := range byID {
+		entry := byIRI[raw]
+		nodes = append(nodes, domain.FilterNode{
+			ID:   id,
+			Kind: domain.FilterNodeKnowledgeArea,
+			Name: entry.label,
+			Path: entry.notation,
+		})
+	}
+	return nodes, links, nil
+}
+
 func decodeFilterLinks(body []byte, fromVar, toVar, label string, fromEntities, toEntities []string) ([]domain.FilterLink, error) {
 	rows, err := decodeSPARQLResults(body)
 	if err != nil {

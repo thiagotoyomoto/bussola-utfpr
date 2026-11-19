@@ -244,6 +244,16 @@ func TestQueryStructure(t *testing.T) {
 			},
 		},
 		{
+			name:  "ancestrais da área da página",
+			query: builder.FilterAreaAncestorsQuery([]uuid.UUID{areaA}),
+			contains: []string{
+				"SELECT DISTINCT ?ancestor ?label ?notation ?parent",
+				areaAIRI,
+				"?area skos:broader* ?ancestor",
+				"OPTIONAL { ?ancestor skos:broader ?parent . }",
+			},
+		},
+		{
 			name: "vínculos unidade -> organização/unidade selecionada",
 			query: builder.FilterUnitLinksQuery(domain.Filters{
 				Organization:        []uuid.UUID{organization},

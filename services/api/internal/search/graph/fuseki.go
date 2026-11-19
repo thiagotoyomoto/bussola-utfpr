@@ -188,7 +188,21 @@ func (f *Fuseki) ResolveFilterGraph(ctx context.Context, filters domain.Filters,
 		if err != nil {
 			return domain.FilterGraph{}, err
 		}
-		graph.Links = append(graph.Links, links...)
+		graph.Links = appendFilterLinks(graph.Links, links)
+	}
+
+	if len(areas) > 0 {
+		ancestorsBody, err := f.execute(ctx, f.builder.FilterAreaAncestorsQuery(areas))
+		if err != nil {
+			return domain.FilterGraph{}, err
+		}
+		ancestorNodes, ancestorLinks, err := decodeFilterAreaAncestors(ancestorsBody)
+		if err != nil {
+			return domain.FilterGraph{}, err
+		}
+		ancestorNodes = withoutPageAreas(ancestorNodes, areas)
+		graph.Nodes = appendFilterNodes(graph.Nodes, ancestorNodes)
+		graph.Links = appendFilterLinks(graph.Links, ancestorLinks)
 	}
 
 	if (len(filters.Organization) > 0 || len(filters.OrganizationalUnits) > 0) && len(units) > 0 {
@@ -202,10 +216,64 @@ func (f *Fuseki) ResolveFilterGraph(ctx context.Context, filters domain.Filters,
 		if err != nil {
 			return domain.FilterGraph{}, err
 		}
-		graph.Links = append(graph.Links, links...)
+		graph.Links = appendFilterLinks(graph.Links, links)
 	}
 
 	return graph, nil
+}
+
+func appendFilterNodes(nodes []domain.FilterNode, extra []domain.FilterNode) []domain.FilterNode {
+	byID := make(map[uuid.UUID]int, len(nodes)+len(extra))
+	for i, node := range nodes {
+		byID[node.ID] = i
+	}
+	for _, node := range extra {
+		if i, ok := byID[node.ID]; ok {
+			if nodes[i].Name == "" {
+				nodes[i].Name = node.Name
+			}
+			if nodes[i].Path == "" {
+				nodes[i].Path = node.Path
+			}
+			if nodes[i].Abbreviation == "" {
+				nodes[i].Abbreviation = node.Abbreviation
+			}
+			continue
+		}
+		byID[node.ID] = len(nodes)
+		nodes = append(nodes, node)
+	}
+	return nodes
+}
+
+func appendFilterLinks(links []domain.FilterLink, extra []domain.FilterLink) []domain.FilterLink {
+	seen := make(map[domain.FilterLink]struct{}, len(links)+len(extra))
+	for _, link := range links {
+		seen[link] = struct{}{}
+	}
+	for _, link := range extra {
+		if _, duplicate := seen[link]; duplicate {
+			continue
+		}
+		seen[link] = struct{}{}
+		links = append(links, link)
+	}
+	return links
+}
+
+func withoutPageAreas(nodes []domain.FilterNode, areas []uuid.UUID) []domain.FilterNode {
+	page := make(map[uuid.UUID]struct{}, len(areas))
+	for _, area := range areas {
+		page[area] = struct{}{}
+	}
+	filtered := nodes[:0]
+	for _, node := range nodes {
+		if _, isPage := page[node.ID]; isPage {
+			continue
+		}
+		filtered = append(filtered, node)
+	}
+	return filtered
 }
 
 func pageEntities(professors []domain.Professor) (areas, units []uuid.UUID) {

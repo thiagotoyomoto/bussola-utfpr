@@ -234,6 +234,31 @@ func (b *QueryBuilder) FilterAreaLinksQuery(filters domain.Filters, areas []uuid
 	return queryPrefixes + "\n\n" + body
 }
 
+func (b *QueryBuilder) FilterAreaAncestorsQuery(areas []uuid.UUID) string {
+	var from strings.Builder
+	from.WriteString("VALUES ?area {\n")
+	for _, area := range areas {
+		from.WriteString("    <")
+		from.WriteString(entityIRI(entityKnowledgeArea, area))
+		from.WriteString(">\n")
+	}
+	from.WriteString("}")
+	body := strings.Join([]string{
+		"SELECT DISTINCT ?ancestor ?label ?notation ?parent",
+		"WHERE {",
+		"    GRAPH <" + b.graph + "> {",
+		indentBlock(from.String(), "        "),
+		"        ?area skos:broader* ?ancestor .",
+		"        OPTIONAL { ?ancestor skos:broader ?parent . }",
+		"        OPTIONAL { ?ancestor skos:prefLabel ?label . }",
+		"        OPTIONAL { ?ancestor rdfs:label ?label . }",
+		"        OPTIONAL { ?ancestor skos:notation ?notation . }",
+		"    }",
+		"}",
+	}, "\n")
+	return queryPrefixes + "\n\n" + body
+}
+
 func (b *QueryBuilder) FilterUnitLinksQuery(filters domain.Filters, units []uuid.UUID) string {
 	var from, to strings.Builder
 	from.WriteString("VALUES ?unit {\n")
