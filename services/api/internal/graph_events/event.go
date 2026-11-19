@@ -1,11 +1,13 @@
 // Package graph_events define o envelope e os contratos dos eventos de domínio
 // usados para sincronizar o Postgres com o grafo de conhecimento (Fuseki/Jena).
 //
-// Cada evento é gravado na tabela outbox dentro da mesma transação da
-// escrita de domínio. As colunas aggregate_type/aggregate_id/type espelham o
-// envelope e servem ao roteamento do CDC (Conduit); o envelope
-// completo vai em payload (JSONB). O consumidor lê o payload e traduz os
-// dados para triplas no grafo urn:bussola:search.
+// Cada evento é gravado na outbox do módulo dono do agregado (public.outbox
+// para o `registry`, lattes.outbox para o `lattes`) dentro da mesma transação
+// da escrita de domínio. As colunas aggregate_type/aggregate_id/type espelham
+// o envelope e servem ao roteamento do CDC (Conduit, routing key
+// bussola.<module>.<aggregate_type>); o envelope completo vai em payload
+// (JSONB). O consumidor lê o payload e traduz os dados para triplas no grafo
+// urn:bussola:search.
 //
 // O envelope é versionado e tem o formato:
 //
@@ -440,8 +442,9 @@ func (t EventType) validateFor(aggregateType AggregateType) error {
 }
 
 // Outbox devolve os valores das colunas da tabela outbox correspondentes ao
-// evento. O roteamento do CDC usa aggregate_type, a chave é o aggregate_id e
-// type é o event_type. Centraliza a regra para produtores (stores) e reparo
+// evento. O roteamento do CDC usa aggregate_type com o prefixo do módulo
+// (bussola.<module>.<aggregate_type>), a chave é o aggregate_id e type é o
+// event_type. Centraliza a regra para produtores (stores) e reparo
 // (reconcile) nunca divergirem.
 func (e Event) Outbox() (aggregateType string, aggregateID string, eventType string) {
 	return string(e.AggregateType), e.AggregateID.String(), string(e.EventType)

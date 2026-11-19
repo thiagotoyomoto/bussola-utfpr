@@ -33,10 +33,10 @@ Status: `pending` → `processing` → `done` | `failed`.
 As tabelas do módulo vivem no schema próprio `lattes`
 (`lattes.lattes_request`, `lattes.professor_lattes_identity`,
 `lattes.professor_lattes_curriculum`, `lattes.lattes_knowledge_areas`,
-`lattes.professor_lattes_curriculum_knowledge_areas`), sem FKs para fora do schema —
-todas as FKs internas apontam para `lattes.*`, e `professor_id` é referência
-lógica ao agregado de outro módulo (sem FK). Isso permite extrair o módulo
-para um microsserviço próprio.
+`lattes.professor_lattes_curriculum_knowledge_areas`, `lattes.outbox`), sem
+FKs para fora do schema — todas as FKs internas apontam para `lattes.*`, e
+`professor_id` é referência lógica ao agregado de outro módulo (sem FK). Isso
+permite extrair o módulo para um microsserviço próprio.
 
 - `lattes.lattes_request`: fila (`id`, `type`, `payload`, `status`, `lease_until`
   nulo enquanto pendente, `created_at`, `updated_at`).
@@ -50,6 +50,11 @@ para um microsserviço próprio.
 - `lattes.professor_lattes_curriculum_knowledge_areas`: vínculo do currículo com todos
   os nós do caminho de cada área (`professor_lattes_curriculum_id` e
   `lattes_knowledge_area_id`).
+- `lattes.outbox`: outbox transacional do módulo (cópia isolada da `0025` do
+  shared). Cada escrita de domínio grava o evento aqui, na mesma transação; o
+  Conduit (pipeline `lattes-outbox.yaml`) publica no exchange `cdc` com routing
+  key `bussola.lattes.<aggregate_type>`. O módulo nunca escreve em
+  `public.outbox`.
 
 Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
 migrations no boot):
@@ -59,9 +64,10 @@ migrations no boot):
   tabelas de `public` (dados preservados).
 - `internal/lattes/db/migrations` (controle `lattes.schema_migrations`, dentro do
   schema do módulo):
-  baseline standalone do módulo (`0001` schema + `0002..0005` tabelas com
-  `CREATE TABLE IF NOT EXISTS lattes.*`). No monólito é idempotente (no-op
-  após a 0029); em um futuro microsserviço cria tudo do zero.
+  baseline standalone do módulo (`0001` schema + `0002..0006` tabelas com
+  `CREATE TABLE IF NOT EXISTS lattes.*`, incluindo `lattes.outbox`). No
+  monólito é idempotente (no-op após a 0029); em um futuro microsserviço cria
+  tudo do zero.
 
 > `just api migrate` sem argumentos lista as ações; com argumentos, executa o
 > CLI `golang-migrate`.

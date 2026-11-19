@@ -11,9 +11,14 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// ReconcileStore grava os eventos de reparo em outbox. O reconciliador
+// ReconcileStore grava os eventos de reparo nas outboxes. O reconciliador
 // nunca escreve no Fuseki: os eventos entram na fila do CDC e o consumidor
 // AMQP os aplica com o mesmo tradutor e a mesma idempotência.
+//
+// Roteamento por módulo: eventos de agregados do `lattes` vão para
+// lattes.outbox, os demais (registry) para public.outbox — o mesmo critério
+// dos stores de domínio, para a routing key do Conduit
+// (bussola.<module>.<aggregate_type>) continuar válida no reparo.
 type ReconcileStore struct {
 	pool *pgxpool.Pool
 }
@@ -52,8 +57,9 @@ func (s *ReconcileStore) Enqueue(
 	inserted := 0
 	for _, event := range events {
 		aggregateType, aggregateID, eventType := event.Outbox()
+		table := reconcileOutboxTable(aggregateType)
 		_, err := tx.Exec(ctx, `
-			INSERT INTO outbox (id, aggregate_type, aggregate_id, type, payload)
+			INSERT INTO `+table+` (id, aggregate_type, aggregate_id, type, payload)
 			VALUES ($1, $2, $3, $4, $5)`,
 			event.ID, aggregateType, aggregateID, eventType, event.Payload,
 		)
@@ -70,4 +76,17 @@ func (s *ReconcileStore) Enqueue(
 		return 0, fmt.Errorf("graph-writer: commit do reparo: %w", err)
 	}
 	return inserted, nil
+}
+
+// reconcileOutboxTable escolhe a outbox do módulo dono do agregado, com o
+// mesmo critério dos stores de domínio: `lattes` publica em lattes.outbox,
+// `registry` em public.outbox.
+func reconcileOutboxTable(aggregateType string) string {
+	switch graph_events.AggregateType(aggregateType) {
+	case graph_events.AggregateProfessorLattesIdentity,
+		graph_events.AggregateProfessorLattesCurriculum:
+		return "lattes.outbox"
+	default:
+		return "outbox"
+	}
 }

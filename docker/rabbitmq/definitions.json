@@ -10,7 +10,7 @@
   "permissions": [
     { "user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
     { "user": "conduit", "vhost": "/", "configure": "^$", "write": ".*", "read": "^$" },
-    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\..*" }
+    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.graph-writer\\..*" }
   ],
   "exchanges": [
     {
@@ -33,168 +33,168 @@
     }
   ],
   "queues": [
-    { "name": "bussola.organization", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.organizational_unit", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.organizational_unit_type", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.academic_term", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.professor", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.professor_availability", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.tcc_theme", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.professor_lattes_identity", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.professor_lattes_curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
-    { "name": "bussola.organization.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.organizational_unit.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.organizational_unit_type.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.academic_term.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.professor.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.professor_availability.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.tcc_theme.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.professor_lattes_identity.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.professor_lattes_curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+    { "name": "bussola.graph-writer.registry.organization", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.organizational_unit", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.organizational_unit_type", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.academic_term", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.professor", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.professor_availability", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.tcc_theme", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.lattes.professor_lattes_identity", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.organization.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.organizational_unit.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.organizational_unit_type.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.academic_term.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.professor.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.professor_availability.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.tcc_theme.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.lattes.professor_lattes_identity.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
   ],
   "bindings": [
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.organization",
+      "destination": "bussola.graph-writer.registry.organization",
       "destination_type": "queue",
-      "routing_key": "bussola.organization",
+      "routing_key": "bussola.registry.organization",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.organizational_unit",
+      "destination": "bussola.graph-writer.registry.organizational_unit",
       "destination_type": "queue",
-      "routing_key": "bussola.organizational_unit",
+      "routing_key": "bussola.registry.organizational_unit",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.organizational_unit_type",
+      "destination": "bussola.graph-writer.registry.organizational_unit_type",
       "destination_type": "queue",
-      "routing_key": "bussola.organizational_unit_type",
+      "routing_key": "bussola.registry.organizational_unit_type",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.academic_term",
+      "destination": "bussola.graph-writer.registry.academic_term",
       "destination_type": "queue",
-      "routing_key": "bussola.academic_term",
+      "routing_key": "bussola.registry.academic_term",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.professor",
+      "destination": "bussola.graph-writer.registry.professor",
       "destination_type": "queue",
-      "routing_key": "bussola.professor",
+      "routing_key": "bussola.registry.professor",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.professor_availability",
+      "destination": "bussola.graph-writer.registry.professor_availability",
       "destination_type": "queue",
-      "routing_key": "bussola.professor_availability",
+      "routing_key": "bussola.registry.professor_availability",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.tcc_theme",
+      "destination": "bussola.graph-writer.registry.tcc_theme",
       "destination_type": "queue",
-      "routing_key": "bussola.tcc_theme",
+      "routing_key": "bussola.registry.tcc_theme",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.professor_lattes_identity",
+      "destination": "bussola.graph-writer.lattes.professor_lattes_identity",
       "destination_type": "queue",
-      "routing_key": "bussola.professor_lattes_identity",
+      "routing_key": "bussola.lattes.professor_lattes_identity",
       "arguments": {}
     },
     {
       "source": "cdc",
       "vhost": "/",
-      "destination": "bussola.professor_lattes_curriculum",
+      "destination": "bussola.graph-writer.lattes.professor_lattes_curriculum",
       "destination_type": "queue",
-      "routing_key": "bussola.professor_lattes_curriculum",
+      "routing_key": "bussola.lattes.professor_lattes_curriculum",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.organization.dlq",
+      "destination": "bussola.graph-writer.registry.organization.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.organization",
+      "routing_key": "bussola.registry.organization",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.organizational_unit.dlq",
+      "destination": "bussola.graph-writer.registry.organizational_unit.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.organizational_unit",
+      "routing_key": "bussola.registry.organizational_unit",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.organizational_unit_type.dlq",
+      "destination": "bussola.graph-writer.registry.organizational_unit_type.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.organizational_unit_type",
+      "routing_key": "bussola.registry.organizational_unit_type",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.academic_term.dlq",
+      "destination": "bussola.graph-writer.registry.academic_term.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.academic_term",
+      "routing_key": "bussola.registry.academic_term",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.professor.dlq",
+      "destination": "bussola.graph-writer.registry.professor.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.professor",
+      "routing_key": "bussola.registry.professor",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.professor_availability.dlq",
+      "destination": "bussola.graph-writer.registry.professor_availability.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.professor_availability",
+      "routing_key": "bussola.registry.professor_availability",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.tcc_theme.dlq",
+      "destination": "bussola.graph-writer.registry.tcc_theme.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.tcc_theme",
+      "routing_key": "bussola.registry.tcc_theme",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.professor_lattes_identity.dlq",
+      "destination": "bussola.graph-writer.lattes.professor_lattes_identity.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.professor_lattes_identity",
+      "routing_key": "bussola.lattes.professor_lattes_identity",
       "arguments": {}
     },
     {
       "source": "cdc.dlx",
       "vhost": "/",
-      "destination": "bussola.professor_lattes_curriculum.dlq",
+      "destination": "bussola.graph-writer.lattes.professor_lattes_curriculum.dlq",
       "destination_type": "queue",
-      "routing_key": "bussola.professor_lattes_curriculum",
+      "routing_key": "bussola.lattes.professor_lattes_curriculum",
       "arguments": {}
     }
   ]

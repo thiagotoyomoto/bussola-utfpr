@@ -20,7 +20,8 @@ type eventPublisher func(ctx context.Context, tx pgx.Tx, event graph_events.Even
 
 // insertOutboxEvent grava o envelope em outbox na mesma transação do write.
 // As colunas aggregate_type/aggregate_id/type espelham o envelope e servem ao
-// roteamento do CDC; o contrato completo fica em payload.
+// roteamento do CDC (routing key bussola.registry.<aggregate_type> para os
+// agregados deste módulo); o contrato completo fica em payload.
 func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 	if err := event.Validate(); err != nil {
 		return fmt.Errorf("registry: validar outbox event: %w", err)

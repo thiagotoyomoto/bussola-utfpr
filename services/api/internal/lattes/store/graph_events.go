@@ -15,9 +15,12 @@ import (
 // comprovem o rollback atômico.
 type eventPublisher func(ctx context.Context, tx pgx.Tx, event graph_events.Event) error
 
-// insertOutboxEvent grava o envelope em outbox na mesma transação da escrita.
+// insertOutboxEvent grava o envelope em lattes.outbox na mesma transação da
+// escrita. O módulo `lattes` publica somente na sua outbox própria, nunca em
+// public.outbox.
 // As colunas aggregate_type/aggregate_id/type espelham o envelope e servem ao
-// roteamento do CDC; o contrato completo fica em payload.
+// roteamento do CDC (routing key bussola.lattes.<aggregate_type>); o contrato
+// completo fica em payload.
 func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event) error {
 	if err := event.Validate(); err != nil {
 		return fmt.Errorf("lattes: validar outbox event: %w", err)
@@ -25,7 +28,7 @@ func insertOutboxEvent(ctx context.Context, tx pgx.Tx, event graph_events.Event)
 
 	aggregateType, aggregateID, eventType := event.Outbox()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO outbox (id, aggregate_type, aggregate_id, type, payload)
+		INSERT INTO lattes.outbox (id, aggregate_type, aggregate_id, type, payload)
 		VALUES ($1, $2, $3, $4, $5)`,
 		event.ID, aggregateType, aggregateID, eventType, event.Payload,
 	); err != nil {

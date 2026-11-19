@@ -156,7 +156,7 @@ type recordingDelivery struct {
 func (r *recordingDelivery) toDelivery() delivery {
 	return delivery{
 		body:        r.body,
-		routingKey:  "bussola.professor",
+		routingKey:  "bussola.registry.professor",
 		headers:     r.headers,
 		redelivered: r.redelivered,
 		ack: func() error {
@@ -175,7 +175,7 @@ func testConsumer(translator *fakeTranslator, graph *fakeGraphUpdater) (*Consume
 	metrics := NewMetrics()
 	consumer := NewConsumer(translator, graph, metrics, log.Default(), ConsumerConfig{
 		URL:         "amqp://test/",
-		Queues:      []string{"bussola.professor"},
+		Queues:      []string{"bussola.graph-writer.registry.professor"},
 		Prefetch:    1,
 		MaxAttempts: 3,
 		Graph:       "urn:bussola:search",

@@ -18,14 +18,16 @@ import (
 )
 
 // Os testes abaixo precisam de um Postgres com as migrations aplicadas
-// (shared até a 0029 + chains auth/lattes, incluindo a 0025_create_outbox).
-// Eles ficam desligados por padrão; para rodá-los:
+// (shared até a 0029 + chains auth/lattes, incluindo a outbox própria do
+// módulo em lattes.0006_create_outbox). Eles ficam desligados por padrão;
+// para rodá-los:
 //
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/lattes/store -run TestPostgres -count=1
 //
 // O banco informado é limpo (TRUNCATE) pelas tabelas do módulo Lattes
-// (schema `lattes`) e pela tabela outbox (shared).
+// (schema `lattes`), incluindo lattes.outbox. O módulo nunca escreve em
+// public.outbox.
 func newLattesTestStore(pool *pgxpool.Pool) *Postgres {
 	return NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) }, time.Minute)
 }
@@ -53,7 +55,7 @@ func loadOutboxEvents(t *testing.T, pool *pgxpool.Pool) []storedOutboxEvent {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
 		SELECT aggregate_type, aggregate_id, type, payload
-		  FROM outbox
+		  FROM lattes.outbox
 		 ORDER BY created_at, id`)
 	if err != nil {
 		t.Fatalf("listar outbox: %v", err)
@@ -272,7 +274,7 @@ func TestPostgresFailDoesNotPublishGraphEvent(t *testing.T) {
 		t.Fatalf("Fail: %v", err)
 	}
 
-	if got := countRows(t, pool, `SELECT count(*) FROM outbox`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.outbox`); got != 0 {
 		t.Fatalf("outbox após Fail = %d; esperava 0", got)
 	}
 	if got := countRows(t, pool, `
@@ -306,7 +308,7 @@ func TestPostgresCurriculumPublishFailureRollsBackWrite(t *testing.T) {
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 0 {
 		t.Fatalf("áreas após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM outbox`); got != 0 {
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.outbox`); got != 0 {
 		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}
 

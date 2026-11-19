@@ -37,7 +37,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 func truncateLattes(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
-		TRUNCATE "outbox",
+		TRUNCATE lattes.outbox,
 		         lattes.lattes_request,
 		         lattes.professor_lattes_identity,
 		         lattes.professor_lattes_curriculum,

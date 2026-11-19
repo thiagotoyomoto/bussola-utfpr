@@ -17,12 +17,12 @@ import (
 
 // Consumer consome eventos do outbox via RabbitMQ e aplica no grafo.
 //
-// Substitui o polling em graph_events: a routing key bussola.<aggregate_type>
-// no exchange `cdc` (topic) distribui para as filas por agregado; o consumidor
-// lê com prefetch baixo em canal único e confirma (ack) só após aplicar no
-// Fuseki (at-least-once; o tradutor SPARQL é idempotente, então redelivery é
-// seguro). O processamento é estritamente sequencial, preservando a ordem por
-// agregado.
+// Substitui o polling em graph_events: a routing key
+// bussola.<module>.<aggregate_type> no exchange `cdc` (topic) distribui para
+// as filas por módulo/agregado; o consumidor lê com prefetch baixo em canal
+// único e confirma (ack) só após aplicar no Fuseki (at-least-once; o tradutor
+// SPARQL é idempotente, então redelivery é seguro). O processamento é
+// estritamente sequencial, preservando a ordem por agregado.
 //
 // Falhas determinísticas (envelope inválido, tradução) rejeitam sem requeue e
 // caem na DLQ (x-dead-letter-exchange). Falhas transitórias (Fuseki fora)

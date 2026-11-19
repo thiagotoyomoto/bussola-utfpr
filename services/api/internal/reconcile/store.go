@@ -14,9 +14,10 @@ import (
 	"br.edu.utfpr.bussola/api/internal/graph_events"
 )
 
-// Store lê snapshots de domínio e grava eventos de reparo em graph_events.
-// O reparo alimenta o consumidor atual (graph-writer via polling); quando o
-// cutover para o outbox/RabbitMQ acontecer, o destino daqui muda junto.
+// Store lê snapshots de domínio e grava eventos de reparo nas outboxes
+// (public.outbox para agregados do `registry`, lattes.outbox para agregados
+// do `lattes`). Os eventos entram na fila do CDC e o consumidor AMQP
+// (graph-writer) os aplica com o mesmo tradutor e a mesma idempotência.
 type Store struct {
 	pool *pgxpool.Pool
 }
@@ -129,6 +130,12 @@ func (s *Store) Repair(ctx context.Context, aggregate graph_events.AggregateType
 
 // insertOutboxEvent grava o envelope em outbox na mesma forma do write
 // transacional dos stores de domínio. O consumidor AMQP aplica a partir daí.
+//
+// Roteamento por módulo: eventos de agregados do `lattes`
+// (professor_lattes_identity, professor_lattes_curriculum) vão para
+// lattes.outbox (routing key bussola.lattes.<aggregate_type>); os demais
+// (agregados do `registry`) vão para public.outbox
+// (bussola.registry.<aggregate_type>).
 func (s *Store) insertOutboxEvent(ctx context.Context, event graph_events.Event) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -137,8 +144,9 @@ func (s *Store) insertOutboxEvent(ctx context.Context, event graph_events.Event)
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	aggregateType, aggregateID, eventType := event.Outbox()
+	table := outboxTable(aggregateType)
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO outbox (id, aggregate_type, aggregate_id, type, payload)
+		INSERT INTO `+table+` (id, aggregate_type, aggregate_id, type, payload)
 		VALUES ($1, $2, $3, $4, $5)`,
 		event.ID, aggregateType, aggregateID, eventType, event.Payload,
 	); err != nil {
@@ -148,6 +156,19 @@ func (s *Store) insertOutboxEvent(ctx context.Context, event graph_events.Event)
 		return fmt.Errorf("reconcile: commit do reparo: %w", err)
 	}
 	return nil
+}
+
+// outboxTable escolhe a outbox do módulo dono do agregado: agregados do
+// `lattes` publicam em lattes.outbox, os demais (registry) em public.outbox.
+// Tabela nova precisa entrar aqui para o reparo continuar funcionando.
+func outboxTable(aggregateType string) string {
+	switch graph_events.AggregateType(aggregateType) {
+	case graph_events.AggregateProfessorLattesIdentity,
+		graph_events.AggregateProfessorLattesCurriculum:
+		return "lattes.outbox"
+	default:
+		return "outbox"
+	}
 }
 
 // snapshotTime espelha eventTime dos stores: updated_at quando presente, com

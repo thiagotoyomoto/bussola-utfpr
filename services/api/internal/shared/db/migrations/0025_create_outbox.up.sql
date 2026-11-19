@@ -3,12 +3,14 @@
 -- Cada escrita de domínio que precisa ser publicada no RabbitMQ grava, NA MESMA
 -- TRANSAÇÃO, uma linha nesta tabela. O Conduit captura o INSERT via replicação
 -- lógica (pgoutput, pipeline docker/conduit/pipelines/outbox.yaml) e publica
--- no exchange `cdc` (topic) com routing key bussola.<aggregate_type>;
--- as filas fazem bind seletivo por binding key.
+-- no exchange `cdc` (topic) com routing key bussola.registry.<aggregate_type>;
+-- as filas fazem bind seletivo por binding key. (A outbox do `lattes` vive em
+-- lattes.outbox, com pipeline e routing key próprios:
+-- bussola.lattes.<aggregate_type>.)
 --
 -- Colunas:
 --   id             -> deduplicação/idempotência no consumidor
---   aggregate_type -> parte da routing key (bussola.<aggregate_type>)
+--   aggregate_type -> parte da routing key (bussola.registry.<aggregate_type>)
 --   aggregate_id   -> chave lógica do agregado
 --   type           -> tipo do evento (ex.: ProfessorCreated)
 --   payload        -> corpo da mensagem (envelope JSON, ex.: mesmo envelope v1 de

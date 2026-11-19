@@ -181,10 +181,10 @@ func run() error {
 	}
 	reconcileModule.Register(mux, authModule.RequireRole(rbac.RoleAdmin))
 
-	// Consumidores do graph-writer: consomem as filas bussola.<topic> via
-	// RabbitMQ e aplicam os eventos no grafo do Fuseki. O consumo é
-	// sequencial com reconexão automática; falhas de boot aqui derrubam o
-	// processo como nos demais módulos.
+	// Consumidores do graph-writer: consomem as filas
+	// bussola.<module>.<aggregate_type> via RabbitMQ e aplicam os eventos no
+	// grafo do Fuseki. O consumo é sequencial com reconexão automática; falhas
+	// de boot aqui derrubam o processo como nos demais módulos.
 	gwCfg, err := graphwriter.ConfigFromEnv()
 	if err != nil {
 		return err

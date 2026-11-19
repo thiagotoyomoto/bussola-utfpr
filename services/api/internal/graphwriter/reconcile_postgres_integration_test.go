@@ -13,15 +13,20 @@ import (
 )
 
 // Testes de integração do reconciliador. Precisam de um Postgres com as
-// migrations aplicadas (até a 0024):
+// migrations aplicadas (shared + chains auth/lattes):
 //
 //	TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
 //	    go test ./internal/graphwriter -run TestIntegrationReconcile -count=1
 //
 // O grafo é um fake vazio: todos os registros ativos do Postgres devem ser
-// reemitidos em graph_events para o Worker hidratar o grafo.
+// reemitidos nas outboxes (public.outbox para agregados do `registry`,
+// lattes.outbox para os do `lattes`) para o Worker hidratar o grafo.
 func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 	pool := backfillIntegrationPool(t)
+	if _, err := pool.Exec(context.Background(), `
+		TRUNCATE outbox, lattes.outbox`); err != nil {
+		t.Fatalf("limpar outboxes: %v", err)
+	}
 	insertBackfillFixture(t, pool)
 
 	graph := &fakeReconcileGraph{
@@ -48,15 +53,31 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 
 	var pending int64
 	if err := pool.QueryRow(context.Background(), `
-		SELECT count(*) FROM graph_events WHERE status = 'pending'`).Scan(&pending); err != nil {
-		t.Fatalf("contar graph_events: %v", err)
+		SELECT (SELECT count(*) FROM outbox) +
+		       (SELECT count(*) FROM lattes.outbox)`).Scan(&pending); err != nil {
+		t.Fatalf("contar outboxes: %v", err)
 	}
 	if pending != int64(report.Repaired) {
 		t.Fatalf("pending = %d; esperava %d", pending, report.Repaired)
 	}
 
+	// Reparos de agregados do `lattes` vão para lattes.outbox; os demais,
+	// para public.outbox.
+	var lattesPending int64
+	if err := pool.QueryRow(context.Background(), `
+		SELECT count(*) FROM lattes.outbox`).Scan(&lattesPending); err != nil {
+		t.Fatalf("contar lattes.outbox: %v", err)
+	}
+	if lattesPending != 2 {
+		t.Fatalf("lattes.outbox = %d; esperava 2 (identity + curriculum)", lattesPending)
+	}
+
 	rows, err := pool.Query(context.Background(), `
-		SELECT DISTINCT event_type FROM graph_events ORDER BY event_type`)
+		SELECT DISTINCT type FROM (
+			SELECT type FROM outbox
+			UNION ALL
+			SELECT type FROM lattes.outbox
+		) all_repairs ORDER BY type`)
 	if err != nil {
 		t.Fatalf("consultar event_types: %v", err)
 	}
@@ -65,12 +86,12 @@ func TestIntegrationReconcileEnqueuesRepairs(t *testing.T) {
 	for rows.Next() {
 		var eventType string
 		if err := rows.Scan(&eventType); err != nil {
-			t.Fatalf("ler event_type: %v", err)
+			t.Fatalf("ler type: %v", err)
 		}
 		types[eventType] = struct{}{}
 	}
 	if err := rows.Err(); err != nil {
-		t.Fatalf("iterar event_types: %v", err)
+		t.Fatalf("iterar types: %v", err)
 	}
 	for _, want := range []string{
 		string(graph_events.OrganizationCreated),

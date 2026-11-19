@@ -2,7 +2,7 @@
 // os eventos no grafo do Fuseki via SPARQL Update.
 //
 // O serviço consome as filas do exchange `cdc` (routing key
-// bussola.<aggregate_type>) com prefetch baixo e confirma (ack) só após
+// bussola.<module>.<aggregate_type>) com prefetch baixo e confirma (ack) só após
 // aplicar no Fuseki. A tradução de evento para triplas fica em
 // translator.go (SPARQLTranslator, idempotente); aqui ficam o consumo AMQP
 // com DLQ, o healthcheck e as métricas.
@@ -50,19 +50,20 @@ const (
 	graphIRIPrefix = "urn:bussola:"
 )
 
-// DefaultConsumerQueues são as filas lidas no exchange `cdc` (mesmos
-// bindings do definitions.json: uma por aggregate_type; o nome da fila é a
-// própria routing key bussola.<aggregate_type>).
+// DefaultConsumerQueues são as filas do graph-writer no exchange `cdc`
+// (mesmos bindings do definitions.json: uma por par módulo/agregado; o nome
+// da fila é bussola.graph-writer.<module>.<aggregate_type> e a routing key
+// do binding é bussola.<module>.<aggregate_type>).
 var DefaultConsumerQueues = []string{
-	"bussola.organization",
-	"bussola.organizational_unit",
-	"bussola.organizational_unit_type",
-	"bussola.academic_term",
-	"bussola.professor",
-	"bussola.professor_availability",
-	"bussola.tcc_theme",
-	"bussola.professor_lattes_identity",
-	"bussola.professor_lattes_curriculum",
+	"bussola.graph-writer.registry.organization",
+	"bussola.graph-writer.registry.organizational_unit",
+	"bussola.graph-writer.registry.organizational_unit_type",
+	"bussola.graph-writer.registry.academic_term",
+	"bussola.graph-writer.registry.professor",
+	"bussola.graph-writer.registry.professor_availability",
+	"bussola.graph-writer.registry.tcc_theme",
+	"bussola.graph-writer.lattes.professor_lattes_identity",
+	"bussola.graph-writer.lattes.professor_lattes_curriculum",
 }
 
 // Config reúne os parâmetros do graph-writer. DatabaseURL tem prioridade; se

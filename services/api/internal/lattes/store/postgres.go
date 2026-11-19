@@ -20,9 +20,10 @@ import (
 
 // Postgres implementa domain.Store sobre as tabelas lattes.lattes_request,
 // lattes.professor_lattes_identity, lattes.professor_lattes_curriculum,
-// lattes.lattes_knowledge_areas e
-// lattes.professor_lattes_curriculum_knowledge_areas. Sem FKs para fora do
-// schema `lattes`; professor_id é referência lógica, sem constraint.
+// lattes.lattes_knowledge_areas,
+// lattes.professor_lattes_curriculum_knowledge_areas e lattes.outbox. Sem FKs
+// para fora do schema `lattes`; professor_id é referência lógica, sem
+// constraint. Eventos de domínio publicam somente em lattes.outbox.
 type Postgres struct {
 	pool      *pgxpool.Pool
 	newID     func() uuid.UUID

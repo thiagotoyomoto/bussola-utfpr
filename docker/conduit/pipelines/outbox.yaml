@@ -1,9 +1,16 @@
-# Pipeline bussola-outbox: Postgres (outbox + heartbeat) -> RabbitMQ (cdc).
+# Pipeline bussola-outbox: Postgres (outbox do `registry` + heartbeat) -> RabbitMQ (cdc).
 #
 # Le SOMENTE `public.outbox` + `conduit.heartbeat`, nada mais.
 # Topologia resultante:
-#   routing key bussola.<aggregate_type> no exchange `cdc` (topic),
-#   ex.: bussola.professor -> bussola.professor.
+#   routing key bussola.registry.<aggregate_type> no exchange `cdc` (topic),
+#   ex.: bussola.registry.professor ->
+#        bussola.graph-writer.registry.professor.
+#
+# A outbox do `lattes` (lattes.outbox) tem pipeline próprio
+# (lattes-outbox.yaml, routing key bussola.lattes.<aggregate_type>): o
+# conector resolve cada tabela pelo `search_path` da url, então duas tabelas
+# com o mesmo nome em schemas diferentes exigem pipelines (e slots /
+# publications) dedicados.
 #
 # Notas de mapeamento (validadas contra o código-fonte dos conectores):
 # - `tables` sem espaços e SEMPRE sem schema (`outbox,heartbeat`): o conector
@@ -64,7 +71,7 @@ pipelines:
           exchange.skipDeclare: "true"
           queue.name: "unused"
           queue.skipDeclare: "true"
-          routingKey: "bussola.{{ .Payload.After.aggregate_type }}"
+          routingKey: "bussola.registry.{{ .Payload.After.aggregate_type }}"
           sdk.record.format: "template"
           sdk.record.format.options: '{{ printf "%s" .Payload.After.payload }}'
           delivery.contentType: "application/json"
