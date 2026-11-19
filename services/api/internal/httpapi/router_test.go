@@ -45,7 +45,6 @@ func TestMountRegistersVersionedSubrouters(t *testing.T) {
 func TestModuleRoutesStandaloneForMicroservice(t *testing.T) {
 	mod := stubModule{prefix: "/demo-a"}
 
-	// O mesmo módulo serve standalone, sem o roteador do monolito.
 	standalone := mod.Routes()
 	rec := httptest.NewRecorder()
 	standalone.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/demo-a/v1/ping", nil))
@@ -56,7 +55,6 @@ func TestModuleRoutesStandaloneForMicroservice(t *testing.T) {
 		t.Fatalf("standalone: corpo = %q", rec.Body.String())
 	}
 
-	// E pode ser remontado em outro prefixo/gateway sem mudar código.
 	gateway := New()
 	gateway.Mount("/srv-a", standalone)
 	rec = httptest.NewRecorder()

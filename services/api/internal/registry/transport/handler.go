@@ -54,17 +54,12 @@ func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register monta as rotas do módulo registry no roteador compartilhado.
-// O versionamento usa subrouters chi: /registry -> /v1. Uma futura /v2 é
-// um novo bloco r.Route("/v2", ...) sem tocar na v1.
 func (h *Handler) Register(r chi.Router) {
 	r.Route("/registry", func(r chi.Router) {
 		h.registerV1(r)
 	})
 }
 
-// Routes devolve um roteador standalone do módulo registry, para rodar
-// como microsserviço sem mudar código.
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	h.Register(r)

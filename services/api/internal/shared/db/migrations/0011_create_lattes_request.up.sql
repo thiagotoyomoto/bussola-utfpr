@@ -1,4 +1,4 @@
--- type: 'identity'|'curriculum'; status: pending|processing|done|failed; lease só em processing
+-- lease só em processing
 CREATE TABLE IF NOT EXISTS "lattes_request" (
     id UUID PRIMARY KEY,
     type TEXT NOT NULL,

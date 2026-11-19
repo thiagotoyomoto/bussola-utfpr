@@ -93,17 +93,12 @@ func NewHandler(svc Service, keys ApiKeyService, roles RoleService, authorizer r
 	}
 }
 
-// Register monta as rotas do módulo auth no roteador compartilhado.
-// O versionamento usa subrouters chi: /auth -> /v1. Uma futura /v2 é um
-// novo bloco r.Route("/v2", ...) sem tocar na v1.
 func (h *Handler) Register(r chi.Router) {
 	r.Route("/auth", func(r chi.Router) {
 		h.registerV1(r)
 	})
 }
 
-// Routes devolve um roteador standalone do módulo auth, para rodar como
-// microsserviço sem mudar código.
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	h.Register(r)

@@ -28,10 +28,6 @@ func NewHandler(svc Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register monta as rotas do módulo reconcile no roteador compartilhado.
-// O versionamento usa subrouters chi: /reconcile -> /v1. O middleware
-// admin (ex.: RequireRole("admin")) é aplicado por rota via With, o que
-// mantém o módulo desacoplado de quem provê a autorização.
 func (h *Handler) Register(r chi.Router, admin func(http.Handler) http.Handler) {
 	r.Route("/reconcile", func(r chi.Router) {
 		r.Route("/v1", func(r chi.Router) {
@@ -41,8 +37,6 @@ func (h *Handler) Register(r chi.Router, admin func(http.Handler) http.Handler) 
 	})
 }
 
-// Routes devolve um roteador standalone do módulo reconcile, para rodar
-// como microsserviço sem mudar código.
 func (h *Handler) Routes(admin func(http.Handler) http.Handler) chi.Router {
 	r := chi.NewRouter()
 	h.Register(r, admin)
@@ -169,14 +163,10 @@ func (m *Module) Register(r chi.Router, admin func(http.Handler) http.Handler) {
 	m.handler.Register(r, admin)
 }
 
-// Mount registra as rotas do módulo reconcile no roteador compartilhado.
-// É o ponto de integração do monolito.
 func (m *Module) Mount(r chi.Router, admin func(http.Handler) http.Handler) {
 	m.handler.Register(r, admin)
 }
 
-// Routes devolve um roteador standalone do módulo reconcile, para rodar
-// como microsserviço sem mudar código.
 func (m *Module) Routes(admin func(http.Handler) http.Handler) chi.Router {
 	return m.handler.Routes(admin)
 }

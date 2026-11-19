@@ -7,22 +7,15 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// Health é o módulo de sondas. Mantido separado dos módulos de negócio
-// para que cada microsserviço possa expor /healthz e /readyz reutilizando
-// o mesmo código.
 type Health struct {
-	// Ping verifica dependências (ex.: Postgres). Se nil, /readyz sempre
-	// responde 200.
 	Ping func(ctx context.Context) error
 }
 
-// Mount registra /healthz e /readyz no roteador compartilhado.
 func (h Health) Mount(r chi.Router) {
 	r.Get("/healthz", h.healthz)
 	r.Get("/readyz", h.readyz)
 }
 
-// Routes devolve um roteador standalone só com as sondas.
 func (h Health) Routes() chi.Router {
 	r := New()
 	h.Mount(r)

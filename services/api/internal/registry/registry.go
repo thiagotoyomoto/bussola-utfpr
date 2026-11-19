@@ -25,19 +25,14 @@ func New(pool *pgxpool.Pool) (*Module, error) {
 	return &Module{handler: transport.NewHandler(service)}, nil
 }
 
-// Mount registra as rotas do módulo registry (/registry/v1/...) no
-// roteador compartilhado. É o ponto de integração do monolito.
 func (m *Module) Mount(r chi.Router) {
 	m.handler.Register(r)
 }
 
-// Register é um alias de Mount para conveniência.
 func (m *Module) Register(r chi.Router) {
 	m.Mount(r)
 }
 
-// Routes devolve um roteador standalone do módulo registry, para rodar
-// como microsserviço sem mudar código.
 func (m *Module) Routes() chi.Router {
 	return m.handler.Routes()
 }

@@ -40,17 +40,12 @@ func NewHandler(svc Service, defaultPageSize int) *Handler {
 	return &Handler{svc: svc, defaultPageSize: defaultPageSize}
 }
 
-// Register monta as rotas do módulo search no roteador compartilhado.
-// O versionamento usa subrouters chi: /search -> /v1. O chi casa tanto
-// /search/v1 quanto /search/v1/ para o GET raiz da v1.
 func (h *Handler) Register(r chi.Router) {
 	r.Route("/search", func(r chi.Router) {
 		h.registerV1(r)
 	})
 }
 
-// Routes devolve um roteador standalone do módulo search, para rodar
-// como microsserviço sem mudar código.
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	h.Register(r)
