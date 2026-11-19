@@ -125,8 +125,8 @@ fi
 
 # `migrate up` sem scope aplica os três chains na ordem obrigatória:
 # shared (0001..0029, move para auth.* e lattes.*) e depois auth (0001..0007) e
-# lattes (0001..0005), no-op idempotente via IF NOT EXISTS em bancos do
-# monólito; criam tudo em um banco vazio do futuro microsserviço.
+# lattes (0001..0006, inclui lattes.outbox), no-op idempotente via IF NOT EXISTS
+# em bancos do monólito; criam tudo em um banco vazio do futuro microsserviço.
 if [[ -z "$scope" && "${1:-}" == "up" ]]; then
   "$migrate_bin" \
     -path "$SHARED_PATH" \
