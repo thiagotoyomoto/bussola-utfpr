@@ -135,10 +135,10 @@ Mesmos `metadata` e filtros/paginação do `/list`; muda só o `data`:
   "metadata": { "total": 1, "page": 1, "page_size": 20 },
   "data": {
     "nodes": [
-      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "type": "professor", "label": "Maria Silva", "name": "Maria Silva", "available": true, "max_students": 3, "lattes_url": "http://lattes.cnpq.br/1234567890123456" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "type": "professor", "label": "Maria Silva", "available": true, "max_students": 3 },
       { "id": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "type": "organizational_unit", "label": "Departamento de Informática", "name": "Departamento de Informática" },
       { "id": "018f4f2a-3c1b-7d2e-9a4f-000000000001", "type": "organization", "label": "Universidade Tecnológica Federal do Paraná", "name": "Universidade Tecnológica Federal do Paraná" },
-      { "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "type": "knowledge_area", "label": "Engenharia de Software", "name": "Engenharia de Software", "path": "ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software" }
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "type": "knowledge_area", "label": "Engenharia de Software" }
     ],
     "edges": [
       { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "label": "facultyMemberIn" },
@@ -151,7 +151,7 @@ Mesmos `metadata` e filtros/paginação do `/list`; muda só o `data`:
 
 Regras:
 
-- Nós: `professor` (`id`, `type`, `label=name`, `name`, `available`, `max_students`, `lattes_url`), `organizational_unit` (`id`, `type`, `label`, `name`), `organization` (`id`, `type`, `label`, `name`), `knowledge_area` (`id`, `type`, `label`, `name`, `path`). Nós não carregam FKs (`organizations`, `knowledge_areas`, `institution_id` ficam nas arestas).
+- Nós: `professor` (`id`, `type`, `label` com o nome completo, `available`, `max_students`), `organizational_unit`/`organization` (`id`, `type`, `label`, `name`), `knowledge_area` (`id`, `type`, `label`). Nós não carregam FKs nem campos redundantes (`organizations`, `knowledge_areas`, `institution_id`, `name`/`lattes_url` do professor e `name`/`path` da área ficam de fora; as relações vão nas arestas).
 - Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`).
 - Tudo que aparece nos filtros também aparece no grafo: cada `knowledge_area`, `organization` e `organizational_unit` filtrado vira um nó (com `label`/`name`/`path` resolvidos no Fuseki; sem `label` usa o próprio ID), mesmo sem resultados na página. Vínculos verificados no grafo ligam o resultado ao filtro: área da página→área selecionada (`broader`, `skos:broader`) e unidade da página→organização/unidade selecionada (`organizationalUnitOf`). Auto-vínculos são omitidos (o nó já está ligado por outra aresta).
 - Listas sempre presentes; `[]` quando vazio (nunca `null`/`404`).

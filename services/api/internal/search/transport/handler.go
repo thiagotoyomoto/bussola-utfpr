@@ -275,11 +275,10 @@ type graphNode struct {
 	ID          string `json:"id"`
 	Type        string `json:"type"`
 	Label       string `json:"label"`
-	Name        string `json:"name"`
+	Name        string `json:"name,omitempty"`
 	Path        string `json:"path,omitempty"`
 	Available   *bool  `json:"available,omitempty"`
 	MaxStudents *int   `json:"max_students,omitempty"`
-	LattesURL   string `json:"lattes_url,omitempty"`
 }
 
 type graphEdge struct {
@@ -327,10 +326,8 @@ func newGraphData(result domain.Result) graphData {
 			ID:          professorID,
 			Type:        graphNodeProfessor,
 			Label:       professor.Name,
-			Name:        professor.Name,
 			Available:   professor.Available,
 			MaxStudents: professor.MaxStudents,
-			LattesURL:   professor.LattesURL,
 		})
 
 		for _, organization := range professor.Organizations {
@@ -361,8 +358,6 @@ func newGraphData(result domain.Result) graphData {
 				ID:    areaID,
 				Type:  graphNodeKnowledgeArea,
 				Label: area.Name,
-				Name:  area.Name,
-				Path:  area.Path,
 			})
 			addEdge(professorID, areaID, graphEdgeHasKnowledgeArea)
 		}
@@ -377,10 +372,9 @@ func newGraphData(result domain.Result) graphData {
 			ID:    node.ID.String(),
 			Type:  string(node.Kind),
 			Label: label,
-			Name:  node.Name,
 		}
-		if node.Path != "" {
-			entry.Path = node.Path
+		if node.Kind != domain.FilterNodeKnowledgeArea {
+			entry.Name = node.Name
 		}
 		addNode(entry)
 	}

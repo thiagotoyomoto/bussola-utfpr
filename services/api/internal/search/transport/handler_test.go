@@ -749,15 +749,21 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if got := rawString(t, professor, "type"); got != "professor" {
 		t.Errorf("nó professor type = %q", got)
 	}
-	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id"} {
+	if got := rawString(t, professor, "label"); got != "Maria Silva" {
+		t.Errorf("nó professor label = %q, esperado nome completo", got)
+	}
+	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id", "name", "lattes_url"} {
 		if _, ok := professor[forbidden]; ok {
-			t.Errorf("nó professor contém FK %q", forbidden)
+			t.Errorf("nó professor contém %q, esperado ausente", forbidden)
 		}
 	}
 
 	unit := nodesByID[testOrganizationalUnit.String()]
 	if got := rawString(t, unit, "type"); got != "organizational_unit" {
 		t.Errorf("nó unidade type = %q", got)
+	}
+	if got := rawString(t, unit, "name"); got != "Departamento de Informática" {
+		t.Errorf("nó unidade name = %q", got)
 	}
 	for _, forbidden := range []string{"institution_id", "organization_id"} {
 		if _, ok := unit[forbidden]; ok {
@@ -773,6 +779,14 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	area := nodesByID[testAreaA.String()]
 	if got := rawString(t, area, "type"); got != "knowledge_area" {
 		t.Errorf("nó área type = %q", got)
+	}
+	if got := rawString(t, area, "label"); got != "Engenharia de Software" {
+		t.Errorf("nó área label = %q", got)
+	}
+	for _, forbidden := range []string{"name", "path"} {
+		if _, ok := area[forbidden]; ok {
+			t.Errorf("nó área contém %q, esperado ausente", forbidden)
+		}
 	}
 
 	wantEdges := map[string]string{
@@ -899,6 +913,11 @@ func TestGraphIncludesFilterNodesAndLinks(t *testing.T) {
 	}
 	if got := rawString(t, area, "label"); got != "Ciência da Computação" {
 		t.Errorf("nó área do filtro label = %q", got)
+	}
+	for _, forbidden := range []string{"name", "path"} {
+		if _, ok := area[forbidden]; ok {
+			t.Errorf("nó área do filtro contém %q, esperado ausente", forbidden)
+		}
 	}
 
 	unknown := nodesByID[unknownUnit.String()]
