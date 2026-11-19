@@ -777,6 +777,14 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if got := rawString(t, institution, "type"); got != "organization" {
 		t.Errorf("nó organização type = %q", got)
 	}
+	if got := rawString(t, institution, "label"); got != "UTFPR" {
+		t.Errorf("nó organização label = %q", got)
+	}
+	for _, forbidden := range []string{"name"} {
+		if _, ok := institution[forbidden]; ok {
+			t.Errorf("nó organização contém %q, esperado ausente", forbidden)
+		}
+	}
 
 	area := nodesByID[testAreaA.String()]
 	if got := rawString(t, area, "type"); got != "knowledge_area" {

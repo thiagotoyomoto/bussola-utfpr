@@ -345,7 +345,6 @@ func newGraphData(result domain.Result) graphData {
 					ID:    institutionID,
 					Type:  graphNodeOrganization,
 					Label: organization.InstitutionName,
-					Name:  organization.InstitutionName,
 				})
 				addEdge(unitID, institutionID, graphEdgeOrganizationalUnitOf)
 			}
@@ -374,9 +373,6 @@ func newGraphData(result domain.Result) graphData {
 			ID:    node.ID.String(),
 			Type:  string(node.Kind),
 			Label: label,
-		}
-		if node.Kind == domain.FilterNodeOrganization {
-			entry.Name = node.Name
 		}
 		addNode(entry)
 	}
