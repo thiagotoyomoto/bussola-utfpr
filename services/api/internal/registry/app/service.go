@@ -432,16 +432,11 @@ func (s *Service) CreateCourse(ctx context.Context, organizationID, organization
 	if !domain.IsValidDegreeLevel(input.DegreeLevel) {
 		return nil, fmt.Errorf("%w: degree_level inválido", domain.ErrInvalidInput)
 	}
-	modality, err := normalizeCourseModality(input.DegreeLevel, input.Modality)
-	if err != nil {
-		return nil, err
-	}
 	return s.store.CreateCourse(ctx, organizationID, organizationalUnitID, domain.CourseCreate{
 		Name:        name,
 		Acronym:     acronym,
 		Description: strings.TrimSpace(input.Description),
 		DegreeLevel: input.DegreeLevel,
-		Modality:    modality,
 		Active:      input.Active,
 	})
 }
@@ -451,7 +446,7 @@ func (s *Service) UpdateCourse(ctx context.Context, organizationID, organization
 	if organizationID == uuid.Nil || organizationalUnitID == uuid.Nil || courseID == uuid.Nil {
 		return nil, fmt.Errorf("%w: organization_id, organizational_unit_id e course_id são obrigatórios", domain.ErrInvalidInput)
 	}
-	if patch.Name == nil && patch.Acronym == nil && patch.Description == nil && patch.DegreeLevel == nil && patch.Modality == nil && patch.Active == nil {
+	if patch.Name == nil && patch.Acronym == nil && patch.Description == nil && patch.DegreeLevel == nil && patch.Active == nil {
 		return nil, fmt.Errorf("%w: informe ao menos um campo para atualizar", domain.ErrInvalidInput)
 	}
 	if patch.Name != nil {
@@ -478,14 +473,6 @@ func (s *Service) UpdateCourse(ctx context.Context, organizationID, organization
 	if patch.DegreeLevel != nil && !domain.IsValidDegreeLevel(*patch.DegreeLevel) {
 		return nil, fmt.Errorf("%w: degree_level inválido", domain.ErrInvalidInput)
 	}
-	if patch.Modality != nil && *patch.Modality != "" && !domain.IsValidCourseModality(domain.CourseModality(*patch.Modality)) {
-		return nil, fmt.Errorf("%w: modality inválida", domain.ErrInvalidInput)
-	}
-	if patch.DegreeLevel != nil && *patch.DegreeLevel != domain.DegreeLevelUndergraduate && patch.Modality == nil {
-		// Troca para nível não-graduação sem informar modality: o store limpa.
-		clear := domain.CourseModality("")
-		patch.Modality = &clear
-	}
 	return s.store.UpdateCourse(ctx, organizationID, organizationalUnitID, courseID, patch)
 }
 
@@ -495,24 +482,6 @@ func (s *Service) DeleteCourse(ctx context.Context, organizationID, organization
 		return fmt.Errorf("%w: organization_id, organizational_unit_id e course_id são obrigatórios", domain.ErrInvalidInput)
 	}
 	return s.store.DeleteCourse(ctx, organizationID, organizationalUnitID, courseID)
-}
-
-// normalizeCourseModality valida a combinação degree_level e modality.
-func normalizeCourseModality(level domain.DegreeLevel, modality *domain.CourseModality) (*domain.CourseModality, error) {
-	if level == domain.DegreeLevelUndergraduate {
-		if modality == nil || *modality == "" {
-			return nil, fmt.Errorf("%w: modality é obrigatória para UNDERGRADUATE", domain.ErrInvalidInput)
-		}
-		if !domain.IsValidCourseModality(*modality) {
-			return nil, fmt.Errorf("%w: modality inválida", domain.ErrInvalidInput)
-		}
-		clean := *modality
-		return &clean, nil
-	}
-	if modality != nil && *modality != "" {
-		return nil, fmt.Errorf("%w: modality deve ser nula fora de UNDERGRADUATE", domain.ErrInvalidInput)
-	}
-	return nil, nil
 }
 
 func cleanThemeIDs(ids []uuid.UUID) ([]uuid.UUID, error) {

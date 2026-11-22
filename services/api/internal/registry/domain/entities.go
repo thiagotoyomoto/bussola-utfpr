@@ -214,27 +214,6 @@ func IsValidDegreeLevel(level DegreeLevel) bool {
 	}
 }
 
-// CourseModality identifica a modalidade da graduação em caixa alta.
-type CourseModality string
-
-const (
-	CourseModalityBacharelado  CourseModality = "BACHARELADO"
-	CourseModalityLicenciatura CourseModality = "LICENCIATURA"
-	CourseModalityTecnologia   CourseModality = "TECNOLOGIA"
-)
-
-// IsValidCourseModality valida a modalidade da graduação.
-func IsValidCourseModality(modality CourseModality) bool {
-	switch modality {
-	case CourseModalityBacharelado,
-		CourseModalityLicenciatura,
-		CourseModalityTecnologia:
-		return true
-	default:
-		return false
-	}
-}
-
 // Course representa um curso ofertado por uma unidade organizacional.
 type Course struct {
 	ID                   uuid.UUID
@@ -243,7 +222,6 @@ type Course struct {
 	Acronym              string
 	Description          string
 	DegreeLevel          DegreeLevel
-	Modality             *CourseModality
 	Active               bool
 	CreatedAt            time.Time
 	UpdatedAt            *time.Time
@@ -256,7 +234,6 @@ type CourseCreate struct {
 	Acronym              string
 	Description          string
 	DegreeLevel          DegreeLevel
-	Modality             *CourseModality
 	Active               *bool
 }
 
@@ -266,6 +243,5 @@ type CoursePatch struct {
 	Acronym     *string
 	Description *string
 	DegreeLevel *DegreeLevel
-	Modality    *CourseModality
 	Active      *bool
 }

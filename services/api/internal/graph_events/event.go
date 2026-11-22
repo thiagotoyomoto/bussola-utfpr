@@ -201,7 +201,6 @@ type CourseData struct {
 	Acronym              string     `json:"acronym"`
 	Description          string     `json:"description"`
 	DegreeLevel          string     `json:"degree_level"`
-	Modality             *string    `json:"modality,omitempty"`
 	Active               bool       `json:"active"`
 	UpdatedAt            time.Time  `json:"updated_at"`
 	DeletedAt            *time.Time `json:"deleted_at,omitempty"`
@@ -490,7 +489,7 @@ func validateData(data any) error {
 		if err := validateUpdatedAt(value.UpdatedAt); err != nil {
 			return err
 		}
-		return validateCourseLevel(value.DegreeLevel, value.Modality)
+		return validateCourseLevel(value.DegreeLevel)
 	case ProfessorLattesIdentityData:
 		return validateUpdatedAt(value.UpdatedAt)
 	case KnowledgeAreaData:
@@ -530,33 +529,17 @@ func validateUpdatedAt(updatedAt time.Time) error {
 	return nil
 }
 
-// validateCourseLevel valida degree_level e modality em caixa alta.
-func validateCourseLevel(degreeLevel string, modality *string) error {
+// validateCourseLevel valida degree_level em caixa alta.
+func validateCourseLevel(degreeLevel string) error {
 	switch degreeLevel {
 	case "UNDERGRADUATE",
 		"SPECIALIZATION",
 		"MASTER",
 		"DOCTORAL":
+		return nil
 	default:
 		return fmt.Errorf("graph_events: degree_level inválido %q", degreeLevel)
 	}
-	if degreeLevel == "UNDERGRADUATE" {
-		if modality == nil || *modality == "" {
-			return fmt.Errorf("graph_events: modality obrigatória para UNDERGRADUATE")
-		}
-		switch *modality {
-		case "BACHARELADO",
-			"LICENCIATURA",
-			"TECNOLOGIA":
-		default:
-			return fmt.Errorf("graph_events: modality inválida %q", *modality)
-		}
-		return nil
-	}
-	if modality != nil && *modality != "" {
-		return fmt.Errorf("graph_events: modality deve ser nula fora de UNDERGRADUATE")
-	}
-	return nil
 }
 
 func validateKnowledgeArea(area KnowledgeAreaData) error {

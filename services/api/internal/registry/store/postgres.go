@@ -1655,7 +1655,7 @@ func ensureOrganizationalUnitInOrganization(ctx context.Context, db queryRower, 
 
 const courseSelect = `
 	SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-	       degree_level, modality, active, created_at, updated_at
+	       degree_level, active, created_at, updated_at
 	  FROM registry."course"`
 
 // ListCourses lista os cursos ativos de uma unidade organizacional.
@@ -1721,19 +1721,15 @@ func (s *Postgres) CreateCourse(ctx context.Context, organizationID, organizatio
 	if input.Active != nil {
 		active = *input.Active
 	}
-	var modality any
-	if input.Modality != nil && *input.Modality != "" {
-		modality = string(*input.Modality)
-	}
 
 	course, err := scanCourse(tx.QueryRow(ctx, `
 		INSERT INTO registry."course"
-			(id, organizational_unit_id, name, acronym, description, degree_level, modality, active, created_at, updated_at)
-		VALUES ($1, $2, $3, NULLIF($4::text, ''), NULLIF($5::text, ''), $6, $7, $8, now(), now())
+			(id, organizational_unit_id, name, acronym, description, degree_level, active, created_at, updated_at)
+		VALUES ($1, $2, $3, NULLIF($4::text, ''), NULLIF($5::text, ''), $6, $7, now(), now())
 		RETURNING id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-		          degree_level, modality, active, created_at, updated_at`,
+		          degree_level, active, created_at, updated_at`,
 		s.newID(), organizationalUnitID, input.Name, input.Acronym, input.Description,
-		string(input.DegreeLevel), modality, active,
+		string(input.DegreeLevel), active,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("registry: create course: %w", mapPGError(err))
@@ -1798,7 +1794,7 @@ func (s *Postgres) UpdateCourse(ctx context.Context, organizationID, organizatio
 		   AND organizational_unit_id = $2
 		   AND deleted_at IS NULL
 		 RETURNING id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-		           degree_level, modality, active, created_at, updated_at`,
+		           degree_level, active, created_at, updated_at`,
 		courseID, organizationalUnitID, name, acronym, description, degreeLevel, active,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1806,39 +1802,6 @@ func (s *Postgres) UpdateCourse(ctx context.Context, organizationID, organizatio
 	}
 	if err != nil {
 		return nil, fmt.Errorf("registry: update course: %w", mapPGError(err))
-	}
-
-	if patch.Modality != nil {
-		var modality any
-		if *patch.Modality != "" {
-			modality = string(*patch.Modality)
-		}
-		course, err = scanCourse(tx.QueryRow(ctx, `
-			UPDATE registry."course"
-			   SET modality = $3::text,
-			       updated_at = now()
-			 WHERE id = $1
-			   AND organizational_unit_id = $2
-			 RETURNING id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-			           degree_level, modality, active, created_at, updated_at`,
-			courseID, organizationalUnitID, modality,
-		))
-		if err != nil {
-			return nil, fmt.Errorf("registry: update course modality: %w", mapPGError(err))
-		}
-	} else if patch.DegreeLevel != nil && *patch.DegreeLevel != domain.DegreeLevelUndergraduate {
-		// Troca para nível não-graduação sem informar modality: limpa.
-		course, err = scanCourse(tx.QueryRow(ctx, `
-			UPDATE registry."course"
-			   SET modality = NULL, updated_at = now()
-			 WHERE id = $1
-			   AND organizational_unit_id = $2
-			 RETURNING id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-			           degree_level, modality, active, created_at, updated_at`,
-			courseID, organizationalUnitID))
-		if err != nil {
-			return nil, fmt.Errorf("registry: clear course modality: %w", mapPGError(err))
-		}
 	}
 
 	event, err := graph_events.NewCourseEvent(
@@ -1882,11 +1845,11 @@ func (s *Postgres) DeleteCourse(ctx context.Context, organizationID, organizatio
 		   AND organizational_unit_id = $2
 		   AND deleted_at IS NULL
 		 RETURNING id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-		           degree_level, modality, active, created_at, updated_at, deleted_at`,
+		           degree_level, active, created_at, updated_at, deleted_at`,
 		courseID, organizationalUnitID,
 	).Scan(
 		&course.ID, &course.OrganizationalUnitID, &course.Name, &course.Acronym, &course.Description,
-		&course.DegreeLevel, &course.Modality, &course.Active, &course.CreatedAt, &course.UpdatedAt, &deletedAt,
+		&course.DegreeLevel, &course.Active, &course.CreatedAt, &course.UpdatedAt, &deletedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrNotFound
@@ -1915,23 +1878,18 @@ func (s *Postgres) DeleteCourse(ctx context.Context, organizationID, organizatio
 
 func scanCourse(row pgx.Row) (domain.Course, error) {
 	var (
-		course   domain.Course
-		degree   string
-		modality sql.NullString
+		course domain.Course
+		degree string
 	)
 	err := row.Scan(
 		&course.ID, &course.OrganizationalUnitID, &course.Name,
 		&course.Acronym, &course.Description,
-		&degree, &modality, &course.Active, &course.CreatedAt, &course.UpdatedAt,
+		&degree, &course.Active, &course.CreatedAt, &course.UpdatedAt,
 	)
 	if err != nil {
 		return course, fmt.Errorf("registry: scan course: %w", err)
 	}
 	course.DegreeLevel = domain.DegreeLevel(degree)
-	if modality.Valid && modality.String != "" {
-		parsed := domain.CourseModality(modality.String)
-		course.Modality = &parsed
-	}
 	return course, nil
 }
 

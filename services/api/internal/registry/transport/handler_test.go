@@ -834,13 +834,12 @@ func TestProfessorRoutes(t *testing.T) {
 var courseID = uuid.MustParse("018f0a2b-0000-7000-8000-000000000008")
 
 func TestCourseRoutes(t *testing.T) {
-	modality := domain.CourseModalityBacharelado
 	svc := &fakeService{
 		course: &domain.Course{
 			ID: courseID, OrganizationalUnitID: organizationalUnitID,
 			Name: "Engenharia de Computação", Acronym: "EC",
-			DegreeLevel: domain.DegreeLevelUndergraduate, Modality: &modality,
-			Active: true, CreatedAt: now,
+			DegreeLevel: domain.DegreeLevelUndergraduate,
+			Active:      true, CreatedAt: now,
 		},
 	}
 	mux := newTestMux(svc)
@@ -850,7 +849,7 @@ func TestCourseRoutes(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPost, base,
-		strings.NewReader(`{"name":"Engenharia de Computação","degree_level":"UNDERGRADUATE","modality":"BACHARELADO"}`),
+		strings.NewReader(`{"name":"Engenharia de Computação","degree_level":"UNDERGRADUATE"}`),
 	))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)

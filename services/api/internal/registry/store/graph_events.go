@@ -133,7 +133,7 @@ func themeEventData(theme domain.Theme) graph_events.TccThemeData {
 
 // courseEventData converte um curso para o snapshot do grafo.
 func courseEventData(course domain.Course) graph_events.CourseData {
-	data := graph_events.CourseData{
+	return graph_events.CourseData{
 		ID:                   course.ID,
 		OrganizationalUnitID: course.OrganizationalUnitID,
 		Name:                 course.Name,
@@ -143,11 +143,6 @@ func courseEventData(course domain.Course) graph_events.CourseData {
 		Active:               course.Active,
 		UpdatedAt:            eventTime(course.CreatedAt, course.UpdatedAt),
 	}
-	if course.Modality != nil && *course.Modality != "" {
-		modality := string(*course.Modality)
-		data.Modality = &modality
-	}
-	return data
 }
 
 // courseEventDataWithDeleted anexa o deleted_at ao snapshot de remoção.

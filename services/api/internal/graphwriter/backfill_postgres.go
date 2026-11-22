@@ -299,7 +299,7 @@ func (s *BackfillStore) ThemeEvents(ctx context.Context) ([]graph_events.Event, 
 func (s *BackfillStore) CourseEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-		       degree_level, modality, active, created_at, updated_at
+		       degree_level, active, created_at, updated_at
 		  FROM registry."course"
 		 WHERE deleted_at IS NULL
 		 ORDER BY name, created_at, id`)
@@ -312,19 +312,14 @@ func (s *BackfillStore) CourseEvents(ctx context.Context) ([]graph_events.Event,
 	for rows.Next() {
 		var (
 			data      graph_events.CourseData
-			modality  sql.NullString
 			createdAt time.Time
 			updatedAt sql.NullTime
 		)
 		if err := rows.Scan(
 			&data.ID, &data.OrganizationalUnitID, &data.Name, &data.Acronym, &data.Description,
-			&data.DegreeLevel, &modality, &data.Active, &createdAt, &updatedAt,
+			&data.DegreeLevel, &data.Active, &createdAt, &updatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("ler course: %w", err)
-		}
-		if modality.Valid && modality.String != "" {
-			value := modality.String
-			data.Modality = &value
 		}
 		data.UpdatedAt = backfillTime(createdAt, updatedAt)
 		event, err := graph_events.NewCourseEvent(

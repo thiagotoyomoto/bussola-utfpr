@@ -32,8 +32,7 @@ por organização.
   O mesmo `name` pode repetir em unidades distintas (ex: `Eng. Computação` em
   CT e CP); a unicidade é `UNIQUE(organizational_unit_id, lower(name))`.
   `degree_level` em caixa alta (`UNDERGRADUATE|SPECIALIZATION|MASTER|DOCTORAL`,
-  `brcris:degreeLevel`) e `modality` em caixa alta só para graduação
-  (`BACHARELADO|LICENCIATURA|TECNOLOGIA`, nulo nos demais níveis).
+  `brcris:degreeLevel`).
 
 ## Camadas
 
@@ -412,7 +411,6 @@ Exemplo de criação (graduação):
   "acronym": "EC",
   "description": "Bacharelado do Campus Curitiba",
   "degree_level": "UNDERGRADUATE",
-  "modality": "BACHARELADO",
   "active": true
 }
 ```
@@ -428,9 +426,7 @@ Exemplo de criação (pós):
 
 Regras: `name` e `degree_level` obrigatórios; `degree_level` em
 `UNDERGRADUATE|SPECIALIZATION|MASTER|DOCTORAL` (`brcris:degreeLevel`);
-`modality` obrigatória só para `UNDERGRADUATE`
-(`BACHARELADO|LICENCIATURA|TECNOLOGIA`) e nula nos demais níveis; `DELETE`
-responde `204` e publica `CourseDeleted`. No grafo, `vivo:Course` com
+`DELETE` responde `204` e publica `CourseDeleted`. No grafo, `vivo:Course` com
 `rdfs:label` + `brcris:degreeLevel` + `vivo:abbreviation` + vínculo à unidade.
 
 ## Normalização e validação

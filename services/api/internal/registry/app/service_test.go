@@ -566,20 +566,18 @@ func TestCourseValidation(t *testing.T) {
 	ctx := context.Background()
 	organizationID := uuid.New()
 	unitID := uuid.New()
-	modality := domain.CourseModalityBacharelado
 
 	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
 		Name:        " Engenharia de Computação ",
 		Acronym:     " EC ",
 		Description: " Bacharelado ",
 		DegreeLevel: domain.DegreeLevelUndergraduate,
-		Modality:    &modality,
 	}); err != nil {
 		t.Fatalf("CreateCourse() error = %v", err)
 	}
 
 	if _, err := service.CreateCourse(ctx, uuid.Nil, unitID, domain.CourseCreate{
-		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate, Modality: &modality,
+		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate,
 	}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("nil organization error = %v", err)
 	}
@@ -592,22 +590,6 @@ func TestCourseValidation(t *testing.T) {
 		Name: "Mestrado", DegreeLevel: "DOUTORADO",
 	}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("lowercase level error = %v", err)
-	}
-	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
-		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate,
-	}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("missing modality error = %v", err)
-	}
-	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
-		Name: "Mestrado", DegreeLevel: domain.DegreeLevelMaster, Modality: &modality,
-	}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("modality fora de UNDERGRADUATE error = %v", err)
-	}
-	invalidModality := domain.CourseModality("MISTO")
-	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
-		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate, Modality: &invalidModality,
-	}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("invalid modality error = %v", err)
 	}
 
 	if _, err := service.UpdateCourse(ctx, organizationID, unitID, uuid.New(), domain.CoursePatch{}); !errors.Is(err, domain.ErrInvalidInput) {

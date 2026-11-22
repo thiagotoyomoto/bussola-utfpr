@@ -407,7 +407,6 @@ func TestSPARQLTranslatorTccThemeMapping(t *testing.T) {
 
 func TestSPARQLTranslatorCourseMapping(t *testing.T) {
 	courseID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-cccccccccccc")
-	modality := "BACHARELADO"
 	event := mustEvent(graph_events.NewCourseEvent(
 		graph_events.CourseCreated,
 		graph_events.CourseData{
@@ -416,7 +415,6 @@ func TestSPARQLTranslatorCourseMapping(t *testing.T) {
 			Name:                 "Engenharia de Computação",
 			Acronym:              "EC",
 			DegreeLevel:          "UNDERGRADUATE",
-			Modality:             &modality,
 			Active:               true,
 			UpdatedAt:            translatorTestTime,
 		},

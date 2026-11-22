@@ -873,10 +873,6 @@ func (h *Handler) createCourse(w http.ResponseWriter, r *http.Request) {
 	if request.Description != nil {
 		input.Description = *request.Description
 	}
-	if request.Modality != nil {
-		modality := domain.CourseModality(*request.Modality)
-		input.Modality = &modality
-	}
 	if request.Active != nil {
 		input.Active = request.Active
 	}
@@ -912,10 +908,6 @@ func (h *Handler) updateCourse(w http.ResponseWriter, r *http.Request) {
 	if request.DegreeLevel != nil {
 		level := domain.DegreeLevel(*request.DegreeLevel)
 		patch.DegreeLevel = &level
-	}
-	if request.Modality != nil {
-		modality := domain.CourseModality(*request.Modality)
-		patch.Modality = &modality
 	}
 	course, err := h.svc.UpdateCourse(r.Context(), organizationID, unitID, courseID, patch)
 	if err != nil {
@@ -1265,7 +1257,6 @@ type courseRequest struct {
 	Acronym     *string `json:"acronym"`
 	Description *string `json:"description"`
 	DegreeLevel *string `json:"degree_level"`
-	Modality    *string `json:"modality"`
 	Active      *bool   `json:"active"`
 }
 
@@ -1276,18 +1267,12 @@ type courseResponse struct {
 	Acronym              string     `json:"acronym"`
 	Description          string     `json:"description"`
 	DegreeLevel          string     `json:"degree_level"`
-	Modality             *string    `json:"modality,omitempty"`
 	Active               bool       `json:"active"`
 	CreatedAt            time.Time  `json:"created_at"`
 	UpdatedAt            *time.Time `json:"updated_at,omitempty"`
 }
 
 func newCourseResponse(course domain.Course) courseResponse {
-	var modality *string
-	if course.Modality != nil && *course.Modality != "" {
-		value := string(*course.Modality)
-		modality = &value
-	}
 	return courseResponse{
 		ID:                   course.ID.String(),
 		OrganizationalUnitID: course.OrganizationalUnitID.String(),
@@ -1295,7 +1280,6 @@ func newCourseResponse(course domain.Course) courseResponse {
 		Acronym:              course.Acronym,
 		Description:          course.Description,
 		DegreeLevel:          string(course.DegreeLevel),
-		Modality:             modality,
 		Active:               course.Active,
 		CreatedAt:            course.CreatedAt,
 		UpdatedAt:            course.UpdatedAt,

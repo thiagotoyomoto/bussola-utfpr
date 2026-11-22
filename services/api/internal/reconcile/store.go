@@ -602,7 +602,7 @@ func (s *Store) themeRow(ctx context.Context, id uuid.UUID) (graph_events.TccThe
 func (s *Store) courseEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-		       degree_level, modality, active, created_at, updated_at
+		       degree_level, active, created_at, updated_at
 		  FROM registry."course"
 		 WHERE deleted_at IS NULL
 		 ORDER BY name, created_at, id`)
@@ -634,7 +634,7 @@ func (s *Store) courseEvents(ctx context.Context) ([]graph_events.Event, error) 
 func (s *Store) courseRow(ctx context.Context, id uuid.UUID) (graph_events.CourseData, error) {
 	data, err := scanCourseRow(s.pool.QueryRow(ctx, `
 		SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
-		       degree_level, modality, active, created_at, updated_at
+		       degree_level, active, created_at, updated_at
 		  FROM registry."course"
 		 WHERE id = $1
 		   AND deleted_at IS NULL`,
@@ -673,19 +673,14 @@ type courseRowScanner interface {
 func scanCourseRow(row courseRowScanner) (graph_events.CourseData, error) {
 	var (
 		data      graph_events.CourseData
-		modality  sql.NullString
 		createdAt time.Time
 		updatedAt sql.NullTime
 	)
 	if err := row.Scan(
 		&data.ID, &data.OrganizationalUnitID, &data.Name, &data.Acronym, &data.Description,
-		&data.DegreeLevel, &modality, &data.Active, &createdAt, &updatedAt,
+		&data.DegreeLevel, &data.Active, &createdAt, &updatedAt,
 	); err != nil {
 		return graph_events.CourseData{}, fmt.Errorf("ler course: %w", err)
-	}
-	if modality.Valid && modality.String != "" {
-		value := modality.String
-		data.Modality = &value
 	}
 	data.UpdatedAt = snapshotTime(createdAt, updatedAt)
 	return data, nil

@@ -196,7 +196,6 @@ func backfillThemeEvent() graph_events.Event {
 }
 
 func backfillCourseEvent() graph_events.Event {
-	modality := "BACHARELADO"
 	return mustEvent(graph_events.NewCourseEvent(
 		graph_events.CourseCreated,
 		graph_events.CourseData{
@@ -204,7 +203,6 @@ func backfillCourseEvent() graph_events.Event {
 			OrganizationalUnitID: translatorUnitID,
 			Name:                 "Engenharia de Computação",
 			DegreeLevel:          "UNDERGRADUATE",
-			Modality:             &modality,
 			Active:               true,
 			UpdatedAt:            translatorTestTime,
 		},
