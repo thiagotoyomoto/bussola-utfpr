@@ -1,9 +1,9 @@
 package transport
 
 import (
-	"github.com/go-chi/chi/v5"
 	"context"
 	"encoding/json"
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -43,6 +43,10 @@ type fakeService struct {
 	professor               *domain.Professor
 	themes                  []domain.Theme
 	theme                   *domain.Theme
+	availabilities          []domain.Availability
+	availability            *domain.Availability
+	courses                 []domain.Course
+	course                  *domain.Course
 
 	createOrganizationInput domain.OrganizationCreate
 	updateOrganizationPatch domain.OrganizationPatch
@@ -55,6 +59,10 @@ type fakeService struct {
 	updateProfessorPatch    domain.ProfessorPatch
 	createThemeInput        domain.ThemeCreate
 	updateThemePatch        domain.ThemePatch
+	createAvailabilityInput domain.AvailabilityCreate
+	updateAvailabilityPatch domain.AvailabilityPatch
+	createCourseInput       domain.CourseCreate
+	updateCoursePatch       domain.CoursePatch
 
 	gotOrganizationID           uuid.UUID
 	gotAcademicTermID           uuid.UUID
@@ -62,6 +70,8 @@ type fakeService struct {
 	gotOrganizationalUnitTypeID uuid.UUID
 	gotProfessorID              uuid.UUID
 	gotThemeID                  uuid.UUID
+	gotAvailabilityID           uuid.UUID
+	gotCourseID                 uuid.UUID
 }
 
 func (f *fakeService) ListOrganizations(context.Context) ([]domain.Organization, error) {
@@ -191,6 +201,65 @@ func (f *fakeService) UpdateTheme(_ context.Context, professor, theme uuid.UUID,
 	f.gotThemeID = theme
 	f.updateThemePatch = patch
 	return f.theme, f.err
+}
+
+func (f *fakeService) ListAvailabilities(_ context.Context, id uuid.UUID) ([]domain.Availability, error) {
+	f.gotProfessorID = id
+	return f.availabilities, f.err
+}
+
+func (f *fakeService) GetAvailability(_ context.Context, professor, availability uuid.UUID) (*domain.Availability, error) {
+	f.gotProfessorID = professor
+	f.gotAvailabilityID = availability
+	return f.availability, f.err
+}
+
+func (f *fakeService) CreateAvailability(_ context.Context, professor uuid.UUID, input domain.AvailabilityCreate) (*domain.Availability, error) {
+	f.gotProfessorID = professor
+	f.createAvailabilityInput = input
+	return f.availability, f.err
+}
+
+func (f *fakeService) UpdateAvailability(_ context.Context, professor, availability uuid.UUID, patch domain.AvailabilityPatch) (*domain.Availability, error) {
+	f.gotProfessorID = professor
+	f.gotAvailabilityID = availability
+	f.updateAvailabilityPatch = patch
+	return f.availability, f.err
+}
+
+func (f *fakeService) ListCourses(_ context.Context, organizationID, unitID uuid.UUID) ([]domain.Course, error) {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	return f.courses, f.err
+}
+
+func (f *fakeService) GetCourse(_ context.Context, organizationID, unitID, courseID uuid.UUID) (*domain.Course, error) {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	f.gotCourseID = courseID
+	return f.course, f.err
+}
+
+func (f *fakeService) CreateCourse(_ context.Context, organizationID, unitID uuid.UUID, input domain.CourseCreate) (*domain.Course, error) {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	f.createCourseInput = input
+	return f.course, f.err
+}
+
+func (f *fakeService) UpdateCourse(_ context.Context, organizationID, unitID, courseID uuid.UUID, patch domain.CoursePatch) (*domain.Course, error) {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	f.gotCourseID = courseID
+	f.updateCoursePatch = patch
+	return f.course, f.err
+}
+
+func (f *fakeService) DeleteCourse(_ context.Context, organizationID, unitID, courseID uuid.UUID) error {
+	f.gotOrganizationID = organizationID
+	f.gotOrganizationalUnitID = unitID
+	f.gotCourseID = courseID
+	return f.err
 }
 
 func newTestMux(svc Service) http.Handler {
@@ -366,8 +435,8 @@ func TestListOrganizationsReturnsFields(t *testing.T) {
 func TestAcademicTermRoutes(t *testing.T) {
 	svc := &fakeService{
 		academicTerm: &domain.AcademicTerm{
-			ID: academicTermID, OrganizationID: organizationID, Year: 2026, Term: 1,
-			Name:      "2026/1",
+			ID: academicTermID, OrganizationID: organizationID,
+			Name:      "2026.1",
 			StartsOn:  time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
 			EndsOn:    time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC),
 			CreatedAt: now,
@@ -379,9 +448,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	req := httptest.NewRequest(
 		http.MethodPost, "/registry/v1/organization/"+organizationID.String()+"/academic-term",
 		strings.NewReader(`{
-			"year":2026,
-			"term":1,
-			"name":"2026/1",
+			"name":"2026.1",
 			"starts_on":"2026-03-01",
 			"ends_on":"2026-07-15"
 		}`),
@@ -393,7 +460,7 @@ func TestAcademicTermRoutes(t *testing.T) {
 	if got := rec.Header().Get("Location"); got != "/registry/v1/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String() {
 		t.Fatalf("Location = %q", got)
 	}
-	if svc.gotOrganizationID != organizationID || svc.createAcademicTermInput.Year != 2026 {
+	if svc.gotOrganizationID != organizationID || svc.createAcademicTermInput.Name != "2026.1" {
 		t.Fatalf("input = %s/%+v", svc.gotOrganizationID, svc.createAcademicTermInput)
 	}
 	if svc.createAcademicTermInput.StartsOn.Format("2006-01-02") != "2026-03-01" {
@@ -414,12 +481,12 @@ func TestAcademicTermRoutes(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch,
 		"/registry/v1/organization/"+organizationID.String()+"/academic-term/"+academicTermID.String(),
-		strings.NewReader(`{"name":"2026/1 retificado"}`),
+		strings.NewReader(`{"name":"2026.1 retificado"}`),
 	))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PATCH status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if svc.updateAcademicTermPatch.Name == nil || *svc.updateAcademicTermPatch.Name != "2026/1 retificado" {
+	if svc.updateAcademicTermPatch.Name == nil || *svc.updateAcademicTermPatch.Name != "2026.1 retificado" {
 		t.Fatalf("patch = %+v", svc.updateAcademicTermPatch)
 	}
 }
@@ -429,7 +496,7 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 	svc := &fakeService{
 		organizationalUnit: &domain.OrganizationalUnit{
 			ID: organizationalUnitID, OrganizationID: organizationID,
-			ParentID: &parentID, TypeID: organizationalUnitType,
+			ParentID: &parentID, TypeID: organizationalUnitType, TypeName: "Departamento",
 			Name: "DAINF", Acronym: "DAINF", Description: "Departamento",
 			CreatedAt: now,
 		},
@@ -480,8 +547,8 @@ func TestOrganizationalUnitRoutes(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&unit); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if unit.TypeID != organizationalUnitType.String() || unit.ParentID == nil ||
-		*unit.ParentID != parentOrganizationalUnit {
+	if unit.Type.ID != organizationalUnitType.String() || unit.Type.Name != "Departamento" ||
+		unit.ParentID == nil || *unit.ParentID != parentOrganizationalUnit {
 		t.Fatalf("unit = %+v", unit)
 	}
 
@@ -692,7 +759,7 @@ func TestProfessorRoutes(t *testing.T) {
 	svc := &fakeService{
 		professor: &domain.Professor{
 			ID: professorID, OrganizationalUnitID: organizationalUnitID, FullName: "Ada Lovelace",
-			Availabilities: []domain.Availability{{
+			Availabilities: []domain.ProfessorAvailability{{
 				AcademicTermID: &academicTermID,
 				Available:      true,
 				MaxStudents:    2,
@@ -761,6 +828,70 @@ func TestProfessorRoutes(t *testing.T) {
 		availability.MaxStudents == nil || *availability.MaxStudents != 1 ||
 		availability.Notes == nil || *availability.Notes != "Semestre reduzido" {
 		t.Fatalf("availability patch = %+v", availability)
+	}
+}
+
+var courseID = uuid.MustParse("018f0a2b-0000-7000-8000-000000000008")
+
+func TestCourseRoutes(t *testing.T) {
+	modality := domain.CourseModalityBacharelado
+	svc := &fakeService{
+		course: &domain.Course{
+			ID: courseID, OrganizationalUnitID: organizationalUnitID,
+			Name: "Engenharia de Computação", Acronym: "EC",
+			DegreeLevel: domain.DegreeLevelUndergraduate, Modality: &modality,
+			Active: true, CreatedAt: now,
+		},
+	}
+	mux := newTestMux(svc)
+	base := "/registry/v1/organization/" + organizationID.String() +
+		"/organizational-unit/" + organizationalUnitID.String() + "/course"
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, base,
+		strings.NewReader(`{"name":"Engenharia de Computação","degree_level":"UNDERGRADUATE","modality":"BACHARELADO"}`),
+	))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	if svc.gotOrganizationID != organizationID || svc.gotOrganizationalUnitID != organizationalUnitID {
+		t.Fatalf("scope = %s/%s", svc.gotOrganizationID, svc.gotOrganizationalUnitID)
+	}
+	if svc.createCourseInput.Name != "Engenharia de Computação" || svc.createCourseInput.DegreeLevel != domain.DegreeLevelUndergraduate {
+		t.Fatalf("input = %+v", svc.createCourseInput)
+	}
+	if got := rec.Header().Get("Location"); got != base+"/"+courseID.String() {
+		t.Fatalf("Location = %q", got)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, base+"/"+courseID.String(), nil))
+	if rec.Code != http.StatusOK || svc.gotCourseID != courseID {
+		t.Fatalf("GET status = %d, courseID = %s", rec.Code, svc.gotCourseID)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPatch, base+"/"+courseID.String(),
+		strings.NewReader(`{"name":"EC"}`),
+	))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH status = %d (body=%s)", rec.Code, rec.Body)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, base+"/"+courseID.String(), nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE status = %d (body=%s)", rec.Code, rec.Body)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, base, strings.NewReader(`{"degree_level":"UNDERGRADUATE"}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing name status = %d (body=%s)", rec.Code, rec.Body)
 	}
 }
 

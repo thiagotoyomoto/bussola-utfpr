@@ -23,6 +23,7 @@ type BackfillSource interface {
 	ProfessorEvents(ctx context.Context) ([]graph_events.Event, error)
 	AvailabilityEvents(ctx context.Context) ([]graph_events.Event, error)
 	ThemeEvents(ctx context.Context) ([]graph_events.Event, error)
+	CourseEvents(ctx context.Context) ([]graph_events.Event, error)
 	LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error)
 }
 
@@ -84,6 +85,7 @@ func (b *Backfill) Run(ctx context.Context) (BackfillStats, error) {
 		{"professor", b.source.ProfessorEvents},
 		{"professor_availability", b.source.AvailabilityEvents},
 		{"tcc_theme", b.source.ThemeEvents},
+		{"course", b.source.CourseEvents},
 		{"professor_lattes_curriculum", b.source.LattesCurriculumEvents},
 	}
 

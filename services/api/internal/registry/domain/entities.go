@@ -53,6 +53,7 @@ type OrganizationalUnit struct {
 	OrganizationID uuid.UUID
 	ParentID       *uuid.UUID
 	TypeID         uuid.UUID
+	TypeName       string
 	Name           string
 	Acronym        string
 	Description    string
@@ -73,8 +74,6 @@ type OrganizationalUnitType struct {
 type AcademicTerm struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID
-	Year           int
-	Term           int
 	Name           string
 	StartsOn       time.Time
 	EndsOn         time.Time
@@ -82,14 +81,14 @@ type AcademicTerm struct {
 	UpdatedAt      *time.Time
 }
 
-type Availability struct {
+type ProfessorAvailability struct {
 	AcademicTermID *uuid.UUID
 	Available      bool
 	MaxStudents    int
 	Notes          string
 }
 
-type AvailabilityPatch struct {
+type ProfessorAvailabilityPatch struct {
 	AcademicTermID *uuid.UUID
 	Available      *bool
 	MaxStudents    *int
@@ -100,7 +99,7 @@ type Professor struct {
 	ID                   uuid.UUID
 	OrganizationalUnitID uuid.UUID
 	FullName             string
-	Availabilities       []Availability
+	Availabilities       []ProfessorAvailability
 	CreatedAt            time.Time
 	UpdatedAt            *time.Time
 }
@@ -158,16 +157,12 @@ type OrganizationalUnitTypeCreate struct {
 }
 
 type AcademicTermCreate struct {
-	Year     int
-	Term     int
 	Name     string
 	StartsOn time.Time
 	EndsOn   time.Time
 }
 
 type AcademicTermPatch struct {
-	Year     *int
-	Term     *int
 	Name     *string
 	StartsOn *time.Time
 	EndsOn   *time.Time
@@ -181,7 +176,7 @@ type ProfessorCreate struct {
 type ProfessorPatch struct {
 	OrganizationalUnitID *uuid.UUID
 	FullName             *string
-	Availability         *AvailabilityPatch
+	Availability         *ProfessorAvailabilityPatch
 }
 
 type ThemeCreate struct {
@@ -193,5 +188,84 @@ type ThemeCreate struct {
 type ThemePatch struct {
 	Title       *string
 	Description *string
+	Active      *bool
+}
+
+// DegreeLevel identifica o nível do curso em caixa alta.
+type DegreeLevel string
+
+const (
+	DegreeLevelUndergraduate  DegreeLevel = "UNDERGRADUATE"
+	DegreeLevelSpecialization DegreeLevel = "SPECIALIZATION"
+	DegreeLevelMaster         DegreeLevel = "MASTER"
+	DegreeLevelDoctoral       DegreeLevel = "DOCTORAL"
+)
+
+// IsValidDegreeLevel valida o nível do curso.
+func IsValidDegreeLevel(level DegreeLevel) bool {
+	switch level {
+	case DegreeLevelUndergraduate,
+		DegreeLevelSpecialization,
+		DegreeLevelMaster,
+		DegreeLevelDoctoral:
+		return true
+	default:
+		return false
+	}
+}
+
+// CourseModality identifica a modalidade da graduação em caixa alta.
+type CourseModality string
+
+const (
+	CourseModalityBacharelado  CourseModality = "BACHARELADO"
+	CourseModalityLicenciatura CourseModality = "LICENCIATURA"
+	CourseModalityTecnologia   CourseModality = "TECNOLOGIA"
+)
+
+// IsValidCourseModality valida a modalidade da graduação.
+func IsValidCourseModality(modality CourseModality) bool {
+	switch modality {
+	case CourseModalityBacharelado,
+		CourseModalityLicenciatura,
+		CourseModalityTecnologia:
+		return true
+	default:
+		return false
+	}
+}
+
+// Course representa um curso ofertado por uma unidade organizacional.
+type Course struct {
+	ID                   uuid.UUID
+	OrganizationalUnitID uuid.UUID
+	Name                 string
+	Acronym              string
+	Description          string
+	DegreeLevel          DegreeLevel
+	Modality             *CourseModality
+	Active               bool
+	CreatedAt            time.Time
+	UpdatedAt            *time.Time
+}
+
+// CourseCreate carrega os campos de criação de curso.
+type CourseCreate struct {
+	OrganizationalUnitID uuid.UUID
+	Name                 string
+	Acronym              string
+	Description          string
+	DegreeLevel          DegreeLevel
+	Modality             *CourseModality
+	Active               *bool
+}
+
+// CoursePatch carrega os campos de atualização parcial de curso.
+type CoursePatch struct {
+	Name        *string
+	Acronym     *string
+	Description *string
+	DegreeLevel *DegreeLevel
+	Modality    *CourseModality
 	Active      *bool
 }

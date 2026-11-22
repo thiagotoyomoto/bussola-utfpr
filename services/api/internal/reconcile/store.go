@@ -36,6 +36,8 @@ func (s *Store) Snapshot(ctx context.Context, aggregate graph_events.AggregateTy
 		return s.availabilityEvents(ctx)
 	case graph_events.AggregateTccTheme:
 		return s.themeEvents(ctx)
+	case graph_events.AggregateCourse:
+		return s.courseEvents(ctx)
 	case graph_events.AggregateProfessorLattesIdentity:
 		return s.lattesIdentityEvents(ctx)
 	case graph_events.AggregateProfessorLattesCurriculum:
@@ -88,6 +90,11 @@ func (s *Store) Repair(ctx context.Context, aggregate graph_events.AggregateType
 		var data graph_events.TccThemeData
 		if data, err = s.themeRow(ctx, key); err == nil {
 			event, err = graph_events.NewTccThemeEvent(eventType, data, occurredAt)
+		}
+	case graph_events.AggregateCourse:
+		var data graph_events.CourseData
+		if data, err = s.courseRow(ctx, key); err == nil {
+			event, err = graph_events.NewCourseEvent(eventType, data, occurredAt)
 		}
 	case graph_events.AggregateProfessorLattesIdentity:
 		var data graph_events.ProfessorLattesIdentityData
@@ -344,13 +351,13 @@ func scanOrganizationalUnit(row organizationalUnitRowScanner) (graph_events.Orga
 
 func (s *Store) academicTermEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, organization_id, year, term, name, starts_on, ends_on,
+		SELECT id, organization_id, name, starts_on, ends_on,
 		       created_at, updated_at
-		  FROM registry."academic_terms"
+		  FROM registry."academic_term"
 		 WHERE deleted_at IS NULL
-		 ORDER BY year, term, name, id`)
+		 ORDER BY starts_on, ends_on, name, id`)
 	if err != nil {
-		return nil, fmt.Errorf("consultar academic_terms: %w", err)
+		return nil, fmt.Errorf("consultar academic_term: %w", err)
 	}
 	defer rows.Close()
 
@@ -369,16 +376,16 @@ func (s *Store) academicTermEvents(ctx context.Context) ([]graph_events.Event, e
 		events = append(events, event)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterar academic_terms: %w", err)
+		return nil, fmt.Errorf("iterar academic_term: %w", err)
 	}
 	return events, nil
 }
 
 func (s *Store) academicTermRow(ctx context.Context, id uuid.UUID) (graph_events.AcademicTermData, error) {
 	data, err := scanAcademicTerm(s.pool.QueryRow(ctx, `
-		SELECT id, organization_id, year, term, name, starts_on, ends_on,
+		SELECT id, organization_id, name, starts_on, ends_on,
 		       created_at, updated_at
-		  FROM registry."academic_terms"
+		  FROM registry."academic_term"
 		 WHERE id = $1
 		   AND deleted_at IS NULL`,
 		id,
@@ -400,7 +407,7 @@ func scanAcademicTerm(row academicTermRowScanner) (graph_events.AcademicTermData
 		updatedAt sql.NullTime
 	)
 	if err := row.Scan(
-		&data.ID, &data.OrganizationID, &data.Year, &data.Term, &data.Name,
+		&data.ID, &data.OrganizationID, &data.Name,
 		&data.StartsOn, &data.EndsOn, &createdAt, &updatedAt,
 	); err != nil {
 		return graph_events.AcademicTermData{}, fmt.Errorf("ler academic_term: %w", err)
@@ -592,6 +599,53 @@ func (s *Store) themeRow(ctx context.Context, id uuid.UUID) (graph_events.TccThe
 	return data, nil
 }
 
+func (s *Store) courseEvents(ctx context.Context) ([]graph_events.Event, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		       degree_level, modality, active, created_at, updated_at
+		  FROM registry."course"
+		 WHERE deleted_at IS NULL
+		 ORDER BY name, created_at, id`)
+	if err != nil {
+		return nil, fmt.Errorf("consultar course: %w", err)
+	}
+	defer rows.Close()
+
+	events := make([]graph_events.Event, 0)
+	for rows.Next() {
+		data, err := scanCourseRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		event, err := graph_events.NewCourseEvent(
+			graph_events.CourseCreated, data, data.UpdatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterar course: %w", err)
+	}
+	return events, nil
+}
+
+func (s *Store) courseRow(ctx context.Context, id uuid.UUID) (graph_events.CourseData, error) {
+	data, err := scanCourseRow(s.pool.QueryRow(ctx, `
+		SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		       degree_level, modality, active, created_at, updated_at
+		  FROM registry."course"
+		 WHERE id = $1
+		   AND deleted_at IS NULL`,
+		id,
+	))
+	if err != nil {
+		return graph_events.CourseData{}, notFoundOr("course", id, err)
+	}
+	return data, nil
+}
+
 type themeRowScanner interface {
 	Scan(dest ...any) error
 }
@@ -607,6 +661,31 @@ func scanTheme(row themeRowScanner) (graph_events.TccThemeData, error) {
 		&data.Active, &createdAt, &updatedAt,
 	); err != nil {
 		return graph_events.TccThemeData{}, fmt.Errorf("ler professor_tcc_theme: %w", err)
+	}
+	data.UpdatedAt = snapshotTime(createdAt, updatedAt)
+	return data, nil
+}
+
+type courseRowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanCourseRow(row courseRowScanner) (graph_events.CourseData, error) {
+	var (
+		data      graph_events.CourseData
+		modality  sql.NullString
+		createdAt time.Time
+		updatedAt sql.NullTime
+	)
+	if err := row.Scan(
+		&data.ID, &data.OrganizationalUnitID, &data.Name, &data.Acronym, &data.Description,
+		&data.DegreeLevel, &modality, &data.Active, &createdAt, &updatedAt,
+	); err != nil {
+		return graph_events.CourseData{}, fmt.Errorf("ler course: %w", err)
+	}
+	if modality.Valid && modality.String != "" {
+		value := modality.String
+		data.Modality = &value
 	}
 	data.UpdatedAt = snapshotTime(createdAt, updatedAt)
 	return data, nil

@@ -32,6 +32,7 @@ const (
 	entityAcademicTerm       = "academic-term"
 	entityAvailability       = "availability"
 	entityTccTheme           = "tcc-theme"
+	entityCourse             = "course"
 )
 
 const (
@@ -44,6 +45,7 @@ const (
 
 	vivoFacultyMember = "<http://vivoweb.org/ontology/core#FacultyMember>"
 	vivoAcademicTerm  = "<http://vivoweb.org/ontology/core#AcademicTerm>"
+	vivoCourse        = "<http://vivoweb.org/ontology/core#Course>"
 	vivoDateTimeValue = "<http://vivoweb.org/ontology/core#DateTimeValue>"
 	vivoDateTime      = "<http://vivoweb.org/ontology/core#dateTime>"
 	vivoStart         = "<http://vivoweb.org/ontology/core#start>"
@@ -67,8 +69,6 @@ const (
 	bussolaFacultyMemberIn      = "<https://bussola.utfpr.edu.br/ontology/facultyMemberIn>"
 	bussolaOrganizationalUnit   = "<https://bussola.utfpr.edu.br/ontology/OrganizationalUnit>"
 	bussolaOrganizationalUnitOf = "<https://bussola.utfpr.edu.br/ontology/organizationalUnitOf>"
-	bussolaAcademicYear         = "<https://bussola.utfpr.edu.br/ontology/academicYear>"
-	bussolaTermNumber           = "<https://bussola.utfpr.edu.br/ontology/termNumber>"
 	bussolaAcademicTermIn       = "<https://bussola.utfpr.edu.br/ontology/academicTermIn>"
 	bussolaAdvisingAvailability = "<https://bussola.utfpr.edu.br/ontology/AdvisingAvailability>"
 	bussolaForAcademicTerm      = "<https://bussola.utfpr.edu.br/ontology/forAcademicTerm>"
@@ -78,6 +78,8 @@ const (
 	bussolaHasKnowledgeArea     = "<https://bussola.utfpr.edu.br/ontology/hasKnowledgeArea>"
 	bussolaTccTheme             = "<https://bussola.utfpr.edu.br/ontology/TccTheme>"
 	bussolaIsActive             = "<https://bussola.utfpr.edu.br/ontology/isActive>"
+	brcrisDegreeLevel           = "<https://brcris.ibict.br/ontology/degreeLevel>"
+	bussolaCourseOf             = "<https://bussola.utfpr.edu.br/ontology/courseOf>"
 
 	xsdDateTime = "<http://www.w3.org/2001/XMLSchema#dateTime>"
 	xsdInteger  = "<http://www.w3.org/2001/XMLSchema#integer>"
@@ -147,6 +149,13 @@ func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (strin
 			return "", err
 		}
 		return translateTccTheme(graph, data, deleted || data.DeletedAt != nil)
+
+	case graph_events.AggregateCourse:
+		data, err := decodeData[graph_events.CourseData](envelope.Data)
+		if err != nil {
+			return "", err
+		}
+		return translateCourse(graph, data, deleted || data.DeletedAt != nil)
 
 	case graph_events.AggregateProfessorLattesCurriculum:
 		data, err := decodeData[graph_events.ProfessorLattesCurriculumData](envelope.Data)
@@ -264,8 +273,6 @@ func translateAcademicTerm(graph string, data graph_events.AcademicTermData, del
 	builder.insert([]string{
 		triple(iri, rdfType, vivoAcademicTerm),
 		triple(iri, rdfsLabel, literal(data.Name)),
-		triple(iri, bussolaAcademicYear, integerLiteral(data.Year)),
-		triple(iri, bussolaTermNumber, integerLiteral(data.Term)),
 		triple(iri, bussolaAcademicTermIn, entityIRI(entityOrganization, data.OrganizationID)),
 		triple(iri, vivoStart, dateTimeNode(start)),
 		triple(iri, vivoEnd, dateTimeNode(end)),
@@ -395,6 +402,39 @@ func translateTccTheme(graph string, data graph_events.TccThemeData, deleted boo
 			triple(iri, skosDefinition, languageLiteral(data.Description, "pt-BR")),
 		)
 	}
+	builder.insert(triples)
+	return builder.String(), nil
+}
+
+func translateCourse(graph string, data graph_events.CourseData, deleted bool) (string, error) {
+	if data.ID == uuid.Nil {
+		return "", fmt.Errorf("graph-writer: course sem id")
+	}
+	iri := entityIRI(entityCourse, data.ID)
+
+	builder := newUpdateBuilder(graph)
+	builder.deleteSubject(iri)
+	if deleted {
+		return builder.String(), nil
+	}
+	if data.OrganizationalUnitID == uuid.Nil {
+		return "", fmt.Errorf("graph-writer: course %s sem unidade organizacional", data.ID)
+	}
+
+	modified, err := dateTimeLiteral(data.UpdatedAt)
+	if err != nil {
+		return "", fmt.Errorf("graph-writer: course %s: %w", data.ID, err)
+	}
+
+	triples := []string{
+		triple(iri, rdfType, vivoCourse),
+		triple(iri, rdfsLabel, languageLiteral(data.Name, "pt-BR")),
+		triple(iri, brcrisDegreeLevel, literal(data.DegreeLevel)),
+		triple(iri, bussolaCourseOf, entityIRI(entityOrganizationalUnit, data.OrganizationalUnitID)),
+		triple(iri, bussolaIsActive, booleanLiteral(data.Active)),
+		triple(iri, dctermsModified, modified),
+	}
+	triples = append(triples, abbreviationTriples(iri, data.Acronym)...)
 	builder.insert(triples)
 	return builder.String(), nil
 }

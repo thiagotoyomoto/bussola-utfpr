@@ -134,13 +134,13 @@ func (s *BackfillStore) OrganizationalUnitEvents(ctx context.Context) ([]graph_e
 
 func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, organization_id, year, term, name, starts_on, ends_on,
+		SELECT id, organization_id, name, starts_on, ends_on,
 		       created_at, updated_at
-		  FROM registry."academic_terms"
+		  FROM registry."academic_term"
 		 WHERE deleted_at IS NULL
-		 ORDER BY year, term, name, id`)
+		 ORDER BY starts_on, ends_on, name, id`)
 	if err != nil {
-		return nil, fmt.Errorf("consultar academic_terms: %w", err)
+		return nil, fmt.Errorf("consultar academic_term: %w", err)
 	}
 	defer rows.Close()
 
@@ -152,7 +152,7 @@ func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.
 			updatedAt sql.NullTime
 		)
 		if err := rows.Scan(
-			&data.ID, &data.OrganizationID, &data.Year, &data.Term, &data.Name,
+			&data.ID, &data.OrganizationID, &data.Name,
 			&data.StartsOn, &data.EndsOn, &createdAt, &updatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("ler academic_term: %w", err)
@@ -167,7 +167,7 @@ func (s *BackfillStore) AcademicTermEvents(ctx context.Context) ([]graph_events.
 		events = append(events, event)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterar academic_terms: %w", err)
+		return nil, fmt.Errorf("iterar academic_term: %w", err)
 	}
 	return events, nil
 }
@@ -295,6 +295,52 @@ func (s *BackfillStore) ThemeEvents(ctx context.Context) ([]graph_events.Event, 
 	return events, nil
 }
 
+// CourseEvents carrega cursos ativos como eventos de criação.
+func (s *BackfillStore) CourseEvents(ctx context.Context) ([]graph_events.Event, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, organizational_unit_id, name, COALESCE(acronym, ''), COALESCE(description, ''),
+		       degree_level, modality, active, created_at, updated_at
+		  FROM registry."course"
+		 WHERE deleted_at IS NULL
+		 ORDER BY name, created_at, id`)
+	if err != nil {
+		return nil, fmt.Errorf("consultar course: %w", err)
+	}
+	defer rows.Close()
+
+	events := make([]graph_events.Event, 0)
+	for rows.Next() {
+		var (
+			data      graph_events.CourseData
+			modality  sql.NullString
+			createdAt time.Time
+			updatedAt sql.NullTime
+		)
+		if err := rows.Scan(
+			&data.ID, &data.OrganizationalUnitID, &data.Name, &data.Acronym, &data.Description,
+			&data.DegreeLevel, &modality, &data.Active, &createdAt, &updatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("ler course: %w", err)
+		}
+		if modality.Valid && modality.String != "" {
+			value := modality.String
+			data.Modality = &value
+		}
+		data.UpdatedAt = backfillTime(createdAt, updatedAt)
+		event, err := graph_events.NewCourseEvent(
+			graph_events.CourseCreated, data, data.UpdatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterar course: %w", err)
+	}
+	return events, nil
+}
+
 func (s *BackfillStore) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, professor_id, created_at, updated_at
@@ -406,6 +452,7 @@ type BackfillCounts struct {
 	Professors          int64
 	Availabilities      int64
 	Themes              int64
+	Courses             int64
 	KnowledgeAreas      int64
 	LattesCurriculums   int64
 }
@@ -416,10 +463,11 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		SELECT
 		    (SELECT count(*) FROM registry."organization" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."organizational_unit" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM registry."academic_terms" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."academic_term" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."professors" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."professor_tcc_availability" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."professor_tcc_themes" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."course" WHERE deleted_at IS NULL),
 		    (SELECT count(DISTINCT lattes_knowledge_area_id)
 		       FROM lattes.professor_lattes_curriculum_knowledge_areas),
 		    (SELECT count(*)
@@ -435,6 +483,7 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		&counts.Professors,
 		&counts.Availabilities,
 		&counts.Themes,
+		&counts.Courses,
 		&counts.KnowledgeAreas,
 		&counts.LattesCurriculums,
 	)

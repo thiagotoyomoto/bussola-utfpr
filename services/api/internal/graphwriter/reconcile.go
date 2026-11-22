@@ -318,6 +318,16 @@ func reconcileSteps() []reconcileStep {
 			updated: graph_events.TccThemeUpdated,
 		},
 		{
+			aggregate: graph_events.AggregateCourse,
+			entity:    entityCourse,
+			pattern:   "?s a " + vivoCourse + " .",
+			load: func(ctx context.Context, source BackfillSource) ([]graph_events.Event, error) {
+				return source.CourseEvents(ctx)
+			},
+			created: graph_events.CourseCreated,
+			updated: graph_events.CourseUpdated,
+		},
+		{
 			aggregate: graph_events.AggregateProfessorLattesCurriculum,
 			entity:    entityProfessor,
 			pattern:   "?s " + bussolaHasKnowledgeArea + " ?area .",
@@ -572,6 +582,12 @@ func rebuildReconcileEvent(
 			return graph_events.Event{}, err
 		}
 		return graph_events.NewTccThemeEvent(eventType, data, occurredAt)
+	case graph_events.AggregateCourse:
+		data, err := decodeData[graph_events.CourseData](envelope.Data)
+		if err != nil {
+			return graph_events.Event{}, err
+		}
+		return graph_events.NewCourseEvent(eventType, data, occurredAt)
 	case graph_events.AggregateProfessorLattesCurriculum:
 		data, err := decodeData[graph_events.ProfessorLattesCurriculumData](envelope.Data)
 		if err != nil {

@@ -36,5 +36,16 @@ type Store interface {
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input ThemeCreate) (*Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch ThemePatch) (*Theme, error)
 
+	ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]Availability, error)
+	GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*Availability, error)
+	CreateAvailability(ctx context.Context, professorID uuid.UUID, input AvailabilityCreate) (*Availability, error)
+	UpdateAvailability(ctx context.Context, professorID, availabilityID uuid.UUID, patch AvailabilityPatch) (*Availability, error)
+
+	ListCourses(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) ([]Course, error)
+	GetCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) (*Course, error)
+	CreateCourse(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, input CourseCreate) (*Course, error)
+	UpdateCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID, patch CoursePatch) (*Course, error)
+	DeleteCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) error
+
 	UpsertKnowledgeArea(ctx context.Context, area KnowledgeArea) (*KnowledgeArea, error)
 }

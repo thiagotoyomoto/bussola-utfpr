@@ -1,8 +1,8 @@
 # Módulo `registry`
 
 Cadastro de organizações, unidades organizacionais, tipos de unidade
-organizacional, professores, disponibilidade para orientação de TCC e temas de
-TCC.
+organizacional, professores, disponibilidade para orientação de TCC, temas de
+TCC e cursos.
 
 ## Modelo
 
@@ -26,6 +26,14 @@ por organização.
   diretamente sob a organização e seu tipo deve ser raiz.
 - O nível de um tipo é derivado da cadeia de `parent_type_id`: tipos raiz têm
   `level = 1`; cada filho tem `level = level do pai + 1`.
+- **Cursos** (`vivo:Course`) não são unidades organizacionais: são entidade
+  própria `registry.course` ligada à unidade ofertante via
+  `organizational_unit_id` (a organização é derivada por `unit.organization_id`).
+  O mesmo `name` pode repetir em unidades distintas (ex: `Eng. Computação` em
+  CT e CP); a unicidade é `UNIQUE(organizational_unit_id, lower(name))`.
+  `degree_level` em caixa alta (`UNDERGRADUATE|SPECIALIZATION|MASTER|DOCTORAL`,
+  `brcris:degreeLevel`) e `modality` em caixa alta só para graduação
+  (`BACHARELADO|LICENCIATURA|TECNOLOGIA`, nulo nos demais níveis).
 
 ## Camadas
 
@@ -33,8 +41,9 @@ por organização.
 domain/      entidades, erros e portas (Store)
 app/         casos de uso e validação
 store/       adapter Postgres (organization, organizational_unit,
-             organizational_unit_type, academic_terms, professors,
-             professor_tcc_availability, professor_tcc_themes, knowledge_area)
+             organizational_unit_type, academic_term, professors,
+             professor_tcc_availability, professor_tcc_themes, course,
+             knowledge_area)
 consumer/    consumer AMQP da réplica de áreas do conhecimento do `lattes`
 transport/   handlers HTTP
 ```
@@ -55,9 +64,9 @@ tolerar entrega fora de ordem. Env: `RABBITMQ_URL` (mesmo do graph-writer),
 
 As tabelas do módulo vivem no schema próprio `registry` (`registry.organization`,
 `registry.organizational_unit`, `registry.organizational_unit_type`,
-`registry.academic_terms`, `registry.professors`,
+`registry.academic_term`, `registry.professors`,
 `registry.professor_tcc_availability`, `registry.professor_tcc_themes`,
-`registry.knowledge_area`, `registry.outbox`), sem FKs para fora do schema —
+`registry.course`, `registry.knowledge_area`, `registry.outbox`), sem FKs para fora do schema —
 todas as FKs internas apontam para `registry.*`. Isso permite extrair o módulo
 para um microsserviço próprio.
 
@@ -129,6 +138,11 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
 | `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
 | `PATCH` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Lista cursos da unidade |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Busca um curso |
+| `POST` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Cria um curso |
+| `PATCH` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Atualiza um curso |
+| `DELETE` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Remove um curso (soft delete) |
 
 ### Organizações
 
@@ -281,6 +295,25 @@ Exemplo de criação:
 }
 ```
 
+Resposta (`GET`, `POST` e `PATCH` de unidade):
+
+```json
+{
+  "id": "0190f3a4-7b2c-7d1e-8f00-112233445570",
+  "organization_id": "0190f3a4-7b2c-7d1e-8f00-112233445566",
+  "parent_id": "0190f3a4-7b2c-7d1e-8f00-112233445569",
+  "type": {
+    "id": "0190f3a4-7b2c-7d1e-8f00-112233445568",
+    "name": "Departamento"
+  },
+  "name": "Departamento de Informática",
+  "acronym": "DAINF",
+  "description": "Departamento vinculado ao Campus Curitiba",
+  "created_at": "2026-11-07T12:00:00Z",
+  "updated_at": null
+}
+```
+
 Regras do contrato:
 
 - `type_id` inexistente, removido ou de outra organização retorna `404 Not
@@ -308,15 +341,13 @@ criação:
 
 ```json
 {
-  "year": 2026,
-  "term": 1,
-  "name": "2026/1",
+  "name": "2026.1",
   "starts_on": "2026-03-01",
   "ends_on": "2026-07-15"
 }
 ```
 
-`year` deve estar entre 1900 e 9999, `term` entre 1 e 4, `starts_on` e `ends_on`
+`name` carrega o rótulo do período (`2026.1`), `starts_on` e `ends_on`
 usam o formato `AAAA-MM-DD` e `ends_on` deve ser posterior a `starts_on`.
 
 ### Professores
@@ -362,6 +393,45 @@ Os temas continuam vinculados ao professor. `POST` exige `title`; `description`
 é opcional e `active` é opcional na criação. Em ambos os campos de texto, os
 valores são normalizados com `trim`. O `PATCH` exige ao menos um campo entre
 `title`, `description` e `active`.
+
+### Cursos
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Lista cursos da unidade |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Busca um curso |
+| `POST` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Cria um curso |
+| `PATCH` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Atualiza um curso |
+| `DELETE` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Remove um curso (soft delete) |
+
+Exemplo de criação (graduação):
+
+```json
+{
+  "name": "Engenharia de Computação",
+  "acronym": "EC",
+  "description": "Bacharelado do Campus Curitiba",
+  "degree_level": "UNDERGRADUATE",
+  "modality": "BACHARELADO",
+  "active": true
+}
+```
+
+Exemplo de criação (pós):
+
+```json
+{
+  "name": "Mestrado em Computação Aplicada",
+  "degree_level": "MASTER"
+}
+```
+
+Regras: `name` e `degree_level` obrigatórios; `degree_level` em
+`UNDERGRADUATE|SPECIALIZATION|MASTER|DOCTORAL` (`brcris:degreeLevel`);
+`modality` obrigatória só para `UNDERGRADUATE`
+(`BACHARELADO|LICENCIATURA|TECNOLOGIA`) e nula nos demais níveis; `DELETE`
+responde `204` e publica `CourseDeleted`. No grafo, `vivo:Course` com
+`rdfs:label` + `brcris:degreeLevel` + `vivo:abbreviation` + vínculo à unidade.
 
 ## Normalização e validação
 
@@ -410,7 +480,7 @@ SELECT u.id, u.organization_id, u.name, u.type_id
 --           pelo tipo raiz "Departamento" da própria organização
 
 SELECT id, organizational_unit_id FROM "professors" ORDER BY id;
-SELECT id, organization_id FROM "academic_terms" ORDER BY id;
+SELECT id, organization_id FROM "academic_term" ORDER BY id;
 -- esperado: referências preenchidas com os IDs copiados
 ```
 

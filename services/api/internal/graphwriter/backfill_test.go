@@ -21,9 +21,12 @@ const (
 	backfillStepProfessor    = "professor"
 	backfillStepAvailability = "professor_availability"
 	backfillStepTheme        = "tcc_theme"
+	backfillStepCourse       = "course"
 	backfillStepCurriculum   = "professor_lattes_curriculum"
-	backfillAllStepsExpected = 7
+	backfillAllStepsExpected = 8
 )
+
+var backfillCourseID = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-cccccccccccc")
 
 type fakeBackfillSource struct {
 	groups map[string][]graph_events.Event
@@ -40,6 +43,7 @@ func newFakeBackfillSource() *fakeBackfillSource {
 			backfillStepProfessor:    {backfillProfessorEvent()},
 			backfillStepAvailability: {backfillAvailabilityEvent()},
 			backfillStepTheme:        {backfillThemeEvent()},
+			backfillStepCourse:       {backfillCourseEvent()},
 			backfillStepCurriculum:   {backfillCurriculumEvent()},
 		},
 		errs: make(map[string]error),
@@ -79,6 +83,10 @@ func (f *fakeBackfillSource) AvailabilityEvents(ctx context.Context) ([]graph_ev
 
 func (f *fakeBackfillSource) ThemeEvents(ctx context.Context) ([]graph_events.Event, error) {
 	return f.load(backfillStepTheme, ctx)
+}
+
+func (f *fakeBackfillSource) CourseEvents(ctx context.Context) ([]graph_events.Event, error) {
+	return f.load(backfillStepCourse, ctx)
 }
 
 func (f *fakeBackfillSource) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
@@ -135,9 +143,7 @@ func backfillAcademicTermEvent() graph_events.Event {
 		graph_events.AcademicTermData{
 			ID:             translatorTermID,
 			OrganizationID: translatorOrgID,
-			Year:           2026,
-			Term:           2,
-			Name:           "2026/2",
+			Name:           "2026.2",
 			StartsOn:       time.Date(2026, time.August, 3, 0, 0, 0, 0, time.UTC),
 			EndsOn:         time.Date(2026, time.December, 12, 0, 0, 0, 0, time.UTC),
 			UpdatedAt:      translatorTestTime,
@@ -184,6 +190,23 @@ func backfillThemeEvent() graph_events.Event {
 			Title:       "Busca semântica",
 			Active:      true,
 			UpdatedAt:   translatorTestTime,
+		},
+		translatorTestTime,
+	))
+}
+
+func backfillCourseEvent() graph_events.Event {
+	modality := "BACHARELADO"
+	return mustEvent(graph_events.NewCourseEvent(
+		graph_events.CourseCreated,
+		graph_events.CourseData{
+			ID:                   backfillCourseID,
+			OrganizationalUnitID: translatorUnitID,
+			Name:                 "Engenharia de Computação",
+			DegreeLevel:          "UNDERGRADUATE",
+			Modality:             &modality,
+			Active:               true,
+			UpdatedAt:            translatorTestTime,
 		},
 		translatorTestTime,
 	))
@@ -246,6 +269,7 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 		string(graph_events.ProfessorCreated),
 		string(graph_events.ProfessorAvailabilityUpdated),
 		string(graph_events.TccThemeCreated),
+		string(graph_events.CourseCreated),
 		string(graph_events.ProfessorLattesCurriculumUpserted),
 	}
 	if len(graph.updates) != len(wantOrder) {
@@ -269,6 +293,7 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 		graph_events.AggregateProfessor,
 		graph_events.AggregateProfessorAvailability,
 		graph_events.AggregateTccTheme,
+		graph_events.AggregateCourse,
 		graph_events.AggregateProfessorLattesCurriculum,
 	} {
 		if stats.ByAggregate[aggregate] != 1 {

@@ -30,6 +30,8 @@ type fakeStore struct {
 	professorPatch      domain.ProfessorPatch
 	createdTheme        domain.ThemeCreate
 	themePatch          domain.ThemePatch
+	createdCourse       domain.CourseCreate
+	coursePatch         domain.CoursePatch
 }
 
 func (f *fakeStore) CreateOrganization(_ context.Context, input domain.OrganizationCreate) (*domain.Organization, error) {
@@ -105,6 +107,20 @@ func (f *fakeStore) CreateTheme(_ context.Context, _ uuid.UUID, input domain.The
 func (f *fakeStore) UpdateTheme(_ context.Context, _, _ uuid.UUID, patch domain.ThemePatch) (*domain.Theme, error) {
 	f.themePatch = patch
 	return &domain.Theme{}, nil
+}
+
+func (f *fakeStore) CreateCourse(_ context.Context, _, _ uuid.UUID, input domain.CourseCreate) (*domain.Course, error) {
+	f.createdCourse = input
+	return &domain.Course{Name: input.Name, DegreeLevel: input.DegreeLevel}, nil
+}
+
+func (f *fakeStore) UpdateCourse(_ context.Context, _, _, _ uuid.UUID, patch domain.CoursePatch) (*domain.Course, error) {
+	f.coursePatch = patch
+	return &domain.Course{}, nil
+}
+
+func (f *fakeStore) DeleteCourse(_ context.Context, _, _, _ uuid.UUID) error {
+	return nil
 }
 
 func TestCreateOrganizationTrimsFields(t *testing.T) {
@@ -275,27 +291,25 @@ func TestAcademicTermValidation(t *testing.T) {
 	startsOn := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 	endsOn := time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC)
 	if _, err := service.CreateAcademicTerm(context.Background(), uuid.New(), domain.AcademicTermCreate{
-		Year:     2026,
-		Term:     1,
-		Name:     " 2026/1 ",
+		Name:     " 2026.1 ",
 		StartsOn: startsOn,
 		EndsOn:   endsOn,
 	}); err != nil {
 		t.Fatalf("CreateAcademicTerm() error = %v", err)
 	}
-	if store.createdAcademicTerm.Name != "2026/1" {
+	if store.createdAcademicTerm.Name != "2026.1" {
 		t.Fatalf("name = %q", store.createdAcademicTerm.Name)
 	}
 
 	if _, err := service.CreateAcademicTerm(context.Background(), uuid.New(), domain.AcademicTermCreate{
-		Year: 2026, Term: 1, Name: "2026/1", StartsOn: endsOn, EndsOn: startsOn,
+		Name: "2026.1", StartsOn: endsOn, EndsOn: startsOn,
 	}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("inverted period error = %v", err)
 	}
 	if _, err := service.CreateAcademicTerm(context.Background(), uuid.New(), domain.AcademicTermCreate{
-		Year: 2026, Term: 5, Name: "2026/5", StartsOn: startsOn, EndsOn: endsOn,
+		Name: "   ", StartsOn: startsOn, EndsOn: endsOn,
 	}); !errors.Is(err, domain.ErrInvalidInput) {
-		t.Fatalf("invalid term error = %v", err)
+		t.Fatalf("blank name error = %v", err)
 	}
 	if _, err := service.UpdateAcademicTerm(context.Background(), uuid.New(), uuid.New(), domain.AcademicTermPatch{}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("empty patch error = %v", err)
@@ -545,3 +559,65 @@ func TestThemeValidation(t *testing.T) {
 func boolPtr(value bool) *bool { return &value }
 
 func intPtr(value int) *int { return &value }
+
+func TestCourseValidation(t *testing.T) {
+	store := &fakeStore{}
+	service := NewService(store)
+	ctx := context.Background()
+	organizationID := uuid.New()
+	unitID := uuid.New()
+	modality := domain.CourseModalityBacharelado
+
+	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
+		Name:        " Engenharia de Computação ",
+		Acronym:     " EC ",
+		Description: " Bacharelado ",
+		DegreeLevel: domain.DegreeLevelUndergraduate,
+		Modality:    &modality,
+	}); err != nil {
+		t.Fatalf("CreateCourse() error = %v", err)
+	}
+
+	if _, err := service.CreateCourse(ctx, uuid.Nil, unitID, domain.CourseCreate{
+		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate, Modality: &modality,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil organization error = %v", err)
+	}
+	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
+		Name: "   ", DegreeLevel: domain.DegreeLevelMaster,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("blank name error = %v", err)
+	}
+	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
+		Name: "Mestrado", DegreeLevel: "DOUTORADO",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("lowercase level error = %v", err)
+	}
+	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
+		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("missing modality error = %v", err)
+	}
+	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
+		Name: "Mestrado", DegreeLevel: domain.DegreeLevelMaster, Modality: &modality,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("modality fora de UNDERGRADUATE error = %v", err)
+	}
+	invalidModality := domain.CourseModality("MISTO")
+	if _, err := service.CreateCourse(ctx, organizationID, unitID, domain.CourseCreate{
+		Name: "EC", DegreeLevel: domain.DegreeLevelUndergraduate, Modality: &invalidModality,
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("invalid modality error = %v", err)
+	}
+
+	if _, err := service.UpdateCourse(ctx, organizationID, unitID, uuid.New(), domain.CoursePatch{}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("empty patch error = %v", err)
+	}
+	blank := "  "
+	if _, err := service.UpdateCourse(ctx, organizationID, unitID, uuid.New(), domain.CoursePatch{Name: &blank}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("blank patch name error = %v", err)
+	}
+	if err := service.DeleteCourse(ctx, uuid.Nil, unitID, uuid.New()); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil organization delete error = %v", err)
+	}
+}

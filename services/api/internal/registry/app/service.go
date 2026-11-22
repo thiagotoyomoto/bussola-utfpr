@@ -153,10 +153,10 @@ func (s *Service) GetAcademicTerm(ctx context.Context, organizationID, academicT
 
 func (s *Service) CreateAcademicTerm(ctx context.Context, organizationID uuid.UUID, input domain.AcademicTermCreate) (*domain.AcademicTerm, error) {
 	if organizationID == uuid.Nil {
-		return nil, fmt.Errorf("%w: organization_id inválido", domain.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: invalid organization_id", domain.ErrInvalidInput)
 	}
 	if err := validateAcademicTerm(
-		input.Year, input.Term, input.Name, input.StartsOn, input.EndsOn,
+		input.Name, input.StartsOn, input.EndsOn,
 	); err != nil {
 		return nil, err
 	}
@@ -166,26 +166,20 @@ func (s *Service) CreateAcademicTerm(ctx context.Context, organizationID uuid.UU
 
 func (s *Service) UpdateAcademicTerm(ctx context.Context, organizationID, academicTermID uuid.UUID, patch domain.AcademicTermPatch) (*domain.AcademicTerm, error) {
 	if organizationID == uuid.Nil || academicTermID == uuid.Nil {
-		return nil, fmt.Errorf("%w: organization_id e academic_term_id são obrigatórios", domain.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: organization_id and academic_term_id are required", domain.ErrInvalidInput)
 	}
-	if patch.Year == nil && patch.Term == nil && patch.Name == nil && patch.StartsOn == nil && patch.EndsOn == nil {
-		return nil, fmt.Errorf("%w: informe ao menos um campo para atualizar", domain.ErrInvalidInput)
-	}
-	if patch.Year != nil && (*patch.Year < 1900 || *patch.Year > 9999) {
-		return nil, fmt.Errorf("%w: year deve estar entre 1900 e 9999", domain.ErrInvalidInput)
-	}
-	if patch.Term != nil && (*patch.Term < 1 || *patch.Term > 4) {
-		return nil, fmt.Errorf("%w: term deve estar entre 1 e 4", domain.ErrInvalidInput)
+	if patch.Name == nil && patch.StartsOn == nil && patch.EndsOn == nil {
+		return nil, fmt.Errorf("%w: at least one field is required", domain.ErrInvalidInput)
 	}
 	if patch.Name != nil {
 		name := strings.TrimSpace(*patch.Name)
 		if name == "" {
-			return nil, fmt.Errorf("%w: name não pode ser vazio", domain.ErrInvalidInput)
+			return nil, fmt.Errorf("%w: name must not be empty", domain.ErrInvalidInput)
 		}
 		patch.Name = &name
 	}
 	if patch.StartsOn != nil && patch.EndsOn != nil && !patch.EndsOn.After(*patch.StartsOn) {
-		return nil, fmt.Errorf("%w: ends_on deve ser posterior a starts_on", domain.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: ends_on must be after starts_on", domain.ErrInvalidInput)
 	}
 	return s.store.UpdateAcademicTerm(ctx, organizationID, academicTermID, patch)
 }
@@ -348,7 +342,199 @@ func (s *Service) UpdateTheme(ctx context.Context, professorID, themeID uuid.UUI
 	return s.store.UpdateTheme(ctx, professorID, themeID, patch)
 }
 
-func validateAvailability(patch *domain.AvailabilityPatch) error {
+func (s *Service) ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]domain.Availability, error) {
+	if professorID == uuid.Nil {
+		return nil, fmt.Errorf("%w: invalid professor_id", domain.ErrInvalidInput)
+	}
+	return s.store.ListAvailabilities(ctx, professorID)
+}
+
+func (s *Service) GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*domain.Availability, error) {
+	if professorID == uuid.Nil || availabilityID == uuid.Nil {
+		return nil, fmt.Errorf("%w: professor_id and availability_id are required", domain.ErrInvalidInput)
+	}
+	return s.store.GetAvailability(ctx, professorID, availabilityID)
+}
+
+func (s *Service) CreateAvailability(ctx context.Context, professorID uuid.UUID, input domain.AvailabilityCreate) (*domain.Availability, error) {
+	if professorID == uuid.Nil {
+		return nil, fmt.Errorf("%w: invalid professor_id", domain.ErrInvalidInput)
+	}
+	if input.AcademicTermID == uuid.Nil {
+		return nil, fmt.Errorf("%w: academic_term_id is required", domain.ErrInvalidInput)
+	}
+	if input.Status == "" {
+		input.Status = domain.AvailabilityStatusNotInformed
+	}
+	if !domain.IsValidAvailabilityStatus(input.Status) {
+		return nil, fmt.Errorf("%w: status must be available, unavailable or not_informed", domain.ErrInvalidInput)
+	}
+	cleaned, err := cleanThemeIDs(input.ThemeIDs)
+	if err != nil {
+		return nil, err
+	}
+	input.ThemeIDs = cleaned
+	return s.store.CreateAvailability(ctx, professorID, input)
+}
+
+func (s *Service) UpdateAvailability(ctx context.Context, professorID, availabilityID uuid.UUID, patch domain.AvailabilityPatch) (*domain.Availability, error) {
+	if professorID == uuid.Nil || availabilityID == uuid.Nil {
+		return nil, fmt.Errorf("%w: professor_id and availability_id are required", domain.ErrInvalidInput)
+	}
+	if patch.Status == nil && patch.ThemeIDs == nil {
+		return nil, fmt.Errorf("%w: at least one field is required", domain.ErrInvalidInput)
+	}
+	if patch.Status != nil && !domain.IsValidAvailabilityStatus(*patch.Status) {
+		return nil, fmt.Errorf("%w: status must be available, unavailable or not_informed", domain.ErrInvalidInput)
+	}
+	if patch.ThemeIDs != nil {
+		cleaned, err := cleanThemeIDs(*patch.ThemeIDs)
+		if err != nil {
+			return nil, err
+		}
+		patch.ThemeIDs = &cleaned
+	}
+	return s.store.UpdateAvailability(ctx, professorID, availabilityID, patch)
+}
+
+// ListCourses lista os cursos de uma unidade organizacional.
+func (s *Service) ListCourses(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) ([]domain.Course, error) {
+	if organizationID == uuid.Nil || organizationalUnitID == uuid.Nil {
+		return nil, fmt.Errorf("%w: organization_id e organizational_unit_id são obrigatórios", domain.ErrInvalidInput)
+	}
+	return s.store.ListCourses(ctx, organizationID, organizationalUnitID)
+}
+
+// GetCourse busca um curso da unidade organizacional.
+func (s *Service) GetCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) (*domain.Course, error) {
+	if organizationID == uuid.Nil || organizationalUnitID == uuid.Nil || courseID == uuid.Nil {
+		return nil, fmt.Errorf("%w: organization_id, organizational_unit_id e course_id são obrigatórios", domain.ErrInvalidInput)
+	}
+	return s.store.GetCourse(ctx, organizationID, organizationalUnitID, courseID)
+}
+
+// CreateCourse valida e cria um curso ligado à unidade organizacional.
+func (s *Service) CreateCourse(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, input domain.CourseCreate) (*domain.Course, error) {
+	if organizationID == uuid.Nil || organizationalUnitID == uuid.Nil {
+		return nil, fmt.Errorf("%w: organization_id e organizational_unit_id são obrigatórios", domain.ErrInvalidInput)
+	}
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput)
+	}
+	if utf8.RuneCountInString(name) > maxNameLength {
+		return nil, fmt.Errorf("%w: name deve ter no máximo %d caracteres", domain.ErrInvalidInput, maxNameLength)
+	}
+	acronym := strings.TrimSpace(input.Acronym)
+	if utf8.RuneCountInString(acronym) > maxAcronymLength {
+		return nil, fmt.Errorf("%w: acronym deve ter no máximo %d caracteres", domain.ErrInvalidInput, maxAcronymLength)
+	}
+	if !domain.IsValidDegreeLevel(input.DegreeLevel) {
+		return nil, fmt.Errorf("%w: degree_level inválido", domain.ErrInvalidInput)
+	}
+	modality, err := normalizeCourseModality(input.DegreeLevel, input.Modality)
+	if err != nil {
+		return nil, err
+	}
+	return s.store.CreateCourse(ctx, organizationID, organizationalUnitID, domain.CourseCreate{
+		Name:        name,
+		Acronym:     acronym,
+		Description: strings.TrimSpace(input.Description),
+		DegreeLevel: input.DegreeLevel,
+		Modality:    modality,
+		Active:      input.Active,
+	})
+}
+
+// UpdateCourse valida e atualiza um curso da unidade organizacional.
+func (s *Service) UpdateCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID, patch domain.CoursePatch) (*domain.Course, error) {
+	if organizationID == uuid.Nil || organizationalUnitID == uuid.Nil || courseID == uuid.Nil {
+		return nil, fmt.Errorf("%w: organization_id, organizational_unit_id e course_id são obrigatórios", domain.ErrInvalidInput)
+	}
+	if patch.Name == nil && patch.Acronym == nil && patch.Description == nil && patch.DegreeLevel == nil && patch.Modality == nil && patch.Active == nil {
+		return nil, fmt.Errorf("%w: informe ao menos um campo para atualizar", domain.ErrInvalidInput)
+	}
+	if patch.Name != nil {
+		name := strings.TrimSpace(*patch.Name)
+		if name == "" {
+			return nil, fmt.Errorf("%w: name não pode ser vazio", domain.ErrInvalidInput)
+		}
+		if utf8.RuneCountInString(name) > maxNameLength {
+			return nil, fmt.Errorf("%w: name deve ter no máximo %d caracteres", domain.ErrInvalidInput, maxNameLength)
+		}
+		patch.Name = &name
+	}
+	if patch.Acronym != nil {
+		acronym := strings.TrimSpace(*patch.Acronym)
+		if utf8.RuneCountInString(acronym) > maxAcronymLength {
+			return nil, fmt.Errorf("%w: acronym deve ter no máximo %d caracteres", domain.ErrInvalidInput, maxAcronymLength)
+		}
+		patch.Acronym = &acronym
+	}
+	if patch.Description != nil {
+		description := strings.TrimSpace(*patch.Description)
+		patch.Description = &description
+	}
+	if patch.DegreeLevel != nil && !domain.IsValidDegreeLevel(*patch.DegreeLevel) {
+		return nil, fmt.Errorf("%w: degree_level inválido", domain.ErrInvalidInput)
+	}
+	if patch.Modality != nil && *patch.Modality != "" && !domain.IsValidCourseModality(domain.CourseModality(*patch.Modality)) {
+		return nil, fmt.Errorf("%w: modality inválida", domain.ErrInvalidInput)
+	}
+	if patch.DegreeLevel != nil && *patch.DegreeLevel != domain.DegreeLevelUndergraduate && patch.Modality == nil {
+		// Troca para nível não-graduação sem informar modality: o store limpa.
+		clear := domain.CourseModality("")
+		patch.Modality = &clear
+	}
+	return s.store.UpdateCourse(ctx, organizationID, organizationalUnitID, courseID, patch)
+}
+
+// DeleteCourse remove logicamente um curso da unidade organizacional.
+func (s *Service) DeleteCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) error {
+	if organizationID == uuid.Nil || organizationalUnitID == uuid.Nil || courseID == uuid.Nil {
+		return fmt.Errorf("%w: organization_id, organizational_unit_id e course_id são obrigatórios", domain.ErrInvalidInput)
+	}
+	return s.store.DeleteCourse(ctx, organizationID, organizationalUnitID, courseID)
+}
+
+// normalizeCourseModality valida a combinação degree_level e modality.
+func normalizeCourseModality(level domain.DegreeLevel, modality *domain.CourseModality) (*domain.CourseModality, error) {
+	if level == domain.DegreeLevelUndergraduate {
+		if modality == nil || *modality == "" {
+			return nil, fmt.Errorf("%w: modality é obrigatória para UNDERGRADUATE", domain.ErrInvalidInput)
+		}
+		if !domain.IsValidCourseModality(*modality) {
+			return nil, fmt.Errorf("%w: modality inválida", domain.ErrInvalidInput)
+		}
+		clean := *modality
+		return &clean, nil
+	}
+	if modality != nil && *modality != "" {
+		return nil, fmt.Errorf("%w: modality deve ser nula fora de UNDERGRADUATE", domain.ErrInvalidInput)
+	}
+	return nil, nil
+}
+
+func cleanThemeIDs(ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return []uuid.UUID{}, nil
+	}
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	cleaned := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if id == uuid.Nil {
+			return nil, fmt.Errorf("%w: theme_ids contains invalid id", domain.ErrInvalidInput)
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		cleaned = append(cleaned, id)
+	}
+	return cleaned, nil
+}
+
+func validateAvailability(patch *domain.ProfessorAvailabilityPatch) error {
 	if patch == nil {
 		return nil
 	}
@@ -366,24 +552,17 @@ func validateAvailability(patch *domain.AvailabilityPatch) error {
 }
 
 func validateAcademicTerm(
-	year, term int,
 	name string,
 	startsOn, endsOn time.Time,
 ) error {
-	if year < 1900 || year > 9999 {
-		return fmt.Errorf("%w: year deve estar entre 1900 e 9999", domain.ErrInvalidInput)
-	}
-	if term < 1 || term > 4 {
-		return fmt.Errorf("%w: term deve estar entre 1 e 4", domain.ErrInvalidInput)
-	}
 	if strings.TrimSpace(name) == "" {
-		return fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput)
+		return fmt.Errorf("%w: name is required", domain.ErrInvalidInput)
 	}
 	if startsOn.IsZero() || endsOn.IsZero() {
-		return fmt.Errorf("%w: starts_on e ends_on são obrigatórios", domain.ErrInvalidInput)
+		return fmt.Errorf("%w: starts_on and ends_on are required", domain.ErrInvalidInput)
 	}
 	if !endsOn.After(startsOn) {
-		return fmt.Errorf("%w: ends_on deve ser posterior a starts_on", domain.ErrInvalidInput)
+		return fmt.Errorf("%w: ends_on must be after starts_on", domain.ErrInvalidInput)
 	}
 	return nil
 }

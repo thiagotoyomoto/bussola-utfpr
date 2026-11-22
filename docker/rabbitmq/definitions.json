@@ -40,6 +40,7 @@
     { "name": "bussola.graph-writer.registry.professor", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.registry.professor_availability", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.registry.tcc_theme", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.registry.course", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.registry.lattes.knowledge_area", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.registry.organization.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
@@ -49,6 +50,7 @@
     { "name": "bussola.graph-writer.registry.professor.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.registry.professor_availability.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.registry.tcc_theme.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.registry.course.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.registry.lattes.knowledge_area.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
   ],
@@ -107,6 +109,14 @@
       "destination": "bussola.graph-writer.registry.tcc_theme",
       "destination_type": "queue",
       "routing_key": "bussola.registry.tcc_theme",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "bussola.graph-writer.registry.course",
+      "destination_type": "queue",
+      "routing_key": "bussola.registry.course",
       "arguments": {}
     },
     {
@@ -179,6 +189,14 @@
       "destination": "bussola.graph-writer.registry.tcc_theme.dlq",
       "destination_type": "queue",
       "routing_key": "bussola.registry.tcc_theme",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "bussola.graph-writer.registry.course.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.registry.course",
       "arguments": {}
     },
     {

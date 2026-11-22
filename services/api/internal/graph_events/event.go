@@ -27,6 +27,7 @@ const (
 	AggregateProfessor                 AggregateType = "professor"
 	AggregateProfessorAvailability     AggregateType = "professor_availability"
 	AggregateTccTheme                  AggregateType = "tcc_theme"
+	AggregateCourse                    AggregateType = "course"
 	AggregateProfessorLattesIdentity   AggregateType = "professor_lattes_identity"
 	AggregateProfessorLattesCurriculum AggregateType = "professor_lattes_curriculum"
 	AggregateKnowledgeArea             AggregateType = "knowledge_area"
@@ -59,6 +60,10 @@ const (
 	TccThemeCreated EventType = "TccThemeCreated"
 	TccThemeUpdated EventType = "TccThemeUpdated"
 	TccThemeDeleted EventType = "TccThemeDeleted"
+
+	CourseCreated EventType = "CourseCreated"
+	CourseUpdated EventType = "CourseUpdated"
+	CourseDeleted EventType = "CourseDeleted"
 
 	ProfessorLattesIdentityUpserted   EventType = "ProfessorLattesIdentityUpserted"
 	ProfessorLattesCurriculumUpserted EventType = "ProfessorLattesCurriculumUpserted"
@@ -97,6 +102,11 @@ var allowedEventTypes = map[AggregateType]map[EventType]struct{}{
 		TccThemeCreated: {},
 		TccThemeUpdated: {},
 		TccThemeDeleted: {},
+	},
+	AggregateCourse: {
+		CourseCreated: {},
+		CourseUpdated: {},
+		CourseDeleted: {},
 	},
 	AggregateProfessorLattesIdentity: {
 		ProfessorLattesIdentityUpserted: {},
@@ -146,8 +156,6 @@ type OrganizationalUnitTypeData struct {
 type AcademicTermData struct {
 	ID             uuid.UUID  `json:"id"`
 	OrganizationID uuid.UUID  `json:"organization_id"`
-	Year           int        `json:"year"`
-	Term           int        `json:"term"`
 	Name           string     `json:"name"`
 	StartsOn       time.Time  `json:"starts_on"`
 	EndsOn         time.Time  `json:"ends_on"`
@@ -183,6 +191,20 @@ type TccThemeData struct {
 	Active      bool       `json:"active"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	DeletedAt   *time.Time `json:"deleted_at,omitempty"`
+}
+
+// CourseData carrega o snapshot de um curso para o grafo.
+type CourseData struct {
+	ID                   uuid.UUID  `json:"id"`
+	OrganizationalUnitID uuid.UUID  `json:"organizational_unit_id"`
+	Name                 string     `json:"name"`
+	Acronym              string     `json:"acronym"`
+	Description          string     `json:"description"`
+	DegreeLevel          string     `json:"degree_level"`
+	Modality             *string    `json:"modality,omitempty"`
+	Active               bool       `json:"active"`
+	UpdatedAt            time.Time  `json:"updated_at"`
+	DeletedAt            *time.Time `json:"deleted_at,omitempty"`
 }
 
 type ProfessorLattesIdentityData struct {
@@ -265,6 +287,11 @@ func NewProfessorAvailabilityEvent(eventType EventType, data ProfessorAvailabili
 
 func NewTccThemeEvent(eventType EventType, data TccThemeData, occurredAt time.Time) (Event, error) {
 	return newEvent(AggregateTccTheme, data.ID, eventType, data, occurredAt)
+}
+
+// NewCourseEvent cria um evento do agregado course.
+func NewCourseEvent(eventType EventType, data CourseData, occurredAt time.Time) (Event, error) {
+	return newEvent(AggregateCourse, data.ID, eventType, data, occurredAt)
 }
 
 func NewProfessorLattesIdentityEvent(eventType EventType, data ProfessorLattesIdentityData, occurredAt time.Time) (Event, error) {
@@ -450,6 +477,20 @@ func validateData(data any) error {
 		return validateUpdatedAt(value.UpdatedAt)
 	case TccThemeData:
 		return validateUpdatedAt(value.UpdatedAt)
+	case CourseData:
+		if value.ID == uuid.Nil {
+			return fmt.Errorf("graph_events: id obrigatório no curso")
+		}
+		if value.OrganizationalUnitID == uuid.Nil {
+			return fmt.Errorf("graph_events: organizational_unit_id obrigatório no curso")
+		}
+		if strings.TrimSpace(value.Name) == "" {
+			return fmt.Errorf("graph_events: name obrigatório no curso")
+		}
+		if err := validateUpdatedAt(value.UpdatedAt); err != nil {
+			return err
+		}
+		return validateCourseLevel(value.DegreeLevel, value.Modality)
 	case ProfessorLattesIdentityData:
 		return validateUpdatedAt(value.UpdatedAt)
 	case KnowledgeAreaData:
@@ -485,6 +526,35 @@ func validateData(data any) error {
 func validateUpdatedAt(updatedAt time.Time) error {
 	if updatedAt.IsZero() {
 		return fmt.Errorf("graph_events: updated_at obrigatório")
+	}
+	return nil
+}
+
+// validateCourseLevel valida degree_level e modality em caixa alta.
+func validateCourseLevel(degreeLevel string, modality *string) error {
+	switch degreeLevel {
+	case "UNDERGRADUATE",
+		"SPECIALIZATION",
+		"MASTER",
+		"DOCTORAL":
+	default:
+		return fmt.Errorf("graph_events: degree_level inválido %q", degreeLevel)
+	}
+	if degreeLevel == "UNDERGRADUATE" {
+		if modality == nil || *modality == "" {
+			return fmt.Errorf("graph_events: modality obrigatória para UNDERGRADUATE")
+		}
+		switch *modality {
+		case "BACHARELADO",
+			"LICENCIATURA",
+			"TECNOLOGIA":
+		default:
+			return fmt.Errorf("graph_events: modality inválida %q", *modality)
+		}
+		return nil
+	}
+	if modality != nil && *modality != "" {
+		return fmt.Errorf("graph_events: modality deve ser nula fora de UNDERGRADUATE")
 	}
 	return nil
 }

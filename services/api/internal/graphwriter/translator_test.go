@@ -251,9 +251,7 @@ func TestSPARQLTranslatorAcademicTermMapping(t *testing.T) {
 		graph_events.AcademicTermData{
 			ID:             translatorTermID,
 			OrganizationID: translatorOrgID,
-			Year:           2026,
-			Term:           1,
-			Name:           "2026/1",
+			Name:           "2026.1",
 			StartsOn:       time.Date(2026, time.March, 2, 0, 0, 0, 0, time.UTC),
 			EndsOn:         time.Date(2026, time.July, 10, 0, 0, 0, 0, time.UTC),
 			UpdatedAt:      translatorTestTime,
@@ -265,9 +263,7 @@ func TestSPARQLTranslatorAcademicTermMapping(t *testing.T) {
 
 	requireContains(t, update,
 		triple(iri, rdfType, vivoAcademicTerm),
-		triple(iri, rdfsLabel, literal("2026/1")),
-		triple(iri, bussolaAcademicYear, integerLiteral(2026)),
-		triple(iri, bussolaTermNumber, integerLiteral(1)),
+		triple(iri, rdfsLabel, literal("2026.1")),
 		triple(iri, bussolaAcademicTermIn, "<urn:bussola:organization:"+translatorOrgID.String()+">"),
 		triple(iri, vivoStart, dateTimeNode(`"2026-03-02T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`)),
 		triple(iri, vivoEnd, dateTimeNode(`"2026-07-10T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`)),
@@ -406,6 +402,36 @@ func TestSPARQLTranslatorTccThemeMapping(t *testing.T) {
 		triple(iri, skosDefinition, languageLiteral("Estudo de ambientes de nuvem", "pt-BR")),
 		triple(iri, bussolaIsActive, booleanLiteral(true)),
 		triple(professorIRI(), dctermsSubject, iri),
+	)
+}
+
+func TestSPARQLTranslatorCourseMapping(t *testing.T) {
+	courseID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-cccccccccccc")
+	modality := "BACHARELADO"
+	event := mustEvent(graph_events.NewCourseEvent(
+		graph_events.CourseCreated,
+		graph_events.CourseData{
+			ID:                   courseID,
+			OrganizationalUnitID: translatorUnitID,
+			Name:                 "Engenharia de Computação",
+			Acronym:              "EC",
+			DegreeLevel:          "UNDERGRADUATE",
+			Modality:             &modality,
+			Active:               true,
+			UpdatedAt:            translatorTestTime,
+		},
+		translatorTestTime,
+	))
+	iri := "<urn:bussola:course:" + courseID.String() + ">"
+	update := translateEvent(t, event)
+
+	requireContains(t, update,
+		triple(iri, rdfType, vivoCourse),
+		triple(iri, rdfsLabel, languageLiteral("Engenharia de Computação", "pt-BR")),
+		triple(iri, brcrisDegreeLevel, literal("UNDERGRADUATE")),
+		triple(iri, bussolaCourseOf, "<urn:bussola:organizational-unit:"+translatorUnitID.String()+">"),
+		triple(iri, vivoAbbreviation, literal("EC")),
+		triple(iri, bussolaIsActive, booleanLiteral(true)),
 	)
 }
 

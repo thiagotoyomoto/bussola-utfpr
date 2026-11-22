@@ -44,6 +44,17 @@ type Service interface {
 	GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*domain.Theme, error)
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input domain.ThemeCreate) (*domain.Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch domain.ThemePatch) (*domain.Theme, error)
+
+	ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]domain.Availability, error)
+	GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*domain.Availability, error)
+	CreateAvailability(ctx context.Context, professorID uuid.UUID, input domain.AvailabilityCreate) (*domain.Availability, error)
+	UpdateAvailability(ctx context.Context, professorID, availabilityID uuid.UUID, patch domain.AvailabilityPatch) (*domain.Availability, error)
+
+	ListCourses(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) ([]domain.Course, error)
+	GetCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) (*domain.Course, error)
+	CreateCourse(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, input domain.CourseCreate) (*domain.Course, error)
+	UpdateCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID, patch domain.CoursePatch) (*domain.Course, error)
+	DeleteCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) error
 }
 
 type Handler struct {
@@ -96,6 +107,17 @@ func (h *Handler) registerV1(r chi.Router) {
 		r.Post("/professor/{professor_id}/theme", h.createTheme)
 		r.Get("/professor/{professor_id}/theme/{theme_id}", h.getTheme)
 		r.Patch("/professor/{professor_id}/theme/{theme_id}", h.updateTheme)
+
+		r.Get("/professor/{professor_id}/availability", h.listAvailabilities)
+		r.Post("/professor/{professor_id}/availability", h.createAvailability)
+		r.Get("/professor/{professor_id}/availability/{availability_id}", h.getAvailability)
+		r.Patch("/professor/{professor_id}/availability/{availability_id}", h.updateAvailability)
+
+		r.Get("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course", h.listCourses)
+		r.Post("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course", h.createCourse)
+		r.Get("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}", h.getCourse)
+		r.Patch("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}", h.updateCourse)
+		r.Delete("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}", h.deleteCourse)
 	})
 }
 
@@ -303,10 +325,10 @@ func (h *Handler) createAcademicTerm(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	if request.Year == nil || request.Term == nil || request.Name == nil ||
+	if request.Name == nil ||
 		request.StartsOn == nil || request.EndsOn == nil {
 		h.writeError(w, fmt.Errorf(
-			"%w: year, term, name, starts_on e ends_on são obrigatórios",
+			"%w: name, starts_on and ends_on are required",
 			domain.ErrInvalidInput,
 		))
 		return
@@ -322,8 +344,6 @@ func (h *Handler) createAcademicTerm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	term, err := h.svc.CreateAcademicTerm(r.Context(), organizationID, domain.AcademicTermCreate{
-		Year:     *request.Year,
-		Term:     *request.Term,
 		Name:     *request.Name,
 		StartsOn: startsOn,
 		EndsOn:   endsOn,
@@ -351,8 +371,6 @@ func (h *Handler) updateAcademicTerm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	patch := domain.AcademicTermPatch{
-		Year: request.Year,
-		Term: request.Term,
 		Name: request.Name,
 	}
 	if request.StartsOn != nil {
@@ -660,6 +678,266 @@ func (h *Handler) updateTheme(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newThemeResponse(*theme))
 }
 
+func (h *Handler) listAvailabilities(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	items, err := h.svc.ListAvailabilities(r.Context(), professorID)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	response := make([]availabilityResponse, 0, len(items))
+	for _, item := range items {
+		response = append(response, newAvailabilityResponse(item))
+	}
+	h.writeJSON(w, http.StatusOK, response)
+}
+
+func (h *Handler) getAvailability(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	availabilityID, err := pathUUID(r, "availability_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	item, err := h.svc.GetAvailability(r.Context(), professorID, availabilityID)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, newAvailabilityResponse(*item))
+}
+
+func (h *Handler) createAvailability(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	var request availabilityRequest
+	if err := decodeJSON(r, &request); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if request.AcademicTermID == nil {
+		h.writeError(w, fmt.Errorf("%w: academic_term_id is required", domain.ErrInvalidInput))
+		return
+	}
+	status := domain.AvailabilityStatusNotInformed
+	if request.Status != nil {
+		status = domain.AvailabilityStatus(*request.Status)
+	}
+	themeIDs := []uuid.UUID{}
+	if request.ThemeIDs != nil {
+		themeIDs = *request.ThemeIDs
+	}
+	item, err := h.svc.CreateAvailability(r.Context(), professorID, domain.AvailabilityCreate{
+		AcademicTermID: *request.AcademicTermID,
+		Status:         status,
+		ThemeIDs:       themeIDs,
+	})
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.Header().Set(
+		"Location",
+		"/registry/v1/professor/"+professorID.String()+"/availability/"+item.ID.String(),
+	)
+	h.writeJSON(w, http.StatusCreated, newAvailabilityResponse(*item))
+}
+
+func (h *Handler) updateAvailability(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	availabilityID, err := pathUUID(r, "availability_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	var request availabilityPatchRequest
+	if err := decodeJSON(r, &request); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if request.AcademicTermID != nil {
+		h.writeError(w, fmt.Errorf("%w: academic_term_id is immutable", domain.ErrInvalidInput))
+		return
+	}
+	var status *domain.AvailabilityStatus
+	if request.Status != nil {
+		parsed := domain.AvailabilityStatus(*request.Status)
+		status = &parsed
+	}
+	item, err := h.svc.UpdateAvailability(r.Context(), professorID, availabilityID, domain.AvailabilityPatch{
+		Status:   status,
+		ThemeIDs: request.ThemeIDs,
+	})
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, newAvailabilityResponse(*item))
+}
+
+func courseIDs(r *http.Request) (uuid.UUID, uuid.UUID, uuid.UUID, error) {
+	organizationID, err := pathUUID(r, "organization_id")
+	if err != nil {
+		return uuid.Nil, uuid.Nil, uuid.Nil, err
+	}
+	unitID, err := pathUUID(r, "organizational_unit_id")
+	if err != nil {
+		return uuid.Nil, uuid.Nil, uuid.Nil, err
+	}
+	courseID, err := pathUUID(r, "course_id")
+	return organizationID, unitID, courseID, err
+}
+
+func courseScopeIDs(r *http.Request) (uuid.UUID, uuid.UUID, error) {
+	organizationID, err := pathUUID(r, "organization_id")
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	unitID, err := pathUUID(r, "organizational_unit_id")
+	return organizationID, unitID, err
+}
+
+func (h *Handler) listCourses(w http.ResponseWriter, r *http.Request) {
+	organizationID, unitID, err := courseScopeIDs(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	courses, err := h.svc.ListCourses(r.Context(), organizationID, unitID)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	response := make([]courseResponse, 0, len(courses))
+	for _, course := range courses {
+		response = append(response, newCourseResponse(course))
+	}
+	h.writeJSON(w, http.StatusOK, response)
+}
+
+func (h *Handler) getCourse(w http.ResponseWriter, r *http.Request) {
+	organizationID, unitID, courseID, err := courseIDs(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	course, err := h.svc.GetCourse(r.Context(), organizationID, unitID, courseID)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, newCourseResponse(*course))
+}
+
+func (h *Handler) createCourse(w http.ResponseWriter, r *http.Request) {
+	organizationID, unitID, err := courseScopeIDs(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	var request courseRequest
+	if err := decodeJSON(r, &request); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if request.Name == nil {
+		h.writeError(w, fmt.Errorf("%w: name é obrigatório", domain.ErrInvalidInput))
+		return
+	}
+	if request.DegreeLevel == nil {
+		h.writeError(w, fmt.Errorf("%w: degree_level é obrigatório", domain.ErrInvalidInput))
+		return
+	}
+	input := domain.CourseCreate{
+		Name:        *request.Name,
+		DegreeLevel: domain.DegreeLevel(*request.DegreeLevel),
+	}
+	if request.Acronym != nil {
+		input.Acronym = *request.Acronym
+	}
+	if request.Description != nil {
+		input.Description = *request.Description
+	}
+	if request.Modality != nil {
+		modality := domain.CourseModality(*request.Modality)
+		input.Modality = &modality
+	}
+	if request.Active != nil {
+		input.Active = request.Active
+	}
+	course, err := h.svc.CreateCourse(r.Context(), organizationID, unitID, input)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.Header().Set(
+		"Location",
+		"/registry/v1/organization/"+organizationID.String()+"/organizational-unit/"+unitID.String()+"/course/"+course.ID.String(),
+	)
+	h.writeJSON(w, http.StatusCreated, newCourseResponse(*course))
+}
+
+func (h *Handler) updateCourse(w http.ResponseWriter, r *http.Request) {
+	organizationID, unitID, courseID, err := courseIDs(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	var request courseRequest
+	if err := decodeJSON(r, &request); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	patch := domain.CoursePatch{
+		Name:        request.Name,
+		Acronym:     request.Acronym,
+		Description: request.Description,
+		Active:      request.Active,
+	}
+	if request.DegreeLevel != nil {
+		level := domain.DegreeLevel(*request.DegreeLevel)
+		patch.DegreeLevel = &level
+	}
+	if request.Modality != nil {
+		modality := domain.CourseModality(*request.Modality)
+		patch.Modality = &modality
+	}
+	course, err := h.svc.UpdateCourse(r.Context(), organizationID, unitID, courseID, patch)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, newCourseResponse(*course))
+}
+
+func (h *Handler) deleteCourse(w http.ResponseWriter, r *http.Request) {
+	organizationID, unitID, courseID, err := courseIDs(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if err := h.svc.DeleteCourse(r.Context(), organizationID, unitID, courseID); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func academicTermIDs(r *http.Request) (uuid.UUID, uuid.UUID, error) {
 	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
@@ -788,16 +1066,21 @@ type organizationalUnitRequest struct {
 	Description *string    `json:"description"`
 }
 
+type organizationalUnitTypeRefResponse struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type organizationalUnitResponse struct {
-	ID             string     `json:"id"`
-	OrganizationID string     `json:"organization_id"`
-	ParentID       *uuid.UUID `json:"parent_id"`
-	TypeID         string     `json:"type_id"`
-	Name           string     `json:"name"`
-	Acronym        string     `json:"acronym"`
-	Description    string     `json:"description"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      *time.Time `json:"updated_at"`
+	ID             string                            `json:"id"`
+	OrganizationID string                            `json:"organization_id"`
+	ParentID       *uuid.UUID                        `json:"parent_id"`
+	Type           organizationalUnitTypeRefResponse `json:"type"`
+	Name           string                            `json:"name"`
+	Acronym        string                            `json:"acronym"`
+	Description    string                            `json:"description"`
+	CreatedAt      time.Time                         `json:"created_at"`
+	UpdatedAt      *time.Time                        `json:"updated_at"`
 }
 
 func newOrganizationalUnitResponse(unit domain.OrganizationalUnit) organizationalUnitResponse {
@@ -805,18 +1088,19 @@ func newOrganizationalUnitResponse(unit domain.OrganizationalUnit) organizationa
 		ID:             unit.ID.String(),
 		OrganizationID: unit.OrganizationID.String(),
 		ParentID:       unit.ParentID,
-		TypeID:         unit.TypeID.String(),
-		Name:           unit.Name,
-		Acronym:        unit.Acronym,
-		Description:    unit.Description,
-		CreatedAt:      unit.CreatedAt,
-		UpdatedAt:      unit.UpdatedAt,
+		Type: organizationalUnitTypeRefResponse{
+			ID:   unit.TypeID.String(),
+			Name: unit.TypeName,
+		},
+		Name:        unit.Name,
+		Acronym:     unit.Acronym,
+		Description: unit.Description,
+		CreatedAt:   unit.CreatedAt,
+		UpdatedAt:   unit.UpdatedAt,
 	}
 }
 
 type academicTermRequest struct {
-	Year     *int    `json:"year"`
-	Term     *int    `json:"term"`
 	Name     *string `json:"name"`
 	StartsOn *string `json:"starts_on"`
 	EndsOn   *string `json:"ends_on"`
@@ -825,8 +1109,6 @@ type academicTermRequest struct {
 type academicTermResponse struct {
 	ID             string     `json:"id"`
 	OrganizationID string     `json:"organization_id"`
-	Year           int        `json:"year"`
-	Term           int        `json:"term"`
 	Name           string     `json:"name"`
 	StartsOn       string     `json:"starts_on"`
 	EndsOn         string     `json:"ends_on"`
@@ -838,8 +1120,6 @@ func newAcademicTermResponse(term domain.AcademicTerm) academicTermResponse {
 	return academicTermResponse{
 		ID:             term.ID.String(),
 		OrganizationID: term.OrganizationID.String(),
-		Year:           term.Year,
-		Term:           term.Term,
 		Name:           term.Name,
 		StartsOn:       term.StartsOn.Format("2006-01-02"),
 		EndsOn:         term.EndsOn.Format("2006-01-02"),
@@ -848,18 +1128,18 @@ func newAcademicTermResponse(term domain.AcademicTerm) academicTermResponse {
 	}
 }
 
-type availabilityRequest struct {
+type professorAvailabilityRequest struct {
 	AcademicTermID *uuid.UUID `json:"academic_term_id"`
 	Available      *bool      `json:"available"`
 	MaxStudents    *int       `json:"max_students"`
 	Notes          *string    `json:"notes"`
 }
 
-func (a *availabilityRequest) toPatch() *domain.AvailabilityPatch {
+func (a *professorAvailabilityRequest) toPatch() *domain.ProfessorAvailabilityPatch {
 	if a == nil {
 		return nil
 	}
-	return &domain.AvailabilityPatch{
+	return &domain.ProfessorAvailabilityPatch{
 		AcademicTermID: a.AcademicTermID,
 		Available:      a.Available,
 		MaxStudents:    a.MaxStudents,
@@ -867,7 +1147,7 @@ func (a *availabilityRequest) toPatch() *domain.AvailabilityPatch {
 	}
 }
 
-type availabilityResponse struct {
+type professorAvailabilityResponse struct {
 	AcademicTermID *uuid.UUID `json:"academic_term_id,omitempty"`
 	Available      bool       `json:"available"`
 	MaxStudents    int        `json:"max_students"`
@@ -880,18 +1160,18 @@ type professorCreateRequest struct {
 }
 
 type professorRequest struct {
-	OrganizationalUnitID *uuid.UUID           `json:"organizational_unit_id"`
-	FullName             *string              `json:"full_name"`
-	Availability         *availabilityRequest `json:"availability"`
+	OrganizationalUnitID *uuid.UUID                    `json:"organizational_unit_id"`
+	FullName             *string                       `json:"full_name"`
+	Availability         *professorAvailabilityRequest `json:"availability"`
 }
 
 type professorResponse struct {
-	ID                   string                 `json:"id"`
-	OrganizationalUnitID string                 `json:"organizational_unit_id"`
-	FullName             string                 `json:"full_name"`
-	Availabilities       []availabilityResponse `json:"availabilities"`
-	CreatedAt            time.Time              `json:"created_at"`
-	UpdatedAt            *time.Time             `json:"updated_at,omitempty"`
+	ID                   string                          `json:"id"`
+	OrganizationalUnitID string                          `json:"organizational_unit_id"`
+	FullName             string                          `json:"full_name"`
+	Availabilities       []professorAvailabilityResponse `json:"availabilities"`
+	CreatedAt            time.Time                       `json:"created_at"`
+	UpdatedAt            *time.Time                      `json:"updated_at,omitempty"`
 }
 
 func newProfessorResponse(professor domain.Professor) professorResponse {
@@ -899,12 +1179,12 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		ID:                   professor.ID.String(),
 		OrganizationalUnitID: professor.OrganizationalUnitID.String(),
 		FullName:             professor.FullName,
-		Availabilities:       make([]availabilityResponse, 0, len(professor.Availabilities)),
+		Availabilities:       make([]professorAvailabilityResponse, 0, len(professor.Availabilities)),
 		CreatedAt:            professor.CreatedAt,
 		UpdatedAt:            professor.UpdatedAt,
 	}
 	for _, availability := range professor.Availabilities {
-		response.Availabilities = append(response.Availabilities, availabilityResponse{
+		response.Availabilities = append(response.Availabilities, professorAvailabilityResponse{
 			AcademicTermID: availability.AcademicTermID,
 			Available:      availability.Available,
 			MaxStudents:    availability.MaxStudents,
@@ -939,5 +1219,85 @@ func newThemeResponse(theme domain.Theme) themeResponse {
 		Active:      theme.Active,
 		CreatedAt:   theme.CreatedAt,
 		UpdatedAt:   theme.UpdatedAt,
+	}
+}
+
+type availabilityRequest struct {
+	AcademicTermID *uuid.UUID   `json:"academic_term_id"`
+	Status         *string      `json:"status"`
+	ThemeIDs       *[]uuid.UUID `json:"theme_ids"`
+}
+
+type availabilityPatchRequest struct {
+	AcademicTermID *uuid.UUID   `json:"academic_term_id"`
+	Status         *string      `json:"status"`
+	ThemeIDs       *[]uuid.UUID `json:"theme_ids"`
+}
+
+type availabilityResponse struct {
+	ID             string      `json:"id"`
+	ProfessorID    string      `json:"professor_id"`
+	AcademicTermID string      `json:"academic_term_id"`
+	Status         string      `json:"status"`
+	ThemeIDs       []uuid.UUID `json:"theme_ids"`
+	CreatedAt      time.Time   `json:"created_at"`
+	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
+}
+
+func newAvailabilityResponse(item domain.Availability) availabilityResponse {
+	themeIDs := item.ThemeIDs
+	if themeIDs == nil {
+		themeIDs = []uuid.UUID{}
+	}
+	return availabilityResponse{
+		ID:             item.ID.String(),
+		ProfessorID:    item.ProfessorID.String(),
+		AcademicTermID: item.AcademicTermID.String(),
+		Status:         string(item.Status),
+		ThemeIDs:       themeIDs,
+		CreatedAt:      item.CreatedAt,
+		UpdatedAt:      item.UpdatedAt,
+	}
+}
+
+type courseRequest struct {
+	Name        *string `json:"name"`
+	Acronym     *string `json:"acronym"`
+	Description *string `json:"description"`
+	DegreeLevel *string `json:"degree_level"`
+	Modality    *string `json:"modality"`
+	Active      *bool   `json:"active"`
+}
+
+type courseResponse struct {
+	ID                   string     `json:"id"`
+	OrganizationalUnitID string     `json:"organizational_unit_id"`
+	Name                 string     `json:"name"`
+	Acronym              string     `json:"acronym"`
+	Description          string     `json:"description"`
+	DegreeLevel          string     `json:"degree_level"`
+	Modality             *string    `json:"modality,omitempty"`
+	Active               bool       `json:"active"`
+	CreatedAt            time.Time  `json:"created_at"`
+	UpdatedAt            *time.Time `json:"updated_at,omitempty"`
+}
+
+func newCourseResponse(course domain.Course) courseResponse {
+	var modality *string
+	if course.Modality != nil && *course.Modality != "" {
+		value := string(*course.Modality)
+		modality = &value
+	}
+	return courseResponse{
+		ID:                   course.ID.String(),
+		OrganizationalUnitID: course.OrganizationalUnitID.String(),
+		Name:                 course.Name,
+		Acronym:              course.Acronym,
+		Description:          course.Description,
+		DegreeLevel:          string(course.DegreeLevel),
+		Modality:             modality,
+		Active:               course.Active,
+		CreatedAt:            course.CreatedAt,
+		UpdatedAt:            course.UpdatedAt,
 	}
 }

@@ -104,8 +104,6 @@ func academicTermEventData(term domain.AcademicTerm) graph_events.AcademicTermDa
 	return graph_events.AcademicTermData{
 		ID:             term.ID,
 		OrganizationID: term.OrganizationID,
-		Year:           term.Year,
-		Term:           term.Term,
 		Name:           term.Name,
 		StartsOn:       term.StartsOn,
 		EndsOn:         term.EndsOn,
@@ -133,6 +131,35 @@ func themeEventData(theme domain.Theme) graph_events.TccThemeData {
 	}
 }
 
+// courseEventData converte um curso para o snapshot do grafo.
+func courseEventData(course domain.Course) graph_events.CourseData {
+	data := graph_events.CourseData{
+		ID:                   course.ID,
+		OrganizationalUnitID: course.OrganizationalUnitID,
+		Name:                 course.Name,
+		Acronym:              course.Acronym,
+		Description:          course.Description,
+		DegreeLevel:          string(course.DegreeLevel),
+		Active:               course.Active,
+		UpdatedAt:            eventTime(course.CreatedAt, course.UpdatedAt),
+	}
+	if course.Modality != nil && *course.Modality != "" {
+		modality := string(*course.Modality)
+		data.Modality = &modality
+	}
+	return data
+}
+
+// courseEventDataWithDeleted anexa o deleted_at ao snapshot de remoção.
+func courseEventDataWithDeleted(course domain.Course, deletedAt *time.Time) graph_events.CourseData {
+	data := courseEventData(course)
+	data.DeletedAt = deletedAt
+	if deletedAt != nil {
+		data.UpdatedAt = deletedAt.UTC()
+	}
+	return data
+}
+
 type availabilitySnapshot struct {
 	ID             uuid.UUID
 	ProfessorID    uuid.UUID
@@ -144,9 +171,9 @@ type availabilitySnapshot struct {
 	UpdatedAt      *time.Time
 }
 
-func (a availabilitySnapshot) domain() domain.Availability {
+func (a availabilitySnapshot) domain() domain.ProfessorAvailability {
 	termID := a.AcademicTermID
-	return domain.Availability{
+	return domain.ProfessorAvailability{
 		AcademicTermID: &termID,
 		Available:      a.Available,
 		MaxStudents:    a.MaxStudents,
