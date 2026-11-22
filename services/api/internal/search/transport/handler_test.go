@@ -29,6 +29,7 @@ var (
 	testOrganizationalUnitB = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa")
 	testProfessor           = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60")
 	testProfessor2          = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-0a1b2c3d4e5f")
+	testTheme               = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
 )
 
 type fakeGraph struct {
@@ -417,6 +418,12 @@ func TestSearchSerializesProfessors(t *testing.T) {
 					Name: "Engenharia de Software",
 					Path: "ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software",
 				}},
+				Themes: []domain.Theme{{
+					ID:          testTheme,
+					Title:       "Busca semântica",
+					Description: "Pesquisa",
+					Active:      true,
+				}},
 				Available:   &available,
 				MaxStudents: &maxStudents,
 				LattesURL:   "http://lattes.cnpq.br/1234567890123456",
@@ -426,6 +433,7 @@ func TestSearchSerializesProfessors(t *testing.T) {
 				Name:           "João Souza",
 				Organizations:  []domain.Organization{},
 				KnowledgeAreas: []domain.KnowledgeArea{},
+				Themes:         []domain.Theme{},
 			},
 		},
 	}}
@@ -498,6 +506,23 @@ func TestSearchSerializesProfessors(t *testing.T) {
 		t.Errorf("knowledge_area = %+v", knowledgeAreas)
 	}
 
+	var themes []struct {
+		ID          string `json:"id"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		Active      bool   `json:"active"`
+	}
+	if err := json.Unmarshal(first["themes"], &themes); err != nil {
+		t.Fatalf("themes inválidos: %v", err)
+	}
+	if len(themes) != 1 ||
+		themes[0].ID != testTheme.String() ||
+		themes[0].Title != "Busca semântica" ||
+		themes[0].Description != "Pesquisa" ||
+		!themes[0].Active {
+		t.Errorf("theme = %+v", themes)
+	}
+
 	var second map[string]json.RawMessage
 	if err := json.Unmarshal(body.Data[1], &second); err != nil {
 		t.Fatalf("item 1 inválido: %v", err)
@@ -516,6 +541,9 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 	if got := string(second["knowledge_areas"]); got != "[]" {
 		t.Errorf("data[1].knowledge_areas = %s, esperado []", got)
+	}
+	if got := string(second["themes"]); got != "[]" {
+		t.Errorf("data[1].themes = %s, esperado []", got)
 	}
 }
 
@@ -698,6 +726,11 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 					Name: "Engenharia de Software",
 					Path: "exatas/comp/eng",
 				}},
+				Themes: []domain.Theme{{
+					ID:     testTheme,
+					Title:  "Busca semântica",
+					Active: true,
+				}},
 				Available:   &available,
 				MaxStudents: &maxStudents,
 				LattesURL:   "http://lattes.cnpq.br/1234567890123456",
@@ -742,9 +775,9 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if len(nodesByID) != len(body.Data.Nodes) {
 		t.Fatal("ids de nós duplicados")
 	}
-	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área = 6.
-	if len(body.Data.Nodes) != 6 {
-		t.Fatalf("len(nodes) = %d, esperado 6 (%s)", len(body.Data.Nodes), recorder.Body.String())
+	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área + 1 tema = 7.
+	if len(body.Data.Nodes) != 7 {
+		t.Fatalf("len(nodes) = %d, esperado 7 (%s)", len(body.Data.Nodes), recorder.Body.String())
 	}
 
 	professor := nodesByID[testProfessor.String()]
@@ -799,12 +832,21 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 		}
 	}
 
+	theme := nodesByID[testTheme.String()]
+	if got := rawString(t, theme, "type"); got != "tcc_theme" {
+		t.Errorf("nó tema type = %q", got)
+	}
+	if got := rawString(t, theme, "label"); got != "Busca semântica" {
+		t.Errorf("nó tema label = %q", got)
+	}
+
 	wantEdges := map[string]string{
 		testProfessor.String() + "-" + testOrganizationalUnit.String():     "facultyMemberIn",
 		testProfessor.String() + "-" + testOrganizationalUnitB.String():    "facultyMemberIn",
 		testOrganizationalUnit.String() + "-" + testOrganization.String():  "organizationalUnitOf",
 		testOrganizationalUnitB.String() + "-" + testOrganization.String(): "organizationalUnitOf",
 		testProfessor.String() + "-" + testAreaA.String():                  "hasKnowledgeArea",
+		testProfessor.String() + "-" + testTheme.String():                  "subject",
 		testProfessor2.String() + "-" + testOrganizationalUnit.String():    "facultyMemberIn",
 		testProfessor2.String() + "-" + testAreaA.String():                 "hasKnowledgeArea",
 	}

@@ -219,11 +219,19 @@ type knowledgeAreaResponse struct {
 	Path string `json:"path"`
 }
 
+type themeResponse struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Active      bool   `json:"active"`
+}
+
 type professorResponse struct {
 	ID             string                  `json:"id"`
 	Name           string                  `json:"name"`
 	Organizations  []organizationResponse  `json:"organizations"`
 	KnowledgeAreas []knowledgeAreaResponse `json:"knowledge_areas"`
+	Themes         []themeResponse         `json:"themes"`
 	Available      *bool                   `json:"available"`
 	MaxStudents    *int                    `json:"max_students"`
 	LattesURL      string                  `json:"lattes_url,omitempty"`
@@ -249,11 +257,22 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		})
 	}
 
+	themes := make([]themeResponse, 0, len(professor.Themes))
+	for _, theme := range professor.Themes {
+		themes = append(themes, themeResponse{
+			ID:          theme.ID.String(),
+			Title:       theme.Title,
+			Description: theme.Description,
+			Active:      theme.Active,
+		})
+	}
+
 	return professorResponse{
 		ID:             professor.ID.String(),
 		Name:           professor.Name,
 		Organizations:  organizations,
 		KnowledgeAreas: knowledgeAreas,
+		Themes:         themes,
 		Available:      professor.Available,
 		MaxStudents:    professor.MaxStudents,
 		LattesURL:      professor.LattesURL,
@@ -265,10 +284,12 @@ const (
 	graphNodeOrganizationalUnit = "organizational_unit"
 	graphNodeOrganization       = "organization"
 	graphNodeKnowledgeArea      = "knowledge_area"
+	graphNodeTccTheme           = "tcc_theme"
 
 	graphEdgeFacultyMemberIn      = "facultyMemberIn"
 	graphEdgeOrganizationalUnitOf = "organizationalUnitOf"
 	graphEdgeHasKnowledgeArea     = "hasKnowledgeArea"
+	graphEdgeSubject              = "subject"
 )
 
 type graphNode struct {
@@ -358,6 +379,16 @@ func newGraphData(result domain.Result) graphData {
 				Label: area.Name,
 			})
 			addEdge(professorID, areaID, graphEdgeHasKnowledgeArea)
+		}
+
+		for _, theme := range professor.Themes {
+			themeID := theme.ID.String()
+			addNode(graphNode{
+				ID:    themeID,
+				Type:  graphNodeTccTheme,
+				Label: theme.Title,
+			})
+			addEdge(professorID, themeID, graphEdgeSubject)
 		}
 	}
 

@@ -20,12 +20,14 @@ const (
 	entityOrganizationalUnit = "organizational-unit"
 	entityKnowledgeArea      = "knowledge-area"
 	entityAcademicTerm       = "academic-term"
+	entityTccTheme           = "tcc-theme"
 )
 
 const queryPrefixes = `PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
 PREFIX vivo:    <http://vivoweb.org/ontology/core#>
 PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX dcterms: <http://purl.org/dc/terms/>
 PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>`
 
@@ -54,9 +56,17 @@ const knowledgeAreaDetailsBlock = `OPTIONAL {
     OPTIONAL { ?area skos:notation ?areaPath . }
 }`
 
+const themeDetailsBlock = `OPTIONAL {
+    ?professor dcterms:subject ?theme .
+    ?theme a bussola:TccTheme ;
+           rdfs:label ?themeTitle .
+    OPTIONAL { ?theme skos:definition ?themeDescription . }
+    OPTIONAL { ?theme bussola:isActive ?themeActive . }
+}`
+
 const lattesDetailsBlock = `OPTIONAL { ?professor bussola:lattesURL ?lattesURL . }`
 
-const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL`
+const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?available ?maxStudents ?lattesURL`
 
 type QueryBuilder struct {
 	graph string
@@ -72,12 +82,10 @@ func NewQueryBuilder(graph string) (*QueryBuilder, error) {
 func (b *QueryBuilder) CurrentTermsQuery(now time.Time) string {
 	instant := now.UTC().Format(time.RFC3339)
 	body := strings.Join([]string{
-		"SELECT DISTINCT ?term ?academicYear ?termNumber",
+		"SELECT DISTINCT ?term ?start ?end",
 		"WHERE {",
 		"    GRAPH <" + b.graph + "> {",
 		"        ?term a vivo:AcademicTerm ;",
-		"              bussola:academicYear ?academicYear ;",
-		"              bussola:termNumber ?termNumber ;",
 		"              vivo:start [ vivo:dateTime ?start ] ;",
 		"              vivo:end [ vivo:dateTime ?end ] .",
 		"",
@@ -92,15 +100,15 @@ func (b *QueryBuilder) CurrentTermsQuery(now time.Time) string {
 
 func (b *QueryBuilder) LatestTermQuery() string {
 	body := strings.Join([]string{
-		"SELECT DISTINCT ?term ?academicYear ?termNumber",
+		"SELECT DISTINCT ?term ?start ?end",
 		"WHERE {",
 		"    GRAPH <" + b.graph + "> {",
 		"        ?term a vivo:AcademicTerm ;",
-		"              bussola:academicYear ?academicYear ;",
-		"              bussola:termNumber ?termNumber .",
+		"              vivo:start [ vivo:dateTime ?start ] ;",
+		"              vivo:end [ vivo:dateTime ?end ] .",
 		"    }",
 		"}",
-		"ORDER BY DESC(?academicYear) DESC(?termNumber) ?term",
+		"ORDER BY DESC(?end) DESC(?start) ?term",
 		"LIMIT 1",
 	}, "\n")
 	return queryPrefixes + "\n\n" + body
@@ -153,6 +161,7 @@ func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UU
 		professorDetailsBlock,
 		organizationDetailsBlock,
 		knowledgeAreaDetailsBlock,
+		themeDetailsBlock,
 	}
 	if displayTerm != nil && *displayTerm != uuid.Nil {
 		blocks = append(blocks, availabilityDetailsBlock(*displayTerm))

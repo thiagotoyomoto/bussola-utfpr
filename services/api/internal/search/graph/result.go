@@ -36,9 +36,9 @@ type pageRow struct {
 }
 
 type termRow struct {
-	ID           uuid.UUID
-	AcademicYear int
-	TermNumber   int
+	ID    uuid.UUID
+	Start string
+	End   string
 }
 
 func decodeSPARQLResults(data []byte) ([]sparqlRow, error) {
@@ -91,16 +91,10 @@ func decodeTerms(data []byte) ([]termRow, error) {
 		}
 		seen[id] = struct{}{}
 
-		year, err := optionalInt(row, "academicYear")
-		if err != nil {
-			return nil, err
-		}
-		number, err := optionalInt(row, "termNumber")
-		if err != nil {
-			return nil, err
-		}
+		start, _ := bindingValue(row, "start")
+		end, _ := bindingValue(row, "end")
 
-		terms = append(terms, termRow{ID: id, AcademicYear: year, TermNumber: number})
+		terms = append(terms, termRow{ID: id, Start: start, End: end})
 	}
 	return terms, nil
 }
@@ -137,6 +131,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 	professors := make(map[uuid.UUID]*domain.Professor, len(order))
 	seenOrganizations := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	seenAreas := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
+	seenThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 
 	for _, row := range rows {
 		rawProfessor, ok := bindingValue(row, "professor")
@@ -150,10 +145,11 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 
 		professor, exists := professors[id]
 		if !exists {
-			professor = &domain.Professor{ID: id, Organizations: []domain.Organization{}, KnowledgeAreas: []domain.KnowledgeArea{}}
+			professor = &domain.Professor{ID: id, Organizations: []domain.Organization{}, KnowledgeAreas: []domain.KnowledgeArea{}, Themes: []domain.Theme{}}
 			professors[id] = professor
 			seenOrganizations[id] = make(map[uuid.UUID]struct{})
 			seenAreas[id] = make(map[uuid.UUID]struct{})
+			seenThemes[id] = make(map[uuid.UUID]struct{})
 		}
 		if professor.Name == "" {
 			if name, ok := bindingValue(row, "name"); ok {
@@ -199,6 +195,28 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			}
 		}
 
+		if rawTheme, ok := bindingValue(row, "theme"); ok {
+			themeID, err := parseEntityIRI(rawTheme, entityTccTheme)
+			if err != nil {
+				return nil, malformedResult("IRI de tema inválido %q: %v", rawTheme, err)
+			}
+			if _, duplicate := seenThemes[id][themeID]; !duplicate {
+				seenThemes[id][themeID] = struct{}{}
+
+				theme := domain.Theme{ID: themeID}
+				theme.Title, _ = bindingValue(row, "themeTitle")
+				theme.Description, _ = bindingValue(row, "themeDescription")
+				if rawActive, ok := bindingValue(row, "themeActive"); ok {
+					active, err := strconv.ParseBool(strings.TrimSpace(rawActive))
+					if err != nil {
+						return nil, malformedResult("tema ativo inválido %q", rawActive)
+					}
+					theme.Active = active
+				}
+				professor.Themes = append(professor.Themes, theme)
+			}
+		}
+
 		if rawAvailable, ok := bindingValue(row, "available"); ok {
 			available, err := strconv.ParseBool(strings.TrimSpace(rawAvailable))
 			if err != nil {
@@ -230,6 +248,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 				Name:           expected.Name,
 				Organizations:  []domain.Organization{},
 				KnowledgeAreas: []domain.KnowledgeArea{},
+				Themes:         []domain.Theme{},
 			})
 			continue
 		}
@@ -245,11 +264,11 @@ func latestTerm(terms []termRow) termRow {
 	best := terms[0]
 	for _, term := range terms[1:] {
 		switch {
-		case term.AcademicYear > best.AcademicYear:
+		case term.End > best.End:
 			best = term
-		case term.AcademicYear == best.AcademicYear && term.TermNumber > best.TermNumber:
+		case term.End == best.End && term.Start > best.Start:
 			best = term
-		case term.AcademicYear == best.AcademicYear && term.TermNumber == best.TermNumber && term.ID.String() < best.ID.String():
+		case term.End == best.End && term.Start == best.Start && term.ID.String() < best.ID.String():
 			best = term
 		}
 	}
@@ -262,18 +281,6 @@ func bindingValue(row sparqlRow, name string) (string, bool) {
 		return "", false
 	}
 	return binding.Value, true
-}
-
-func optionalInt(row sparqlRow, name string) (int, error) {
-	value, ok := bindingValue(row, name)
-	if !ok {
-		return 0, nil
-	}
-	parsed, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil {
-		return 0, malformedResult("valor de ?%s inválido %q", name, value)
-	}
-	return parsed, nil
 }
 
 func parseEntityIRI(value string, entities ...string) (uuid.UUID, error) {

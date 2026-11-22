@@ -58,20 +58,20 @@ func TestDecodeTotal(t *testing.T) {
 func TestDecodeTerms(t *testing.T) {
 	body := resultsJSON(t,
 		sparqlRow{
-			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
-			"academicYear": typedBinding("2026", xsdInteger),
-			"termNumber":   typedBinding("2", xsdInteger),
+			"term":  uriBinding(entityIRI(entityAcademicTerm, term)),
+			"start": typedBinding("2026-08-03T00:00:00Z", xsdDate),
+			"end":   typedBinding("2026-12-12T00:00:00Z", xsdDate),
 		},
 
 		sparqlRow{
-			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
-			"academicYear": typedBinding("2026", xsdInteger),
-			"termNumber":   typedBinding("2", xsdInteger),
+			"term":  uriBinding(entityIRI(entityAcademicTerm, term)),
+			"start": typedBinding("2026-08-03T00:00:00Z", xsdDate),
+			"end":   typedBinding("2026-12-12T00:00:00Z", xsdDate),
 		},
 		sparqlRow{
-			"term":         uriBinding(entityIRI(entityAcademicTerm, professorA)),
-			"academicYear": typedBinding("2025", xsdInteger),
-			"termNumber":   typedBinding("1", xsdInteger),
+			"term":  uriBinding(entityIRI(entityAcademicTerm, professorA)),
+			"start": typedBinding("2026-03-02T00:00:00Z", xsdDate),
+			"end":   typedBinding("2026-07-10T00:00:00Z", xsdDate),
 		},
 	)
 
@@ -82,10 +82,10 @@ func TestDecodeTerms(t *testing.T) {
 	if len(terms) != 2 {
 		t.Fatalf("len(terms) = %d, esperado 2", len(terms))
 	}
-	if terms[0].ID != term || terms[0].AcademicYear != 2026 || terms[0].TermNumber != 2 {
+	if terms[0].ID != term || terms[0].End != "2026-12-12T00:00:00Z" {
 		t.Fatalf("primeiro período inesperado: %+v", terms[0])
 	}
-	if terms[1].ID != professorA || terms[1].AcademicYear != 2025 {
+	if terms[1].ID != professorA || terms[1].Start != "2026-03-02T00:00:00Z" {
 		t.Fatalf("segundo período inesperado: %+v", terms[1])
 	}
 
@@ -99,16 +99,16 @@ func TestDecodeTermsDesempate(t *testing.T) {
 	low := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-000000000099")
 
 	terms := []termRow{
-		{ID: high, AcademicYear: 2026, TermNumber: 1},
-		{ID: low, AcademicYear: 2026, TermNumber: 1},
+		{ID: high, Start: "2026-03-02T00:00:00Z", End: "2026-07-10T00:00:00Z"},
+		{ID: low, Start: "2026-03-02T00:00:00Z", End: "2026-07-10T00:00:00Z"},
 	}
 	if got := latestTerm(terms); got.ID != low {
 		t.Fatalf("desempate por UUID = %s, esperado %s", got.ID, low)
 	}
 
-	terms = append(terms, termRow{ID: high, AcademicYear: 2026, TermNumber: 2})
-	if got := latestTerm(terms); got.TermNumber != 2 {
-		t.Fatalf("maior termNumber não foi escolhido: %+v", got)
+	terms = append(terms, termRow{ID: high, Start: "2026-08-03T00:00:00Z", End: "2026-12-12T00:00:00Z"})
+	if got := latestTerm(terms); got.End != "2026-12-12T00:00:00Z" {
+		t.Fatalf("maior end não foi escolhido: %+v", got)
 	}
 }
 
@@ -118,7 +118,7 @@ func TestDecodeTermsOptionalNumbers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decodeTerms erro = %v", err)
 	}
-	if len(terms) != 1 || terms[0].AcademicYear != 0 || terms[0].TermNumber != 0 {
+	if len(terms) != 1 || terms[0].Start != "" || terms[0].End != "" {
 		t.Fatalf("período inesperado: %+v", terms)
 	}
 }
@@ -132,10 +132,6 @@ func TestDecodeTermsMalformed(t *testing.T) {
 		{name: "sem termo", body: resultsJSON(t, sparqlRow{})},
 		{name: "IRI inválido", body: resultsJSON(t, sparqlRow{"term": uriBinding("urn:bussola:professor:" + term.String())})},
 		{name: "UUID inválido", body: resultsJSON(t, sparqlRow{"term": uriBinding("urn:bussola:academic-term:abc")})},
-		{name: "ano inválido", body: resultsJSON(t, sparqlRow{
-			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
-			"academicYear": literalBinding("dois mil"),
-		})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -197,11 +193,35 @@ func TestDecodePageMalformed(t *testing.T) {
 func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	otherUnit := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-cccccccccccc")
 	missing := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-dddddddddddd")
+	themeA := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
+	themeB := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-888888888888")
 
 	body := resultsJSON(t,
 		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
 		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp"),
 		detailsRow(professorA, "Maria Silva", otherUnit, "Campus Curitiba", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
+		sparqlRow{
+			"professor":        uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":             literalBinding("Maria Silva"),
+			"theme":            uriBinding(entityIRI(entityTccTheme, themeA)),
+			"themeTitle":       literalBinding("Busca semântica"),
+			"themeDescription": literalBinding("Pesquisa"),
+			"themeActive":      typedBinding("true", xsdBoolean),
+		},
+		sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":        literalBinding("Maria Silva"),
+			"theme":       uriBinding(entityIRI(entityTccTheme, themeA)),
+			"themeTitle":  literalBinding("Busca semântica"),
+			"themeActive": typedBinding("true", xsdBoolean),
+		},
+		sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":        literalBinding("Maria Silva"),
+			"theme":       uriBinding(entityIRI(entityTccTheme, themeB)),
+			"themeTitle":  literalBinding("Tema inativo"),
+			"themeActive": typedBinding("false", xsdBoolean),
+		},
 		sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
 			"name":        literalBinding("Maria Silva"),
@@ -262,6 +282,16 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if maria.KnowledgeAreas[0].ID != areaA || maria.KnowledgeAreas[0].Path != "exatas/comp/eng" {
 		t.Fatalf("primeira área inesperada: %+v", maria.KnowledgeAreas[0])
 	}
+	if len(maria.Themes) != 2 {
+		t.Fatalf("temas = %d, esperado 2 (sem repetição): %+v", len(maria.Themes), maria.Themes)
+	}
+	if maria.Themes[0].ID != themeA || maria.Themes[0].Title != "Busca semântica" ||
+		maria.Themes[0].Description != "Pesquisa" || !maria.Themes[0].Active {
+		t.Fatalf("primeiro tema inesperado: %+v", maria.Themes[0])
+	}
+	if maria.Themes[1].ID != themeB || maria.Themes[1].Active {
+		t.Fatalf("segundo tema inesperado: %+v", maria.Themes[1])
+	}
 	if maria.Available == nil || !*maria.Available {
 		t.Fatalf("available = %v, esperado true", maria.Available)
 	}
@@ -279,7 +309,7 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if joao.MaxStudents == nil || *joao.MaxStudents != 0 {
 		t.Fatalf("max_students = %v, esperado 0", joao.MaxStudents)
 	}
-	if joao.LattesURL != "" || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 {
+	if joao.LattesURL != "" || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 || len(joao.Themes) != 0 {
 		t.Fatalf("campos opcionais deveriam estar vazios: %+v", joao)
 	}
 
@@ -289,7 +319,7 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	}
 
 	fallback := items[3]
-	if fallback.Name != "Fora dos detalhes" || fallback.Organizations == nil || fallback.KnowledgeAreas == nil {
+	if fallback.Name != "Fora dos detalhes" || fallback.Organizations == nil || fallback.KnowledgeAreas == nil || fallback.Themes == nil {
 		t.Fatalf("fallback da página inesperado: %+v", fallback)
 	}
 }
@@ -342,6 +372,16 @@ func TestDecodeDetailsMalformed(t *testing.T) {
 			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
 			"area":      uriBinding("urn:bussola:professor:" + areaA.String()),
 		})},
+		{name: "tema inválido", body: resultsJSON(t, sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"theme":     uriBinding("urn:bussola:professor:" + areaA.String()),
+		})},
+		{name: "tema ativo inválido", body: resultsJSON(t, sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"theme":       uriBinding(entityIRI(entityTccTheme, areaA)),
+			"themeTitle":  literalBinding("Tema"),
+			"themeActive": literalBinding("talvez"),
+		})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -360,7 +400,7 @@ func TestDecodeDetailsEmptyResponse(t *testing.T) {
 	if len(items) != 1 || items[0].ID != professorA || items[0].Name != "Maria" {
 		t.Fatalf("fallback inesperado: %+v", items)
 	}
-	if len(items[0].Organizations) != 0 || len(items[0].KnowledgeAreas) != 0 {
+	if len(items[0].Organizations) != 0 || len(items[0].KnowledgeAreas) != 0 || len(items[0].Themes) != 0 {
 		t.Fatalf("listas deveriam ser vazias: %+v", items[0])
 	}
 }

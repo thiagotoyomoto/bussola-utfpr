@@ -31,11 +31,20 @@ type KnowledgeArea struct {
 	Path string
 }
 
+// Theme é um tema de TCC ofertado por um professor.
+type Theme struct {
+	ID          uuid.UUID
+	Title       string
+	Description string
+	Active      bool
+}
+
 type Professor struct {
 	ID             uuid.UUID
 	Name           string
 	Organizations  []Organization
 	KnowledgeAreas []KnowledgeArea
+	Themes         []Theme
 
 	Available *bool
 

@@ -52,7 +52,7 @@ func TestQueryStructure(t *testing.T) {
 			name:  "termos vigentes",
 			query: builder.CurrentTermsQuery(now),
 			contains: []string{
-				"SELECT DISTINCT ?term ?academicYear ?termNumber",
+				"SELECT DISTINCT ?term ?start ?end",
 				`"2026-11-08T12:00:00Z"^^xsd:dateTime`,
 				"vivo:start",
 				"ORDER BY ?term",
@@ -63,8 +63,8 @@ func TestQueryStructure(t *testing.T) {
 			name:  "termo mais recente",
 			query: builder.LatestTermQuery(),
 			contains: []string{
-				"SELECT DISTINCT ?term ?academicYear ?termNumber",
-				"ORDER BY DESC(?academicYear) DESC(?termNumber)",
+				"SELECT DISTINCT ?term ?start ?end",
+				"ORDER BY DESC(?end) DESC(?start)",
 				"LIMIT 1",
 			},
 		},
@@ -191,7 +191,7 @@ func TestQueryStructure(t *testing.T) {
 			name:  "detalhes com período de exibição",
 			query: builder.DetailsQuery([]uuid.UUID{professorA, professorB}, &term),
 			contains: []string{
-				"SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?available ?maxStudents ?lattesURL",
+				"SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?available ?maxStudents ?lattesURL",
 				"VALUES ?professor",
 				profAIRI,
 				profBIRI,
@@ -199,6 +199,8 @@ func TestQueryStructure(t *testing.T) {
 				termIRI,
 				"bussola:maxStudents ?maxStudents",
 				"vivo:abbreviation",
+				"dcterms:subject ?theme",
+				"bussola:TccTheme",
 			},
 		},
 		{
