@@ -39,6 +39,27 @@ type Theme struct {
 	Active      bool
 }
 
+// AvailabilityStatus é o estado da disponibilidade de um professor em um
+// período letivo, espelhando o agregado professor_availability do registry.
+type AvailabilityStatus string
+
+const (
+	AvailabilityStatusAvailable   AvailabilityStatus = "available"
+	AvailabilityStatusUnavailable AvailabilityStatus = "unavailable"
+)
+
+// Availability é a disponibilidade do professor no período letivo de
+// exibição: o ID é o do registro no grafo (urn:bussola:availability:<uuid>),
+// o status deriva de bussola:isAvailable e os temas são os vinculados ao
+// registro via dcterms:subject.
+type Availability struct {
+	ID             uuid.UUID
+	AcademicTermID uuid.UUID
+	Status         AvailabilityStatus
+	Available      bool
+	ThemeIDs       []uuid.UUID
+}
+
 type Professor struct {
 	ID             uuid.UUID
 	Name           string
@@ -49,6 +70,10 @@ type Professor struct {
 	Available *bool
 
 	MaxStudents *int
+
+	// Availability é o registro de disponibilidade no período de exibição.
+	// Nil quando não há registro no período considerado.
+	Availability *Availability
 
 	LattesURL string
 }

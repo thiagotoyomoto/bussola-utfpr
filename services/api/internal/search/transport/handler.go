@@ -234,7 +234,36 @@ type professorResponse struct {
 	Themes         []themeResponse         `json:"themes"`
 	Available      *bool                   `json:"available"`
 	MaxStudents    *int                    `json:"max_students"`
+	Availability   *availabilityResponse   `json:"availability"`
 	LattesURL      string                  `json:"lattes_url,omitempty"`
+}
+
+// availabilityResponse expõe o registro de disponibilidade do período de
+// exibição: status novo (available|unavailable), booleano derivado e temas
+// vinculados ao registro.
+type availabilityResponse struct {
+	ID             string   `json:"id"`
+	AcademicTermID string   `json:"academic_term_id"`
+	Status         string   `json:"status"`
+	Available      bool     `json:"available"`
+	ThemeIDs       []string `json:"theme_ids"`
+}
+
+func newAvailabilityResponse(availability *domain.Availability) *availabilityResponse {
+	if availability == nil {
+		return nil
+	}
+	themeIDs := make([]string, 0, len(availability.ThemeIDs))
+	for _, themeID := range availability.ThemeIDs {
+		themeIDs = append(themeIDs, themeID.String())
+	}
+	return &availabilityResponse{
+		ID:             availability.ID.String(),
+		AcademicTermID: availability.AcademicTermID.String(),
+		Status:         string(availability.Status),
+		Available:      availability.Available,
+		ThemeIDs:       themeIDs,
+	}
 }
 
 func newProfessorResponse(professor domain.Professor) professorResponse {
@@ -275,6 +304,7 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		Themes:         themes,
 		Available:      professor.Available,
 		MaxStudents:    professor.MaxStudents,
+		Availability:   newAvailabilityResponse(professor.Availability),
 		LattesURL:      professor.LattesURL,
 	}
 }
@@ -285,11 +315,13 @@ const (
 	graphNodeOrganization       = "organization"
 	graphNodeKnowledgeArea      = "knowledge_area"
 	graphNodeTccTheme           = "tcc_theme"
+	graphNodeAvailability       = "availability"
 
 	graphEdgeFacultyMemberIn      = "facultyMemberIn"
 	graphEdgeOrganizationalUnitOf = "organizationalUnitOf"
 	graphEdgeHasKnowledgeArea     = "hasKnowledgeArea"
 	graphEdgeSubject              = "subject"
+	graphEdgeHasAvailability      = "hasAvailability"
 )
 
 type graphNode struct {
@@ -389,6 +421,16 @@ func newGraphData(result domain.Result) graphData {
 				Label: theme.Title,
 			})
 			addEdge(professorID, themeID, graphEdgeSubject)
+		}
+
+		if professor.Availability != nil {
+			availabilityID := professor.Availability.ID.String()
+			addNode(graphNode{
+				ID:    availabilityID,
+				Type:  graphNodeAvailability,
+				Label: string(professor.Availability.Status),
+			})
+			addEdge(professorID, availabilityID, graphEdgeHasAvailability)
 		}
 	}
 

@@ -400,6 +400,8 @@ func TestSearchAppliesConfiguredPageSizeDefault(t *testing.T) {
 func TestSearchSerializesProfessors(t *testing.T) {
 	available := true
 	maxStudents := 3
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+	availabilityTerm := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
 
 	graph := &fakeGraph{result: domain.Result{
 		Total: 2,
@@ -426,7 +428,14 @@ func TestSearchSerializesProfessors(t *testing.T) {
 				}},
 				Available:   &available,
 				MaxStudents: &maxStudents,
-				LattesURL:   "http://lattes.cnpq.br/1234567890123456",
+				Availability: &domain.Availability{
+					ID:             availabilityID,
+					AcademicTermID: availabilityTerm,
+					Status:         domain.AvailabilityStatusAvailable,
+					Available:      true,
+					ThemeIDs:       []uuid.UUID{testTheme},
+				},
+				LattesURL: "http://lattes.cnpq.br/1234567890123456",
 			},
 			{
 				ID:             testProfessor2,
@@ -467,6 +476,24 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 	if got := string(first["max_students"]); got != "3" {
 		t.Errorf("data[0].max_students = %s, esperado 3", got)
+	}
+	var availability struct {
+		ID             string   `json:"id"`
+		AcademicTermID string   `json:"academic_term_id"`
+		Status         string   `json:"status"`
+		Available      bool     `json:"available"`
+		ThemeIDs       []string `json:"theme_ids"`
+	}
+	if err := json.Unmarshal(first["availability"], &availability); err != nil {
+		t.Fatalf("availability inválida: %v", err)
+	}
+	if availability.ID != availabilityID.String() ||
+		availability.AcademicTermID != availabilityTerm.String() ||
+		availability.Status != "available" ||
+		!availability.Available ||
+		len(availability.ThemeIDs) != 1 ||
+		availability.ThemeIDs[0] != testTheme.String() {
+		t.Errorf("data[0].availability = %+v", availability)
 	}
 	if got := string(first["lattes_url"]); got != `"http://lattes.cnpq.br/1234567890123456"` {
 		t.Errorf("data[0].lattes_url = %s", got)
@@ -532,6 +559,9 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 	if got := string(second["max_students"]); got != "null" {
 		t.Errorf("data[1].max_students = %s, esperado null", got)
+	}
+	if got := string(second["availability"]); got != "null" {
+		t.Errorf("data[1].availability = %s, esperado null", got)
 	}
 	if _, ok := second["lattes_url"]; ok {
 		t.Errorf("data[1].lattes_url presente, esperado omitido")
@@ -700,6 +730,8 @@ func TestListRouteMatchesRoot(t *testing.T) {
 func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	available := true
 	maxStudents := 2
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+	availabilityTerm := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
 	graph := &fakeGraph{result: domain.Result{
 		Total: 2,
 		Items: []domain.Professor{
@@ -733,7 +765,14 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 				}},
 				Available:   &available,
 				MaxStudents: &maxStudents,
-				LattesURL:   "http://lattes.cnpq.br/1234567890123456",
+				Availability: &domain.Availability{
+					ID:             availabilityID,
+					AcademicTermID: availabilityTerm,
+					Status:         domain.AvailabilityStatusAvailable,
+					Available:      true,
+					ThemeIDs:       []uuid.UUID{testTheme},
+				},
+				LattesURL: "http://lattes.cnpq.br/1234567890123456",
 			},
 			{
 				ID:   testProfessor2,
@@ -775,9 +814,9 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if len(nodesByID) != len(body.Data.Nodes) {
 		t.Fatal("ids de nós duplicados")
 	}
-	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área + 1 tema = 7.
-	if len(body.Data.Nodes) != 7 {
-		t.Fatalf("len(nodes) = %d, esperado 7 (%s)", len(body.Data.Nodes), recorder.Body.String())
+	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área + 1 tema + 1 disponibilidade = 8.
+	if len(body.Data.Nodes) != 8 {
+		t.Fatalf("len(nodes) = %d, esperado 8 (%s)", len(body.Data.Nodes), recorder.Body.String())
 	}
 
 	professor := nodesByID[testProfessor.String()]
@@ -840,9 +879,18 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 		t.Errorf("nó tema label = %q", got)
 	}
 
+	availability := nodesByID[availabilityID.String()]
+	if got := rawString(t, availability, "type"); got != "availability" {
+		t.Errorf("nó availability type = %q", got)
+	}
+	if got := rawString(t, availability, "label"); got != "available" {
+		t.Errorf("nó availability label = %q, esperado status", got)
+	}
+
 	wantEdges := map[string]string{
 		testProfessor.String() + "-" + testOrganizationalUnit.String():     "facultyMemberIn",
 		testProfessor.String() + "-" + testOrganizationalUnitB.String():    "facultyMemberIn",
+		testProfessor.String() + "-" + availabilityID.String():             "hasAvailability",
 		testOrganizationalUnit.String() + "-" + testOrganization.String():  "organizationalUnitOf",
 		testOrganizationalUnitB.String() + "-" + testOrganization.String(): "organizationalUnitOf",
 		testProfessor.String() + "-" + testAreaA.String():                  "hasKnowledgeArea",

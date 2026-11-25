@@ -100,8 +100,12 @@ type Professor struct {
 	OrganizationalUnitID uuid.UUID
 	FullName             string
 	Availabilities       []ProfessorAvailability
-	CreatedAt            time.Time
-	UpdatedAt            *time.Time
+	// Availability carrega as disponibilidades no modelo novo
+	// (status available|unavailable|not_informed + theme_ids), vindas de
+	// registry.professor_availability. É o que alimenta o grafo e o /search.
+	Availability []Availability
+	CreatedAt    time.Time
+	UpdatedAt    *time.Time
 }
 
 type Theme struct {
@@ -123,6 +127,14 @@ type KnowledgeArea struct {
 	Path       string
 	CreatedAt  time.Time
 	UpdatedAt  *time.Time
+}
+
+// KnowledgeAreaPage carrega o resultado paginado da listagem de áreas.
+type KnowledgeAreaPage struct {
+	Items    []KnowledgeArea
+	Total    int
+	Page     int
+	PageSize int
 }
 
 type OrganizationCreate struct {

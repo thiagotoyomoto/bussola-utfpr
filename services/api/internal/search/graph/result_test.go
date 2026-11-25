@@ -195,18 +195,20 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	missing := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-dddddddddddd")
 	themeA := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
 	themeB := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-888888888888")
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
 
 	body := resultsJSON(t,
 		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
 		detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp"),
 		detailsRow(professorA, "Maria Silva", otherUnit, "Campus Curitiba", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng"),
 		sparqlRow{
-			"professor":        uriBinding(entityIRI(entityProfessor, professorA)),
-			"name":             literalBinding("Maria Silva"),
-			"theme":            uriBinding(entityIRI(entityTccTheme, themeA)),
-			"themeTitle":       literalBinding("Busca semântica"),
-			"themeDescription": literalBinding("Pesquisa"),
-			"themeActive":      typedBinding("true", xsdBoolean),
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":              literalBinding("Maria Silva"),
+			"theme":             uriBinding(entityIRI(entityTccTheme, themeA)),
+			"themeTitle":        literalBinding("Busca semântica"),
+			"themeDescription":  literalBinding("Pesquisa"),
+			"themeActive":       typedBinding("true", xsdBoolean),
+			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeA)),
 		},
 		sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
@@ -216,19 +218,22 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 			"themeActive": typedBinding("true", xsdBoolean),
 		},
 		sparqlRow{
-			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
-			"name":        literalBinding("Maria Silva"),
-			"theme":       uriBinding(entityIRI(entityTccTheme, themeB)),
-			"themeTitle":  literalBinding("Tema inativo"),
-			"themeActive": typedBinding("false", xsdBoolean),
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":              literalBinding("Maria Silva"),
+			"theme":             uriBinding(entityIRI(entityTccTheme, themeB)),
+			"themeTitle":        literalBinding("Tema inativo"),
+			"themeActive":       typedBinding("false", xsdBoolean),
+			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeB)),
 		},
 		sparqlRow{
-			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
-			"name":        literalBinding("Maria Silva"),
-			"available":   typedBinding("true", xsdBoolean),
-			"maxStudents": typedBinding("3", xsdInteger),
-			"lattesURL":   literalBinding("http://lattes.cnpq.br/1234567890123456"),
-			"start":       typedBinding("2026-08-03T00:00:00", xsdDate),
+			"professor":    uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":         literalBinding("Maria Silva"),
+			"availability": uriBinding(entityIRI(entityAvailability, availabilityID)),
+			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
+			"available":    typedBinding("true", xsdBoolean),
+			"maxStudents":  typedBinding("3", xsdInteger),
+			"lattesURL":    literalBinding("http://lattes.cnpq.br/1234567890123456"),
+			"start":        typedBinding("2026-08-03T00:00:00", xsdDate),
 		},
 		sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorB)),
@@ -324,6 +329,154 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	}
 }
 
+func TestDecodeDetailsAvailability(t *testing.T) {
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+	themeA := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
+	themeB := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-888888888888")
+
+	body := resultsJSON(t,
+		sparqlRow{
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":              literalBinding("Maria Silva"),
+			"availability":      uriBinding(entityIRI(entityAvailability, availabilityID)),
+			"term":              uriBinding(entityIRI(entityAcademicTerm, term)),
+			"available":         typedBinding("true", xsdBoolean),
+			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeA)),
+		},
+		sparqlRow{
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":              literalBinding("Maria Silva"),
+			"availability":      uriBinding(entityIRI(entityAvailability, availabilityID)),
+			"term":              uriBinding(entityIRI(entityAcademicTerm, term)),
+			"available":         typedBinding("true", xsdBoolean),
+			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeB)),
+		},
+		sparqlRow{
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":              literalBinding("Maria Silva"),
+			"availability":      uriBinding(entityIRI(entityAvailability, availabilityID)),
+			"term":              uriBinding(entityIRI(entityAcademicTerm, term)),
+			"available":         typedBinding("true", xsdBoolean),
+			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeA)),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorB)),
+			"name":      literalBinding("João da Silva"),
+		},
+	)
+
+	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria Silva"}, {ID: professorB, Name: "João da Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("len(items) = %d, esperado 2", len(items))
+	}
+
+	maria := items[0]
+	if maria.Availability == nil {
+		t.Fatal("availability de Maria nula, esperado objeto")
+	}
+	if maria.Availability.ID != availabilityID {
+		t.Fatalf("availability.id = %s, esperado %s", maria.Availability.ID, availabilityID)
+	}
+	if maria.Availability.AcademicTermID != term {
+		t.Fatalf("availability.academic_term_id = %s, esperado %s", maria.Availability.AcademicTermID, term)
+	}
+	if maria.Availability.Status != domain.AvailabilityStatusAvailable || !maria.Availability.Available {
+		t.Fatalf("availability inesperada: %+v", maria.Availability)
+	}
+	if len(maria.Availability.ThemeIDs) != 2 {
+		t.Fatalf("theme_ids = %v, esperado 2 temas sem repetição", maria.Availability.ThemeIDs)
+	}
+	byTheme := map[uuid.UUID]bool{}
+	for _, themeID := range maria.Availability.ThemeIDs {
+		byTheme[themeID] = true
+	}
+	if !byTheme[themeA] || !byTheme[themeB] {
+		t.Fatalf("theme_ids = %v, esperado [%s %s]", maria.Availability.ThemeIDs, themeA, themeB)
+	}
+	if maria.Available == nil || !*maria.Available {
+		t.Fatalf("available derivado = %v, esperado true", maria.Available)
+	}
+
+	if items[1].Availability != nil {
+		t.Fatalf("availability de João = %+v, esperado nil sem registro", items[1].Availability)
+	}
+}
+
+func TestDecodeDetailsAvailabilityUnavailable(t *testing.T) {
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+
+	body := resultsJSON(t, sparqlRow{
+		"professor":    uriBinding(entityIRI(entityProfessor, professorA)),
+		"name":         literalBinding("Maria Silva"),
+		"availability": uriBinding(entityIRI(entityAvailability, availabilityID)),
+		"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
+		"available":    typedBinding("false", xsdBoolean),
+	})
+
+	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	availability := items[0].Availability
+	if availability == nil {
+		t.Fatal("availability nula, esperado objeto")
+	}
+	if availability.Status != domain.AvailabilityStatusUnavailable || availability.Available {
+		t.Fatalf("availability inesperada: %+v", availability)
+	}
+	if len(availability.ThemeIDs) != 0 {
+		t.Fatalf("theme_ids = %v, esperado vazio", availability.ThemeIDs)
+	}
+}
+
+func TestDecodeDetailsFiltersUnlinkedThemes(t *testing.T) {
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+	themeA := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
+	themeB := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-888888888888")
+
+	body := resultsJSON(t,
+		sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":        literalBinding("Maria Silva"),
+			"theme":       uriBinding(entityIRI(entityTccTheme, themeA)),
+			"themeTitle":  literalBinding("Tema ofertado"),
+			"themeActive": typedBinding("true", xsdBoolean),
+		},
+		sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":        literalBinding("Maria Silva"),
+			"theme":       uriBinding(entityIRI(entityTccTheme, themeB)),
+			"themeTitle":  literalBinding("Tema fora da oferta"),
+			"themeActive": typedBinding("true", xsdBoolean),
+		},
+		sparqlRow{
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":              literalBinding("Maria Silva"),
+			"availability":      uriBinding(entityIRI(entityAvailability, availabilityID)),
+			"term":              uriBinding(entityIRI(entityAcademicTerm, term)),
+			"available":         typedBinding("true", xsdBoolean),
+			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeA)),
+		},
+	)
+
+	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("len(items) = %d, esperado 1", len(items))
+	}
+	if len(items[0].Themes) != 1 || items[0].Themes[0].ID != themeA {
+		t.Fatalf("temas = %+v, esperado só o vinculado ao availability", items[0].Themes)
+	}
+	if len(items[0].Availability.ThemeIDs) != 1 || items[0].Availability.ThemeIDs[0] != themeA {
+		t.Fatalf("theme_ids = %v, esperado [%s]", items[0].Availability.ThemeIDs, themeA)
+	}
+}
+
 func TestDecodeDetailsMaxStudentsSemAvailable(t *testing.T) {
 	body := resultsJSON(t, sparqlRow{
 		"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
@@ -375,6 +528,18 @@ func TestDecodeDetailsMalformed(t *testing.T) {
 		{name: "tema inválido", body: resultsJSON(t, sparqlRow{
 			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
 			"theme":     uriBinding("urn:bussola:professor:" + areaA.String()),
+		})},
+		{name: "disponibilidade inválida", body: resultsJSON(t, sparqlRow{
+			"professor":    uriBinding(entityIRI(entityProfessor, professorA)),
+			"availability": uriBinding("urn:bussola:professor:" + professorA.String()),
+		})},
+		{name: "período da disponibilidade inválido", body: resultsJSON(t, sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"term":      uriBinding("urn:bussola:professor:" + professorA.String()),
+		})},
+		{name: "tema da disponibilidade inválido", body: resultsJSON(t, sparqlRow{
+			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
+			"availabilityTheme": uriBinding("urn:bussola:professor:" + areaA.String()),
 		})},
 		{name: "tema ativo inválido", body: resultsJSON(t, sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),

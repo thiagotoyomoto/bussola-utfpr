@@ -3,6 +3,7 @@ package graph
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -132,6 +133,9 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 	seenOrganizations := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	seenAreas := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	seenThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
+	seenAvailabilityThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
+	availabilityIDs := make(map[uuid.UUID]uuid.UUID, len(order))
+	availabilityTerms := make(map[uuid.UUID]uuid.UUID, len(order))
 
 	for _, row := range rows {
 		rawProfessor, ok := bindingValue(row, "professor")
@@ -150,6 +154,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			seenOrganizations[id] = make(map[uuid.UUID]struct{})
 			seenAreas[id] = make(map[uuid.UUID]struct{})
 			seenThemes[id] = make(map[uuid.UUID]struct{})
+			seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
 		}
 		if professor.Name == "" {
 			if name, ok := bindingValue(row, "name"); ok {
@@ -225,6 +230,33 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			professor.Available = &available
 		}
 
+		if rawAvailability, ok := bindingValue(row, "availability"); ok {
+			availabilityID, err := parseEntityIRI(rawAvailability, entityAvailability)
+			if err != nil {
+				return nil, malformedResult("IRI de disponibilidade inválido %q: %v", rawAvailability, err)
+			}
+			availabilityIDs[id] = availabilityID
+		}
+
+		if rawTerm, ok := bindingValue(row, "term"); ok {
+			termID, err := parseEntityIRI(rawTerm, entityAcademicTerm)
+			if err != nil {
+				return nil, malformedResult("IRI de período inválido %q: %v", rawTerm, err)
+			}
+			availabilityTerms[id] = termID
+		}
+
+		if rawAvailabilityTheme, ok := bindingValue(row, "availabilityTheme"); ok {
+			themeID, err := parseEntityIRI(rawAvailabilityTheme, entityTccTheme)
+			if err != nil {
+				return nil, malformedResult("IRI de tema da disponibilidade inválido %q: %v", rawAvailabilityTheme, err)
+			}
+			if seenAvailabilityThemes[id] == nil {
+				seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
+			}
+			seenAvailabilityThemes[id][themeID] = struct{}{}
+		}
+
 		if rawMaxStudents, ok := bindingValue(row, "maxStudents"); ok && professor.Available != nil {
 			maxStudents, err := strconv.Atoi(strings.TrimSpace(rawMaxStudents))
 			if err != nil {
@@ -255,6 +287,44 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 		if professor.Name == "" {
 			professor.Name = expected.Name
 		}
+		if professor.Available != nil {
+			availability := &domain.Availability{
+				Available: *professor.Available,
+				ThemeIDs:  []uuid.UUID{},
+			}
+			if *professor.Available {
+				availability.Status = domain.AvailabilityStatusAvailable
+			} else {
+				availability.Status = domain.AvailabilityStatusUnavailable
+			}
+			if availabilityID, ok := availabilityIDs[expected.ID]; ok {
+				availability.ID = availabilityID
+			}
+			if termID, ok := availabilityTerms[expected.ID]; ok {
+				availability.AcademicTermID = termID
+			}
+			for themeID := range seenAvailabilityThemes[expected.ID] {
+				availability.ThemeIDs = append(availability.ThemeIDs, themeID)
+			}
+			sort.Slice(availability.ThemeIDs, func(i, j int) bool {
+				return availability.ThemeIDs[i].String() < availability.ThemeIDs[j].String()
+			})
+			professor.Availability = availability
+		}
+		// Só expõe os temas vinculados ao availability do período de
+		// exibição (?availabilityTheme); temas fora do registro atual não
+		// aparecem nem no /list nem no /graph.
+		linked := seenAvailabilityThemes[expected.ID]
+		if linked == nil {
+			linked = map[uuid.UUID]struct{}{}
+		}
+		filtered := make([]domain.Theme, 0, len(professor.Themes))
+		for _, theme := range professor.Themes {
+			if _, ok := linked[theme.ID]; ok {
+				filtered = append(filtered, theme)
+			}
+		}
+		professor.Themes = filtered
 		items = append(items, *professor)
 	}
 	return items, nil

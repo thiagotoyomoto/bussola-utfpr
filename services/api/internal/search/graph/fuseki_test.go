@@ -16,6 +16,9 @@ import (
 )
 
 func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
+	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+	mariaTheme := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
+
 	fake := &fakeFuseki{
 		t:           t,
 		requireAuth: true,
@@ -42,9 +45,14 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	maria1["maxStudents"] = typedBinding("3", xsdInteger)
 	maria1["lattesURL"] = literalBinding("http://lattes.cnpq.br/1234567890123456")
 	maria1["organizationAbbreviation"] = literalBinding("DAINF")
+	maria1["availability"] = uriBinding(entityIRI(entityAvailability, availabilityID))
+	maria1["term"] = uriBinding(entityIRI(entityAcademicTerm, term))
+	maria1["availabilityTheme"] = uriBinding(entityIRI(entityTccTheme, mariaTheme))
 	maria2 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp")
 	maria2["available"] = typedBinding("true", xsdBoolean)
 	maria2["maxStudents"] = typedBinding("3", xsdInteger)
+	maria2["availability"] = uriBinding(entityIRI(entityAvailability, availabilityID))
+	maria2["term"] = uriBinding(entityIRI(entityAcademicTerm, term))
 	joaoRow := detailsRow(professorB, "João da Silva", uuid.Nil, "", uuid.Nil, "", uuid.Nil, "", "")
 	fake.details = []sparqlRow{maria1, maria2, joaoRow}
 
@@ -89,6 +97,18 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	if maria.Available == nil || !*maria.Available || maria.MaxStudents == nil || *maria.MaxStudents != 3 {
 		t.Fatalf("disponibilidade de Maria inesperada: %+v", maria)
 	}
+	if maria.Availability == nil {
+		t.Fatalf("availability de Maria nula: %+v", maria)
+	}
+	if maria.Availability.ID != availabilityID || maria.Availability.AcademicTermID != term {
+		t.Fatalf("availability de Maria inesperada: %+v", maria.Availability)
+	}
+	if maria.Availability.Status != domain.AvailabilityStatusAvailable || !maria.Availability.Available {
+		t.Fatalf("status de Maria inesperado: %+v", maria.Availability)
+	}
+	if len(maria.Availability.ThemeIDs) != 1 || maria.Availability.ThemeIDs[0] != mariaTheme {
+		t.Fatalf("theme_ids de Maria inesperados: %+v", maria.Availability)
+	}
 	if maria.LattesURL != "http://lattes.cnpq.br/1234567890123456" {
 		t.Fatalf("lattesURL = %q", maria.LattesURL)
 	}
@@ -103,7 +123,7 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 		t.Fatalf("quantidade de consultas = %d, esperado 3 (sem resolução de período): %v", len(queries), queries)
 	}
 	for _, query := range queries {
-		if strings.Contains(query, "?start <=") || strings.Contains(query, "ORDER BY DESC(?academicYear)") {
+		if strings.Contains(query, "?start <=") || strings.Contains(query, "ORDER BY DESC(?end)") {
 			t.Fatalf("override deveria evitar consultas de período:\n%s", query)
 		}
 		if !strings.Contains(query, entityIRI(entityAcademicTerm, term)) {
@@ -123,14 +143,14 @@ func TestFusekiResolvesCurrentTermsWithInjectedClock(t *testing.T) {
 		t: t,
 		current: []sparqlRow{
 			{
-				"term":         uriBinding(entityIRI(entityAcademicTerm, displayTerm)),
-				"academicYear": typedBinding("2026", xsdInteger),
-				"termNumber":   typedBinding("2", xsdInteger),
+				"term":  uriBinding(entityIRI(entityAcademicTerm, displayTerm)),
+				"start": typedBinding("2026-08-03T00:00:00Z", xsdDate),
+				"end":   typedBinding("2026-12-12T00:00:00Z", xsdDate),
 			},
 			{
-				"term":         uriBinding(entityIRI(entityAcademicTerm, otherTerm)),
-				"academicYear": typedBinding("2026", xsdInteger),
-				"termNumber":   typedBinding("1", xsdInteger),
+				"term":  uriBinding(entityIRI(entityAcademicTerm, otherTerm)),
+				"start": typedBinding("2026-03-02T00:00:00Z", xsdDate),
+				"end":   typedBinding("2026-07-10T00:00:00Z", xsdDate),
 			},
 		},
 		total: []sparqlRow{{"total": typedBinding("1", xsdInteger)}},
@@ -169,7 +189,7 @@ func TestFusekiResolvesCurrentTermsWithInjectedClock(t *testing.T) {
 	if !strings.Contains(queries[0], `"2026-11-08T12:00:00Z"^^xsd:dateTime`) {
 		t.Fatalf("consulta de período não usou o relógio injetado:\n%s", queries[0])
 	}
-	if strings.Contains(strings.Join(queries, "\n"), "ORDER BY DESC(?academicYear)") {
+	if strings.Contains(strings.Join(queries, "\n"), "ORDER BY DESC(?end)") {
 		t.Fatalf("fallback para o período mais recente não deveria ser consultado")
 	}
 	for _, query := range queries[1:] {
@@ -191,9 +211,9 @@ func TestFusekiFallsBackToLatestTerm(t *testing.T) {
 	fake := &fakeFuseki{
 		t: t,
 		latest: []sparqlRow{{
-			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
-			"academicYear": typedBinding("2026", xsdInteger),
-			"termNumber":   typedBinding("2", xsdInteger),
+			"term":  uriBinding(entityIRI(entityAcademicTerm, term)),
+			"start": typedBinding("2026-08-03T00:00:00Z", xsdDate),
+			"end":   typedBinding("2026-12-12T00:00:00Z", xsdDate),
 		}},
 		total: []sparqlRow{{"total": typedBinding("0", xsdInteger)}},
 	}
@@ -217,7 +237,7 @@ func TestFusekiFallsBackToLatestTerm(t *testing.T) {
 	if len(queries) != 3 {
 		t.Fatalf("quantidade de consultas = %d, esperado 3: %v", len(queries), queries)
 	}
-	if !strings.Contains(queries[1], "ORDER BY DESC(?academicYear)") {
+	if !strings.Contains(queries[1], "ORDER BY DESC(?end)") {
 		t.Fatalf("consulta de fallback não executada:\n%s", queries[1])
 	}
 	if !strings.Contains(queries[2], entityIRI(entityAcademicTerm, term)) {
@@ -269,8 +289,8 @@ func TestFusekiWithoutTermsInGraph(t *testing.T) {
 			if result.Total != 1 || len(result.Items) != 1 {
 				t.Fatalf("resultado inesperado: %+v", result)
 			}
-			if result.Items[0].Available != nil || result.Items[0].MaxStudents != nil {
-				t.Fatalf("sem período, available e max_students deveriam ser nulos: %+v", result.Items[0])
+			if result.Items[0].Available != nil || result.Items[0].MaxStudents != nil || result.Items[0].Availability != nil {
+				t.Fatalf("sem período, available/max_students/availability deveriam ser nulos: %+v", result.Items[0])
 			}
 
 			queries := fake.recordedQueries()
@@ -549,7 +569,7 @@ func (f *fakeFuseki) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.Contains(query, "?start <="):
 		rows = f.current
-	case strings.Contains(query, "ORDER BY DESC(?academicYear)"):
+	case strings.Contains(query, "ORDER BY DESC(?end)"):
 		rows = f.latest
 	case strings.Contains(query, "COUNT(DISTINCT ?professor)"):
 		rows = f.total
