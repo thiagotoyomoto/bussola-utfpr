@@ -47,6 +47,7 @@ type fakeService struct {
 	availability            *domain.Availability
 	courses                 []domain.Course
 	course                  *domain.Course
+	knowledgeAreas          domain.KnowledgeAreaPage
 
 	createOrganizationInput domain.OrganizationCreate
 	updateOrganizationPatch domain.OrganizationPatch
@@ -135,7 +136,7 @@ func (f *fakeService) DeleteOrganizationalUnitType(_ context.Context, organizati
 	return f.err
 }
 
-func (f *fakeService) ListOrganizationalUnits(_ context.Context, id uuid.UUID) ([]domain.OrganizationalUnit, error) {
+func (f *fakeService) ListOrganizationalUnits(_ context.Context, id uuid.UUID, _ string) ([]domain.OrganizationalUnit, error) {
 	f.gotOrganizationID = id
 	return f.organizationalUnits, f.err
 }
@@ -260,6 +261,23 @@ func (f *fakeService) DeleteCourse(_ context.Context, organizationID, unitID, co
 	f.gotOrganizationalUnitID = unitID
 	f.gotCourseID = courseID
 	return f.err
+}
+
+func (f *fakeService) ListKnowledgeAreas(_ context.Context, page, pageSize int, _ string) (domain.KnowledgeAreaPage, error) {
+	if f.err != nil {
+		return domain.KnowledgeAreaPage{}, f.err
+	}
+	if f.knowledgeAreas.Items == nil {
+		return domain.KnowledgeAreaPage{
+			Items:    []domain.KnowledgeArea{},
+			Total:    0,
+			Page:     page,
+			PageSize: pageSize,
+		}, nil
+	}
+	f.knowledgeAreas.Page = page
+	f.knowledgeAreas.PageSize = pageSize
+	return f.knowledgeAreas, nil
 }
 
 func newTestMux(svc Service) http.Handler {
@@ -756,6 +774,7 @@ func TestOrganizationalUnitTypeErrors(t *testing.T) {
 }
 
 func TestProfessorRoutes(t *testing.T) {
+	availabilityItemID := uuid.MustParse("018f0a2b-0000-7000-8000-000000000009")
 	svc := &fakeService{
 		professor: &domain.Professor{
 			ID: professorID, OrganizationalUnitID: organizationalUnitID, FullName: "Ada Lovelace",
@@ -764,6 +783,18 @@ func TestProfessorRoutes(t *testing.T) {
 				Available:      true,
 				MaxStudents:    2,
 				Notes:          "TCC 1",
+			}},
+			Availability: []domain.Availability{{
+				ID:             availabilityItemID,
+				ProfessorID:    professorID,
+				AcademicTermID: academicTermID,
+				AcademicTerm: domain.AcademicTerm{
+					ID:             academicTermID,
+					OrganizationID: organizationID,
+					Name:           "2026/2",
+				},
+				Status:   domain.AvailabilityStatusAvailable,
+				ThemeIDs: []uuid.UUID{themeID},
 			}},
 			CreatedAt: now,
 		},
@@ -794,6 +825,18 @@ func TestProfessorRoutes(t *testing.T) {
 	}
 	if professor.OrganizationalUnitID != organizationalUnitID.String() {
 		t.Fatalf("organizational_unit_id = %q", professor.OrganizationalUnitID)
+	}
+	if len(professor.Availability) != 1 {
+		t.Fatalf("availability = %+v, esperado 1 item", professor.Availability)
+	}
+	availabilityItem := professor.Availability[0]
+	if availabilityItem.ID != availabilityItemID.String() ||
+		availabilityItem.AcademicTerm.ID != academicTermID.String() ||
+		availabilityItem.AcademicTerm.Name != "2026/2" ||
+		availabilityItem.Status != string(domain.AvailabilityStatusAvailable) ||
+		len(availabilityItem.ThemeIDs) != 1 ||
+		availabilityItem.ThemeIDs[0] != themeID {
+		t.Fatalf("availability = %+v", availabilityItem)
 	}
 
 	rec = httptest.NewRecorder()

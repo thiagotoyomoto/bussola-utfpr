@@ -101,6 +101,13 @@ Content-Type: application/json; charset=utf-8
       ],
       "available": true,
       "max_students": 3,
+      "availability": {
+        "id": "018f4f2a-3c1b-7d2e-9a4f-555555555555",
+        "academic_term_id": "018f4f2a-3c1b-7d2e-9a4f-333333333333",
+        "status": "available",
+        "available": true,
+        "theme_ids": ["018f4f2a-3c1b-7d2e-9a4f-777777777777"]
+      },
       "lattes_url": "http://lattes.cnpq.br/1234567890123456"
     }
   ]
@@ -116,10 +123,22 @@ Campos:
   de disponibilidade no período considerado — por exemplo, um professor
   retornado por `available=false` que nunca registrou disponibilidade.
 - `max_students`: `null` quando não há disponibilidade registrada.
+- `availability`: objeto com o registro do período de exibição (`id` do
+  `urn:bussola:availability:<uuid>`, `academic_term_id`, `status` em
+  `available|unavailable` derivado de `bussola:isAvailable`, `available` e
+  `theme_ids` vinculados ao registro) ou `null` sem registro. `status`
+  `unavailable` cobre tanto o indisponível explícito quanto o `not_informed`
+  do cadastro, que o grafo materializa como `false`.
 - `organizations`: lista para suportar mais de um vínculo; cada item traz a
   unidade (`id`/`name`) e a organização raiz
   (`institution_id`/`institution_name`).
-- `knowledge_areas`: todas as áreas vinculadas ao professor no grafo.
+- `knowledge_areas`: áreas vinculadas ao professor. Com filtro `knowledge_area`,
+  só as áreas selecionadas e suas descendentes (mesma semântica do filtro);
+  áreas de outros ramos nem são buscadas. Sem filtro, todas as áreas do
+  professor. Os ancestrais aparecem como nós no grafo de filtros (`/graph`).
+- `themes`: só os temas de TCC vinculados ao `availability` do período de
+  exibição (`theme_ids` do registro). Temas do professor fora do registro
+  atual não são retornados; sem registro, a lista é `[]`.
 - `lattes_url`: opcional; omitido quando não existe no grafo.
 
 Ordenação: nome normalizado ascendente (`bussola:normalizedName`, com fallback
@@ -151,8 +170,8 @@ Mesmos `metadata` e filtros/paginação do `/list`; muda só o `data`:
 
 Regras:
 
-- Nós: `professor` (`id`, `type`, `label` com o nome completo), `organizational_unit` (`id`, `type`, `label` com o acrônimo, ex. `DAINF`, com fallback para o nome), `organization` (`id`, `type`, `label`), `knowledge_area` (`id`, `type`, `label`). O acrônimo vem de `vivo:abbreviation`, materializado pelo graph-writer a partir do cadastro (a reconciliação converge os dados existentes). Nós não carregam FKs nem campos redundantes; as relações vão nas arestas.
-- Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`).
+- Nós: `professor` (`id`, `type`, `label` com o nome completo), `organizational_unit` (`id`, `type`, `label` com o acrônimo, ex. `DAINF`, com fallback para o nome), `organization` (`id`, `type`, `label`), `knowledge_area` (`id`, `type`, `label`), `tcc_theme` (`id`, `type`, `label` com o título) e `availability` (`id` do registro, `type`, `label` com o status `available|unavailable`). O acrônimo vem de `vivo:abbreviation`, materializado pelo graph-writer a partir do cadastro (a reconciliação converge os dados existentes). Nós não carregam FKs nem campos redundantes; as relações vão nas arestas.
+- Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`), professor→tema (`subject`, `dcterms:subject`) e professor→disponibilidade (`hasAvailability`, `vivo:relatedBy`). O objeto completo da disponibilidade (período e temas) está no `/list`.
 - Tudo que aparece nos filtros também aparece no grafo: cada `knowledge_area`, `organization` e `organizational_unit` filtrado vira um nó (com `label`/`name`/`path`/`abbreviation` resolvidos no Fuseki; sem `label` usa o próprio ID), mesmo sem resultados na página. Vínculos verificados no grafo ligam o resultado ao filtro: área da página→área selecionada (`broader`, `skos:broader`) e unidade da página→organização/unidade selecionada (`organizationalUnitOf`). Auto-vínculos são omitidos (o nó já está ligado por outra aresta).
 - Ancestrais de áreas: cada área da página tem seus ancestrais `skos:broader` incluídos como nós `knowledge_area`, com arestas diretas `broader` para o pai (`Computação` acima de `Sistemas de Informação`, e assim por diante até a raiz). Nós da página não são duplicados.
 - Listas sempre presentes; `[]` quando vazio (nunca `null`/`404`).
@@ -229,8 +248,8 @@ mesmo segredo em duas variáveis. O `.env.example` traz um valor de exemplo
 `SEARCH_ACADEMIC_TERM` (UUID de `urn:bussola:academic-term:<uuid>`) sobrepõe a
 resolução automática do período letivo. Sem override, o adapter usa o(s)
 período(s) vigente(s) — comparando o instante atual com
-`vivo:start`/`vivo:end` — e, se não houver nenhum, o período mais recente por
-`bussola:academicYear` e `bussola:termNumber`. A consulta usa um literal
+`vivo:start`/`vivo:end` — e, se não houver nenhum, o período com `vivo:end`
+mais recente. A consulta usa um literal
 `xsd:dateTime` derivado de um relógio injetável, não `NOW()`.
 
 ## Contrato do grafo
@@ -257,7 +276,9 @@ A hierarquia organizacional usa `bussola:organizationalUnitOf` (filho → pai) e
 hierarquia de áreas usa `skos:broader` e é percorrida com
 `skos:broader* ?areaSelecionada`: a área selecionada inclui suas descendentes.
 A disponibilidade usa `bussola:AdvisingAvailability`,
-`bussola:forAcademicTerm`, `bussola:isAvailable` e `bussola:maxStudents`.
+`bussola:forAcademicTerm`, `bussola:isAvailable` e `bussola:maxStudents`; os
+detalhes trazem `?availability` (IRI do registro), `?term` (período de
+exibição) e `?availabilityTheme` (temas via `dcterms:subject` do registro).
 
 Estratégia de consulta (até quatro idas ao Fuseki):
 

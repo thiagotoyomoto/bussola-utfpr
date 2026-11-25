@@ -121,7 +121,7 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `GET` | `/registry/v1/organization/{organization_id}/organizational-unit-type` | Lista o catálogo de tipos |
 | `POST` | `/registry/v1/organization/{organization_id}/organizational-unit-type` | Cria um tipo |
 | `DELETE` | `/registry/v1/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}` | Remove um tipo (soft delete) |
-| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit` | Lista unidades organizacionais |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit?q=` | Lista unidades; `q` filtra por nome ou sigla |
 | `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Busca uma unidade |
 | `POST` | `/registry/v1/organization/{organization_id}/organizational-unit` | Cria uma unidade |
 | `PATCH` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Atualiza uma unidade |
@@ -142,6 +142,17 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `POST` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Cria um curso |
 | `PATCH` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Atualiza um curso |
 | `DELETE` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Remove um curso (soft delete) |
+| `GET` | `/registry/v1/knowledge-area?q=&page=&page_size=` | Lista áreas; `q` filtra por texto ou caminho `grande-area/area/...` |
+
+### Áreas de conhecimento
+
+`GET /registry/v1/knowledge-area` aceita `q` opcional (máx. 100
+caracteres, não repetível): texto livre ou caminho hierárquico parcial
+(`ciencias-exatas-e-da-terra/ciencia-da-computacao`). A busca é
+insensível a caixa e acentos, usa `pg_trgm` (`name`, `name_normalized`,
+`path`) e ordena exato → descendentes → prefixo. Sem `q`, lista tudo
+ordenado por `path`. `page`/`page_size` seguem as mesmas regras das
+demais listagens.
 
 ### Organizações
 
@@ -325,6 +336,11 @@ Regras do contrato:
 - O `PATCH` desta entrega altera apenas `name`. `type_id` e `parent_id` são
   imutáveis depois da criação e não há endpoint para mover uma unidade na
   hierarquia.
+- `GET .../organizational-unit` aceita `q` opcional (máx. 100 caracteres,
+  não repetível): filtra por **nome ou sigla**, insensível a caixa e
+  acentos (`dainf` casa `DAINF`, `informatica` casa `Informática`), via
+  `pg_trgm`. Ordena sigla exata → nome exato → prefixos → resto; sem `q`,
+  lista tudo ordenado por `name`.
 
 ### Períodos letivos (`AcademicTerm`)
 
@@ -368,13 +384,21 @@ Exemplo de criação:
 ```
 
 A requisição e a resposta usam `organizational_unit_id`.
-`POST /registry/v1/professor` cria o professor e enfileira, na mesma
-transação, uma requisição `identity` em `lattes.lattes_request` (`pending`) com
-`professor_id`, `full_name` e `institution` (nome da organização da unidade),
-para que o worker do Lattes resolva o currículo sem etapa manual.
+`POST /registry/v1/professor` cria o professor e, na mesma transação, grava um
+pedido `identity` no `registry.outbox` (`aggregate_type
+lattes_identity_request`, `type LattesIdentityRequested`) com `professor_id`,
+`full_name` e `institution` (nome da organização da unidade). O Conduit publica
+a linha no exchange `cdc` (routing key
+`bussola.registry.lattes_identity_request`) e o consumer do Lattes resolve o
+currículo sem etapa manual.
 A disponibilidade é única por par **professor + período letivo**,
 permitindo manter o histórico por semestre. A resposta do professor expõe
-`availabilities` como lista. Para criar ou atualizar uma disponibilidade, envie
+`availability` como lista no modelo novo (`id`, `academic_term` com o objeto
+do período — `id`, `name`, `starts_on`, `ends_on`, sem `organization_id` —,
+`status` em `available|unavailable|not_informed`, `theme_ids`, vinda de
+`professor_availability`) — o mesmo que alimenta o grafo e o `/search`.
+`professor_id` não aparece na resposta (já está no path). `availability` é `[]` quando o professor não tem registros. Para criar ou
+atualizar uma disponibilidade, envie
 o `academic_term_id` correspondente no `PATCH /registry/v1/professor/{professor_id}`;
 `academic_term_id` é obrigatório dentro de `availability` e `max_students` não
 pode ser negativo quando informado.

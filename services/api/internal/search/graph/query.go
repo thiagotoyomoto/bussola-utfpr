@@ -20,6 +20,7 @@ const (
 	entityOrganizationalUnit = "organizational-unit"
 	entityKnowledgeArea      = "knowledge-area"
 	entityAcademicTerm       = "academic-term"
+	entityAvailability       = "availability"
 	entityTccTheme           = "tcc-theme"
 )
 
@@ -50,12 +51,6 @@ const organizationDetailsBlock = `OPTIONAL {
     }
 }`
 
-const knowledgeAreaDetailsBlock = `OPTIONAL {
-    ?professor bussola:hasKnowledgeArea ?area .
-    OPTIONAL { ?area skos:prefLabel ?areaName . }
-    OPTIONAL { ?area skos:notation ?areaPath . }
-}`
-
 const themeDetailsBlock = `OPTIONAL {
     ?professor dcterms:subject ?theme .
     ?theme a bussola:TccTheme ;
@@ -66,7 +61,31 @@ const themeDetailsBlock = `OPTIONAL {
 
 const lattesDetailsBlock = `OPTIONAL { ?professor bussola:lattesURL ?lattesURL . }`
 
-const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?available ?maxStudents ?lattesURL`
+// knowledgeAreaDetailsBlock lista as áreas do professor. Com filtro de
+// knowledge_area, restringe às áreas selecionadas e suas descendentes
+// (?area skos:broader* ?selectedArea, a mesma semântica do filtro): áreas de
+// outros ramos nem são buscadas. Os ancestrais continuam disponíveis via
+// FilterAreaAncestorsQuery. Sem filtro, traz todas as áreas do professor.
+func knowledgeAreaDetailsBlock(selected []uuid.UUID) string {
+	var filter strings.Builder
+	if len(selected) > 0 {
+		filter.WriteString("    VALUES ?selectedArea {\n")
+		for _, area := range selected {
+			filter.WriteString("        <")
+			filter.WriteString(entityIRI(entityKnowledgeArea, area))
+			filter.WriteString(">\n")
+		}
+		filter.WriteString("    }\n")
+		filter.WriteString("    ?area skos:broader* ?selectedArea .\n")
+	}
+	return `OPTIONAL {
+    ?professor bussola:hasKnowledgeArea ?area .
+` + filter.String() + `    OPTIONAL { ?area skos:prefLabel ?areaName . }
+    OPTIONAL { ?area skos:notation ?areaPath . }
+}`
+}
+
+const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?availability ?term ?available ?maxStudents ?availabilityTheme ?lattesURL`
 
 type QueryBuilder struct {
 	graph string
@@ -142,7 +161,7 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 	)
 }
 
-func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UUID) string {
+func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UUID, selectedAreas []uuid.UUID) string {
 	var builder strings.Builder
 	builder.WriteString(detailsSelect)
 	builder.WriteString("\nWHERE {\n")
@@ -160,7 +179,7 @@ func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UU
 	blocks := []string{
 		professorDetailsBlock,
 		organizationDetailsBlock,
-		knowledgeAreaDetailsBlock,
+		knowledgeAreaDetailsBlock(selectedAreas),
 		themeDetailsBlock,
 	}
 	if displayTerm != nil && *displayTerm != uuid.Nil {
@@ -407,6 +426,10 @@ func availabilityDetailsBlock(term uuid.UUID) string {
 		"                  bussola:isAvailable ?available ;",
 		"                  bussola:forAcademicTerm ?term .",
 		"    OPTIONAL { ?availability bussola:maxStudents ?maxStudents . }",
+		"    OPTIONAL {",
+		"        ?availability dcterms:subject ?availabilityTheme .",
+		"        ?availabilityTheme a bussola:TccTheme .",
+		"    }",
 		"}",
 	}, "\n")
 }

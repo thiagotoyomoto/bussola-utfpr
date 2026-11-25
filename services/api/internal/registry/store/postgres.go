@@ -3,8 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"br.edu.utfpr.bussola/api/internal/graph_events"
+	lattesdomain "br.edu.utfpr.bussola/api/internal/lattes/domain"
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 	idgen "br.edu.utfpr.bussola/api/internal/shared/id"
 )
@@ -553,15 +556,54 @@ const organizationalUnitSelect = `
 	  FROM registry."organizational_unit" u
 	  JOIN registry."organizational_unit_type" t ON t.id = u.type_id`
 
-func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnit, error) {
+func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, query string) ([]domain.OrganizationalUnit, error) {
 	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
-	rows, err := s.pool.Query(ctx, organizationalUnitSelect+`
+	if query == "" {
+		rows, err := s.pool.Query(ctx, organizationalUnitSelect+`
 		 WHERE u.organization_id = $1
 		   AND u.deleted_at IS NULL
 		 ORDER BY u.name, u.created_at`, organizationID)
+		if err != nil {
+			return nil, fmt.Errorf("registry: list organizational units: %w", err)
+		}
+		defer rows.Close()
+
+		units := make([]domain.OrganizationalUnit, 0)
+		for rows.Next() {
+			unit, err := scanOrganizationalUnit(rows)
+			if err != nil {
+				return nil, fmt.Errorf("registry: scan organizational unit: %w", err)
+			}
+			units = append(units, unit)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("registry: iterate organizational units: %w", err)
+		}
+		return units, nil
+	}
+
+	// Busca insensível a caixa e acentos via registry.normalized_search
+	// (lower + unaccent, com índices trigram). A query chega com trim
+	// aplicado; curingas do LIKE são escapados aqui.
+	escaped := escapeLikePattern(query)
+
+	rows, err := s.pool.Query(ctx, organizationalUnitSelect+`
+		 WHERE u.organization_id = $1
+		   AND u.deleted_at IS NULL
+		   AND (registry.normalized_search(u.name) LIKE '%' || registry.normalized_search($2) || '%' ESCAPE '\'
+		     OR registry.normalized_search(u.acronym) LIKE '%' || registry.normalized_search($2) || '%' ESCAPE '\')
+		 ORDER BY
+		   CASE
+		     WHEN registry.normalized_search(u.acronym) = registry.normalized_search($2) THEN 0
+		     WHEN registry.normalized_search(u.name) = registry.normalized_search($2) THEN 1
+		     WHEN registry.normalized_search(u.acronym) LIKE registry.normalized_search($2) || '%' ESCAPE '\' THEN 2
+		     WHEN registry.normalized_search(u.name) LIKE registry.normalized_search($2) || '%' ESCAPE '\' THEN 3
+		     ELSE 4
+		   END,
+		   u.name, u.created_at`, organizationID, escaped)
 	if err != nil {
 		return nil, fmt.Errorf("registry: list organizational units: %w", err)
 	}
@@ -802,6 +844,9 @@ func (s *Postgres) ListProfessors(ctx context.Context) ([]domain.Professor, erro
 		for i := range professors {
 			professors[i].Availabilities = availabilities[professors[i].ID]
 		}
+		if err := s.attachAvailabilities(ctx, professors); err != nil {
+			return nil, err
+		}
 	}
 	return professors, nil
 }
@@ -822,7 +867,11 @@ func (s *Postgres) GetProfessor(ctx context.Context, id uuid.UUID) (*domain.Prof
 		return nil, err
 	}
 	professor.Availabilities = availabilities[id]
-	return &professor, nil
+	professors := []domain.Professor{professor}
+	if err := s.attachAvailabilities(ctx, professors); err != nil {
+		return nil, err
+	}
+	return &professors[0], nil
 }
 
 func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCreate) (*domain.Professor, error) {
@@ -877,14 +926,26 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 		return nil, err
 	}
 
+	// A busca no Lattes é disparada pela fila do RabbitMQ via outbox, na
+	// mesma transação: o Conduit publica a linha no exchange `cdc` (routing
+	// key bussola.registry.lattes_identity_request) e o consumer do Lattes
+	// resolve a identidade sem etapa manual.
+	identityPayload, err := json.Marshal(lattesdomain.IdentityRequest{
+		ProfessorID: professor.ID,
+		FullName:    professor.FullName,
+		Institution: institutionName,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("registry: marshal lattes identity request: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)
-		VALUES ($1, 'identity', jsonb_build_object(
-		    'professor_id', $2::text,
-		    'full_name', $3::text,
-		    'institution', $4::text
-		), 'pending', NULL, now())`,
-		s.newID(), professor.ID.String(), professor.FullName, institutionName,
+		INSERT INTO registry.outbox (id, aggregate_type, aggregate_id, type, payload)
+		VALUES ($1, $2, $3, $4, $5)`,
+		s.newID(),
+		lattesdomain.OutboxAggregateIdentityRequest,
+		professor.ID.String(),
+		lattesdomain.OutboxTypeIdentityRequested,
+		identityPayload,
 	); err != nil {
 		return nil, fmt.Errorf("registry: enqueue lattes identity: %w", err)
 	}
@@ -957,20 +1018,7 @@ func (s *Postgres) UpdateProfessor(ctx context.Context, id uuid.UUID, patch doma
 		if err := ensureAcademicTerm(ctx, tx, *patch.Availability.AcademicTermID); err != nil {
 			return nil, err
 		}
-		stored, err := upsertAvailability(ctx, tx, s.newID(), id, patch.Availability)
-		if err != nil {
-			return nil, err
-		}
-
-		availabilityEvent, err := graph_events.NewProfessorAvailabilityEvent(
-			graph_events.ProfessorAvailabilityUpdated,
-			stored.eventData(),
-			eventTime(stored.CreatedAt, stored.UpdatedAt),
-		)
-		if err != nil {
-			return nil, fmt.Errorf("registry: update availability event: %w", err)
-		}
-		if err := s.publishEvent(ctx, tx, availabilityEvent); err != nil {
+		if _, err := upsertAvailability(ctx, tx, s.newID(), id, patch.Availability); err != nil {
 			return nil, err
 		}
 	}
@@ -1136,8 +1184,12 @@ func (s *Postgres) UpdateTheme(ctx context.Context, professorID, themeID uuid.UU
 }
 
 const availabilitySelect = `
-	SELECT id, professor_id, academic_term_id, status, theme_ids, created_at, updated_at
-	  FROM registry."professor_availability"`
+	SELECT a.id, a.professor_id, a.academic_term_id, a.status, a.theme_ids, a.created_at, a.updated_at,
+	       t.id AS term_id, t.organization_id AS term_organization_id, t.name AS term_name,
+	       t.starts_on AS term_starts_on, t.ends_on AS term_ends_on,
+	       t.created_at AS term_created_at, t.updated_at AS term_updated_at
+	  FROM registry."professor_availability" a
+	  JOIN registry."academic_term" t ON t.id = a.academic_term_id`
 
 func (s *Postgres) ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]domain.Availability, error) {
 	if err := ensureProfessor(ctx, s.pool, professorID); err != nil {
@@ -1145,9 +1197,9 @@ func (s *Postgres) ListAvailabilities(ctx context.Context, professorID uuid.UUID
 	}
 
 	rows, err := s.pool.Query(ctx, availabilitySelect+`
-		 WHERE professor_id = $1
-		   AND deleted_at IS NULL
-		 ORDER BY created_at, id`, professorID)
+		 WHERE a.professor_id = $1
+		   AND a.deleted_at IS NULL
+		 ORDER BY a.created_at, a.id`, professorID)
 	if err != nil {
 		return nil, fmt.Errorf("registry: list availabilities: %w", err)
 	}
@@ -1169,9 +1221,9 @@ func (s *Postgres) ListAvailabilities(ctx context.Context, professorID uuid.UUID
 
 func (s *Postgres) GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*domain.Availability, error) {
 	item, err := scanAvailability(s.pool.QueryRow(ctx, availabilitySelect+`
-		 WHERE id = $1
-		   AND professor_id = $2
-		   AND deleted_at IS NULL`, availabilityID, professorID))
+		 WHERE a.id = $1
+		   AND a.professor_id = $2
+		   AND a.deleted_at IS NULL`, availabilityID, professorID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -1216,6 +1268,24 @@ func (s *Postgres) CreateAvailability(ctx context.Context, professorID uuid.UUID
 	}
 	if item.ThemeIDs == nil {
 		item.ThemeIDs = []uuid.UUID{}
+	}
+
+	term, err := academicTermOf(ctx, tx, item.AcademicTermID)
+	if err != nil {
+		return nil, err
+	}
+	item.AcademicTerm = term
+
+	event, err := graph_events.NewProfessorAvailabilityEvent(
+		graph_events.ProfessorAvailabilityUpdated,
+		availabilityEventData(item),
+		eventTime(item.CreatedAt, item.UpdatedAt),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("registry: create availability event: %w", err)
+	}
+	if err := s.publishEvent(ctx, tx, event); err != nil {
+		return nil, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -1268,6 +1338,24 @@ func (s *Postgres) UpdateAvailability(ctx context.Context, professorID, availabi
 		item.ThemeIDs = []uuid.UUID{}
 	}
 
+	term, err := academicTermOf(ctx, tx, item.AcademicTermID)
+	if err != nil {
+		return nil, err
+	}
+	item.AcademicTerm = term
+
+	event, err := graph_events.NewProfessorAvailabilityEvent(
+		graph_events.ProfessorAvailabilityUpdated,
+		availabilityEventData(item),
+		eventTime(item.CreatedAt, item.UpdatedAt),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("registry: update availability event: %w", err)
+	}
+	if err := s.publishEvent(ctx, tx, event); err != nil {
+		return nil, err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("registry: commit update availability: %w", err)
 	}
@@ -1316,6 +1404,9 @@ func scanAvailability(row pgx.Row) (domain.Availability, error) {
 	err := row.Scan(
 		&item.ID, &item.ProfessorID, &item.AcademicTermID, &item.Status,
 		&item.ThemeIDs, &item.CreatedAt, &item.UpdatedAt,
+		&item.AcademicTerm.ID, &item.AcademicTerm.OrganizationID, &item.AcademicTerm.Name,
+		&item.AcademicTerm.StartsOn, &item.AcademicTerm.EndsOn,
+		&item.AcademicTerm.CreatedAt, &item.AcademicTerm.UpdatedAt,
 	)
 	if err != nil {
 		return item, fmt.Errorf("registry: scan availability: %w", err)
@@ -1324,6 +1415,16 @@ func scanAvailability(row pgx.Row) (domain.Availability, error) {
 		item.ThemeIDs = []uuid.UUID{}
 	}
 	return item, nil
+}
+
+func academicTermOf(ctx context.Context, db queryRower, academicTermID uuid.UUID) (domain.AcademicTerm, error) {
+	term, err := scanAcademicTerm(db.QueryRow(ctx, academicTermSelect+`
+		 WHERE id = $1
+		   AND deleted_at IS NULL`, academicTermID))
+	if err != nil {
+		return domain.AcademicTerm{}, fmt.Errorf("registry: load academic term: %w", err)
+	}
+	return term, nil
 }
 
 func (s *Postgres) UpsertKnowledgeArea(ctx context.Context, area domain.KnowledgeArea) (*domain.KnowledgeArea, error) {
@@ -1348,6 +1449,116 @@ func (s *Postgres) UpsertKnowledgeArea(ctx context.Context, area domain.Knowledg
 		return nil, fmt.Errorf("registry: upsert knowledge area: %w", mapPGError(err))
 	}
 	return &stored, nil
+}
+
+func (s *Postgres) ListKnowledgeAreas(ctx context.Context, limit, offset int, query string) ([]domain.KnowledgeArea, int, error) {
+	if limit < 1 {
+		return nil, 0, fmt.Errorf("%w: limit deve ser maior que zero", domain.ErrInvalidInput)
+	}
+	if offset < 0 {
+		return nil, 0, fmt.Errorf("%w: offset deve ser maior ou igual a zero", domain.ErrInvalidInput)
+	}
+
+	if query == "" {
+		var total int
+		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM registry."knowledge_area"`).Scan(&total); err != nil {
+			return nil, 0, fmt.Errorf("registry: count knowledge areas: %w", err)
+		}
+		if total == 0 {
+			return []domain.KnowledgeArea{}, 0, nil
+		}
+
+		rows, err := s.pool.Query(ctx, `
+		SELECT id, name, name_normalized, parent_id, level, path, created_at, updated_at
+		  FROM registry."knowledge_area"
+		 ORDER BY path, id
+		 LIMIT $1 OFFSET $2`, limit, offset)
+		if err != nil {
+			return nil, 0, fmt.Errorf("registry: list knowledge areas: %w", err)
+		}
+		defer rows.Close()
+
+		areas := make([]domain.KnowledgeArea, 0)
+		for rows.Next() {
+			area, err := scanKnowledgeArea(rows)
+			if err != nil {
+				return nil, 0, fmt.Errorf("registry: scan knowledge area: %w", err)
+			}
+			areas = append(areas, area)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, 0, fmt.Errorf("registry: iterate knowledge areas: %w", err)
+		}
+		return areas, total, nil
+	}
+
+	segments := strings.Split(query, "/")
+	escaped := make([]string, 0, len(segments))
+	for _, segment := range segments {
+		if segment == "" {
+			continue
+		}
+		escaped = append(escaped, escapeLikePattern(segment))
+	}
+	if len(escaped) == 0 {
+		return []domain.KnowledgeArea{}, 0, nil
+	}
+	last := escaped[len(escaped)-1]
+	pathPattern := "%" + strings.Join(escaped, "%/%") + "%"
+	namePattern := "%" + last + "%"
+
+	var total int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT count(*)
+		  FROM registry."knowledge_area"
+		 WHERE path ILIKE $1 ESCAPE '\'
+		    OR name_normalized ILIKE $2 ESCAPE '\'`, pathPattern, namePattern).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("registry: count knowledge areas: %w", err)
+	}
+	if total == 0 {
+		return []domain.KnowledgeArea{}, 0, nil
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, name, name_normalized, parent_id, level, path, created_at, updated_at
+		  FROM registry."knowledge_area"
+		 WHERE path ILIKE $1 ESCAPE '\'
+		    OR name_normalized ILIKE $2 ESCAPE '\'
+		 ORDER BY
+		   CASE
+		     WHEN path = $3 THEN 0
+		     WHEN path LIKE $3 || '/%' THEN 1
+		     WHEN path LIKE $3 || '%' THEN 2
+		     WHEN name_normalized LIKE $4 || '%' THEN 3
+		     ELSE 4
+		   END,
+		   path, id
+		 LIMIT $5 OFFSET $6`, pathPattern, namePattern, query, escaped[len(escaped)-1], limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("registry: list knowledge areas: %w", err)
+	}
+	defer rows.Close()
+
+	areas := make([]domain.KnowledgeArea, 0)
+	for rows.Next() {
+		area, err := scanKnowledgeArea(rows)
+		if err != nil {
+			return nil, 0, fmt.Errorf("registry: scan knowledge area: %w", err)
+		}
+		areas = append(areas, area)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("registry: iterate knowledge areas: %w", err)
+	}
+	return areas, total, nil
+}
+
+// escapeLikePattern escapa os curingas do LIKE ('\', '%' e '_').
+func escapeLikePattern(value string) string {
+	value = strings.ReplaceAll(value, `\`, `\\`)
+	value = strings.ReplaceAll(value, `%`, `\%`)
+	value = strings.ReplaceAll(value, `_`, `\_`)
+	return value
 }
 
 func nullableUUID(id *uuid.UUID) any {
@@ -1508,6 +1719,51 @@ func (s *Postgres) listAvailabilities(ctx context.Context, professorIDs []string
 		return nil, fmt.Errorf("registry: iterate availabilities: %w", err)
 	}
 	return result, nil
+}
+
+// attachAvailabilities preenche o modelo novo de disponibilidade
+// (registry.professor_availability, com status + theme_ids) nos professores
+// listados. Garante fatias não nulas para serializar como [].
+func (s *Postgres) attachAvailabilities(ctx context.Context, professors []domain.Professor) error {
+	ids := make([]string, 0, len(professors))
+	for _, professor := range professors {
+		ids = append(ids, professor.ID.String())
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT professor_id, id, academic_term_id, status, theme_ids, created_at, updated_at
+		  FROM registry."professor_availability"
+		 WHERE professor_id = ANY($1::uuid[])
+		   AND deleted_at IS NULL
+		 ORDER BY created_at, id`, ids)
+	if err != nil {
+		return fmt.Errorf("registry: list professor availabilities: %w", err)
+	}
+	defer rows.Close()
+
+	byProfessor := make(map[uuid.UUID][]domain.Availability, len(professors))
+	for rows.Next() {
+		var item domain.Availability
+		if err := rows.Scan(
+			&item.ProfessorID, &item.ID, &item.AcademicTermID,
+			&item.Status, &item.ThemeIDs, &item.CreatedAt, &item.UpdatedAt,
+		); err != nil {
+			return fmt.Errorf("registry: scan professor availability: %w", err)
+		}
+		if item.ThemeIDs == nil {
+			item.ThemeIDs = []uuid.UUID{}
+		}
+		byProfessor[item.ProfessorID] = append(byProfessor[item.ProfessorID], item)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("registry: iterate professor availabilities: %w", err)
+	}
+	for i := range professors {
+		professors[i].Availability = byProfessor[professors[i].ID]
+		if professors[i].Availability == nil {
+			professors[i].Availability = []domain.Availability{}
+		}
+	}
+	return nil
 }
 
 func applyAvailabilityPatch(availability *domain.ProfessorAvailability, patch *domain.ProfessorAvailabilityPatch) {

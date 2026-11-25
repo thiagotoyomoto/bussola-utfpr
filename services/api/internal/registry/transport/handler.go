@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -30,7 +33,7 @@ type Service interface {
 	CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitTypeCreate) (*domain.OrganizationalUnitType, error)
 	DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error
 
-	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnit, error)
+	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, q string) ([]domain.OrganizationalUnit, error)
 	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error)
 	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error)
 	UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch domain.OrganizationalUnitPatch) (*domain.OrganizationalUnit, error)
@@ -55,6 +58,8 @@ type Service interface {
 	CreateCourse(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, input domain.CourseCreate) (*domain.Course, error)
 	UpdateCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID, patch domain.CoursePatch) (*domain.Course, error)
 	DeleteCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) error
+
+	ListKnowledgeAreas(ctx context.Context, page, pageSize int, q string) (domain.KnowledgeAreaPage, error)
 }
 
 type Handler struct {
@@ -118,6 +123,8 @@ func (h *Handler) registerV1(r chi.Router) {
 		r.Get("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}", h.getCourse)
 		r.Patch("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}", h.updateCourse)
 		r.Delete("/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}", h.deleteCourse)
+
+		r.Get("/knowledge-area", h.listKnowledgeAreas)
 	})
 }
 
@@ -403,7 +410,12 @@ func (h *Handler) listOrganizationalUnits(w http.ResponseWriter, r *http.Request
 		h.writeError(w, err)
 		return
 	}
-	units, err := h.svc.ListOrganizationalUnits(r.Context(), organizationID)
+	q, err := parseOptionalQueryParam(r, "q", 100)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	units, err := h.svc.ListOrganizationalUnits(r.Context(), organizationID, q)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -930,6 +942,90 @@ func (h *Handler) deleteCourse(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) listKnowledgeAreas(w http.ResponseWriter, r *http.Request) {
+	page, pageSize, err := parsePagination(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	q, err := parseKnowledgeAreaQuery(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	paged, err := h.svc.ListKnowledgeAreas(r.Context(), page, pageSize, q)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	items := make([]knowledgeAreaResponse, 0, len(paged.Items))
+	for _, area := range paged.Items {
+		items = append(items, newKnowledgeAreaResponse(area))
+	}
+	h.writeJSON(w, http.StatusOK, knowledgeAreaListResponse{
+		Meta: knowledgeAreaMeta{
+			Page:     paged.Page,
+			PageSize: paged.PageSize,
+			Total:    paged.Total,
+		},
+		Data: items,
+	})
+}
+
+func parsePagination(r *http.Request) (int, int, error) {
+	page := 1
+	pageSize := 20
+	query := r.URL.Query()
+
+	if values, ok := query["page"]; ok {
+		if len(values) != 1 {
+			return 0, 0, fmt.Errorf("%w: page não pode ser repetido", domain.ErrInvalidInput)
+		}
+		if values[0] != "" {
+			parsed, err := strconv.Atoi(values[0])
+			if err != nil || parsed < 1 {
+				return 0, 0, fmt.Errorf("%w: page deve ser um inteiro maior ou igual a 1", domain.ErrInvalidInput)
+			}
+			page = parsed
+		}
+	}
+	if values, ok := query["page_size"]; ok {
+		if len(values) != 1 {
+			return 0, 0, fmt.Errorf("%w: page_size não pode ser repetido", domain.ErrInvalidInput)
+		}
+		if values[0] != "" {
+			parsed, err := strconv.Atoi(values[0])
+			if err != nil || parsed < 1 || parsed > 100 {
+				return 0, 0, fmt.Errorf("%w: page_size deve ser um inteiro entre 1 e 100", domain.ErrInvalidInput)
+			}
+			pageSize = parsed
+		}
+	}
+	return page, pageSize, nil
+}
+
+func parseKnowledgeAreaQuery(r *http.Request) (string, error) {
+	return parseOptionalQueryParam(r, "q", 100)
+}
+
+func parseOptionalQueryParam(r *http.Request, name string, maxRunes int) (string, error) {
+	values, ok := r.URL.Query()[name]
+	if !ok {
+		return "", nil
+	}
+	if len(values) != 1 {
+		return "", fmt.Errorf("%w: %s não pode ser repetido", domain.ErrInvalidInput, name)
+	}
+	trimmed := strings.TrimSpace(values[0])
+	if trimmed == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(trimmed) > maxRunes {
+		return "", fmt.Errorf("%w: %s deve ter no máximo %d caracteres", domain.ErrInvalidInput, name, maxRunes)
+	}
+	return trimmed, nil
+}
+
 func academicTermIDs(r *http.Request) (uuid.UUID, uuid.UUID, error) {
 	organizationID, err := pathUUID(r, "organization_id")
 	if err != nil {
@@ -1139,13 +1235,6 @@ func (a *professorAvailabilityRequest) toPatch() *domain.ProfessorAvailabilityPa
 	}
 }
 
-type professorAvailabilityResponse struct {
-	AcademicTermID *uuid.UUID `json:"academic_term_id,omitempty"`
-	Available      bool       `json:"available"`
-	MaxStudents    int        `json:"max_students"`
-	Notes          string     `json:"notes"`
-}
-
 type professorCreateRequest struct {
 	OrganizationalUnitID *uuid.UUID `json:"organizational_unit_id"`
 	FullName             *string    `json:"full_name"`
@@ -1158,12 +1247,14 @@ type professorRequest struct {
 }
 
 type professorResponse struct {
-	ID                   string                          `json:"id"`
-	OrganizationalUnitID string                          `json:"organizational_unit_id"`
-	FullName             string                          `json:"full_name"`
-	Availabilities       []professorAvailabilityResponse `json:"availabilities"`
-	CreatedAt            time.Time                       `json:"created_at"`
-	UpdatedAt            *time.Time                      `json:"updated_at,omitempty"`
+	ID                   string `json:"id"`
+	OrganizationalUnitID string `json:"organizational_unit_id"`
+	FullName             string `json:"full_name"`
+	// Availability expõe as disponibilidades no modelo novo (status +
+	// theme_ids), o mesmo que alimenta o grafo e o /search.
+	Availability []availabilityResponse `json:"availability"`
+	CreatedAt    time.Time              `json:"created_at"`
+	UpdatedAt    *time.Time             `json:"updated_at,omitempty"`
 }
 
 func newProfessorResponse(professor domain.Professor) professorResponse {
@@ -1171,17 +1262,12 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		ID:                   professor.ID.String(),
 		OrganizationalUnitID: professor.OrganizationalUnitID.String(),
 		FullName:             professor.FullName,
-		Availabilities:       make([]professorAvailabilityResponse, 0, len(professor.Availabilities)),
+		Availability:         make([]availabilityResponse, 0, len(professor.Availability)),
 		CreatedAt:            professor.CreatedAt,
 		UpdatedAt:            professor.UpdatedAt,
 	}
-	for _, availability := range professor.Availabilities {
-		response.Availabilities = append(response.Availabilities, professorAvailabilityResponse{
-			AcademicTermID: availability.AcademicTermID,
-			Available:      availability.Available,
-			MaxStudents:    availability.MaxStudents,
-			Notes:          availability.Notes,
-		})
+	for _, availability := range professor.Availability {
+		response.Availability = append(response.Availability, newAvailabilityResponse(availability))
 	}
 	return response
 }
@@ -1226,14 +1312,35 @@ type availabilityPatchRequest struct {
 	ThemeIDs       *[]uuid.UUID `json:"theme_ids"`
 }
 
+type availabilityAcademicTermResponse struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	StartsOn  string     `json:"starts_on"`
+	EndsOn    string     `json:"ends_on"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+func newAvailabilityAcademicTermResponse(term domain.AcademicTerm) availabilityAcademicTermResponse {
+	return availabilityAcademicTermResponse{
+		ID:        term.ID.String(),
+		Name:      term.Name,
+		StartsOn:  term.StartsOn.Format("2006-01-02"),
+		EndsOn:    term.EndsOn.Format("2006-01-02"),
+		CreatedAt: term.CreatedAt,
+		UpdatedAt: term.UpdatedAt,
+	}
+}
+
 type availabilityResponse struct {
-	ID             string      `json:"id"`
-	ProfessorID    string      `json:"professor_id"`
-	AcademicTermID string      `json:"academic_term_id"`
-	Status         string      `json:"status"`
-	ThemeIDs       []uuid.UUID `json:"theme_ids"`
-	CreatedAt      time.Time   `json:"created_at"`
-	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
+	ID string `json:"id"`
+	// AcademicTerm expande o período letivo sem organization_id (já está
+	// no path da organização).
+	AcademicTerm availabilityAcademicTermResponse `json:"academic_term"`
+	Status       string                           `json:"status"`
+	ThemeIDs     []uuid.UUID                      `json:"theme_ids"`
+	CreatedAt    time.Time                        `json:"created_at"`
+	UpdatedAt    *time.Time                       `json:"updated_at,omitempty"`
 }
 
 func newAvailabilityResponse(item domain.Availability) availabilityResponse {
@@ -1242,13 +1349,12 @@ func newAvailabilityResponse(item domain.Availability) availabilityResponse {
 		themeIDs = []uuid.UUID{}
 	}
 	return availabilityResponse{
-		ID:             item.ID.String(),
-		ProfessorID:    item.ProfessorID.String(),
-		AcademicTermID: item.AcademicTermID.String(),
-		Status:         string(item.Status),
-		ThemeIDs:       themeIDs,
-		CreatedAt:      item.CreatedAt,
-		UpdatedAt:      item.UpdatedAt,
+		ID:           item.ID.String(),
+		AcademicTerm: newAvailabilityAcademicTermResponse(item.AcademicTerm),
+		Status:       string(item.Status),
+		ThemeIDs:     themeIDs,
+		CreatedAt:    item.CreatedAt,
+		UpdatedAt:    item.UpdatedAt,
 	}
 }
 
@@ -1283,5 +1389,40 @@ func newCourseResponse(course domain.Course) courseResponse {
 		Active:               course.Active,
 		CreatedAt:            course.CreatedAt,
 		UpdatedAt:            course.UpdatedAt,
+	}
+}
+
+type knowledgeAreaMeta struct {
+	Page     int `json:"page"`
+	PageSize int `json:"page_size"`
+	Total    int `json:"total"`
+}
+
+type knowledgeAreaResponse struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Normalized string     `json:"normalized"`
+	ParentID   *uuid.UUID `json:"parent_id"`
+	Level      int        `json:"level"`
+	Path       string     `json:"path"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+}
+
+type knowledgeAreaListResponse struct {
+	Meta knowledgeAreaMeta       `json:"meta"`
+	Data []knowledgeAreaResponse `json:"data"`
+}
+
+func newKnowledgeAreaResponse(area domain.KnowledgeArea) knowledgeAreaResponse {
+	return knowledgeAreaResponse{
+		ID:         area.ID.String(),
+		Name:       area.Name,
+		Normalized: area.Normalized,
+		ParentID:   area.ParentID,
+		Level:      area.Level,
+		Path:       area.Path,
+		CreatedAt:  area.CreatedAt,
+		UpdatedAt:  area.UpdatedAt,
 	}
 }

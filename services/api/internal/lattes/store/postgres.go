@@ -3,9 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,113 +16,29 @@ import (
 )
 
 type Postgres struct {
-	pool      *pgxpool.Pool
-	newID     func() uuid.UUID
-	leaseTime time.Duration
-	publish   eventPublisher
+	pool    *pgxpool.Pool
+	newID   func() uuid.UUID
+	publish eventPublisher
 }
 
-func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID, leaseTime time.Duration) *Postgres {
+func NewPostgres(pool *pgxpool.Pool, newID func() uuid.UUID) *Postgres {
 	if newID == nil {
 		newID = func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 	}
-	return &Postgres{pool: pool, newID: newID, leaseTime: leaseTime, publish: insertOutboxEvent}
+	return &Postgres{pool: pool, newID: newID, publish: insertOutboxEvent}
 }
 
-func (s *Postgres) Enqueue(ctx context.Context, requestType domain.RequestType, payload any) (uuid.UUID, error) {
-	requestID := s.newID()
-	if err := insertRequest(ctx, s.pool, requestID, requestType, payload); err != nil {
-		return uuid.Nil, err
-	}
-	return requestID, nil
-}
-
-type execer interface {
-	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
-}
-
-func insertRequest(
-	ctx context.Context,
-	db execer,
-	requestID uuid.UUID,
-	requestType domain.RequestType,
-	payload any,
-) error {
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return fmt.Errorf("lattes: marshal payload: %w", err)
+// SaveIdentity persiste a identidade resolvida (upsert por professor) e
+// enfileira o currículo na mesma transação, via lattes.outbox. Chamado pelo
+// consumer da fila após o scraping; idempotente.
+func (s *Postgres) SaveIdentity(ctx context.Context, identity domain.Identity) error {
+	if err := identity.Validate(); err != nil {
+		return fmt.Errorf("lattes: identidade inválida: %w", err)
 	}
 
-	_, err = db.Exec(ctx, `
-		INSERT INTO lattes.lattes_request (id, type, payload, status, lease_until, created_at)
-		VALUES ($1, $2, $3, $4, NULL, now())`,
-		requestID, requestType, raw, domain.StatusPending,
-	)
-	if err != nil {
-		return fmt.Errorf("lattes: enqueue request: %w", err)
-	}
-	return nil
-}
-
-func (s *Postgres) Claim(ctx context.Context) (*domain.Request, error) {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
-		return nil, fmt.Errorf("lattes: begin claim: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	var request domain.Request
-	err = tx.QueryRow(ctx, `
-		SELECT id, type, payload, status, lease_until, created_at, updated_at
-		  FROM lattes.lattes_request
-		 WHERE status = $1
-		    OR (status = $2 AND (lease_until IS NULL OR lease_until < now()))
-		 ORDER BY created_at
-		 LIMIT 1
-		 FOR UPDATE SKIP LOCKED`,
-		domain.StatusPending, domain.StatusProcessing,
-	).Scan(
-		&request.ID, &request.Type, &request.Payload, &request.Status,
-		&request.LeaseUntil, &request.CreatedAt, &request.UpdatedAt,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, domain.ErrNoPendingRequest
-	}
-	if err != nil {
-		return nil, fmt.Errorf("lattes: claim request: %w", err)
-	}
-
-	leaseSeconds := int(math.Ceil(s.leaseTime.Seconds()))
-	if leaseSeconds < 1 {
-		leaseSeconds = 1
-	}
-	_, err = tx.Exec(ctx, `
-		UPDATE lattes.lattes_request
-		   SET status = $1,
-		       lease_until = now() + ($2 * interval '1 second'),
-		       updated_at = now()
-		 WHERE id = $3`,
-		domain.StatusProcessing, leaseSeconds, request.ID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("lattes: mark request processing: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("lattes: commit claim: %w", err)
-	}
-	request.Status = domain.StatusProcessing
-	return &request, nil
-}
-
-func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
-	ctx context.Context,
-	requestID uuid.UUID,
-	identity domain.Identity,
-) (uuid.UUID, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("lattes: begin identity transaction: %w", err)
+		return fmt.Errorf("lattes: begin identity transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
@@ -140,26 +54,105 @@ func (s *Postgres) CompleteIdentityAndEnqueueCurriculum(
 		s.newID(), identity.ProfessorID, identity.LattesID10, identity.LattesID16, identity.LattesURL,
 	)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("lattes: save identity: %w", err)
+		return fmt.Errorf("lattes: save identity: %w", err)
 	}
 
-	curriculumRequestID := s.newID()
-	if err := insertRequest(
-		ctx, tx, curriculumRequestID, domain.RequestCurriculum, identity.CurriculumRequest(),
+	// O Conduit publica a linha no exchange `cdc` (routing key
+	// bussola.lattes.lattes_curriculum_request) e o consumer busca o currículo.
+	if err := insertSearchRequest(
+		ctx, tx, lattesOutboxTable,
+		s.newID(),
+		domain.OutboxAggregateCurriculumRequest,
+		identity.ProfessorID.String(),
+		domain.OutboxTypeCurriculumRequested,
+		identity.CurriculumRequest(),
+	); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("lattes: commit identity transaction: %w", err)
+	}
+	return nil
+}
+
+// EnqueueIdentityRequest registra um pedido manual de identidade no
+// registry.outbox (mesmo caminho do fluxo automático do CreateProfessor).
+func (s *Postgres) EnqueueIdentityRequest(ctx context.Context, request domain.IdentityRequest) (uuid.UUID, error) {
+	if err := request.Validate(); err != nil {
+		return uuid.Nil, err
+	}
+	id := s.newID()
+	if err := insertSearchRequest(
+		ctx, s.pool, registryOutboxTable,
+		id,
+		domain.OutboxAggregateIdentityRequest,
+		request.ProfessorID.String(),
+		domain.OutboxTypeIdentityRequested,
+		request,
 	); err != nil {
 		return uuid.Nil, err
 	}
-
-	if err := completeRequest(ctx, tx, requestID); err != nil {
-		return uuid.Nil, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return uuid.Nil, fmt.Errorf("lattes: commit identity transaction: %w", err)
-	}
-	return curriculumRequestID, nil
+	return id, nil
 }
 
-func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, professorID uuid.UUID, content json.RawMessage) error {
+// EnqueueCurriculumRequest registra um pedido manual de currículo no
+// lattes.outbox (mesmo caminho do fluxo automático do SaveIdentity).
+func (s *Postgres) EnqueueCurriculumRequest(ctx context.Context, request domain.CurriculumRequest) (uuid.UUID, error) {
+	if err := request.Validate(); err != nil {
+		return uuid.Nil, err
+	}
+	id := s.newID()
+	if err := insertSearchRequest(
+		ctx, s.pool, lattesOutboxTable,
+		id,
+		domain.OutboxAggregateCurriculumRequest,
+		request.ProfessorID.String(),
+		domain.OutboxTypeCurriculumRequested,
+		request,
+	); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+const (
+	lattesOutboxTable   = "lattes.outbox"
+	registryOutboxTable = "registry.outbox"
+)
+
+type commander interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
+
+// insertSearchRequest grava um pedido de busca (comando, não evento de grafo)
+// no outbox indicado. O payload é o JSON do pedido; o Conduit publica a linha
+// no RabbitMQ e o consumer do Lattes a consome.
+func insertSearchRequest(
+	ctx context.Context,
+	db commander,
+	table string,
+	id uuid.UUID,
+	aggregateType, aggregateID, eventType string,
+	payload any,
+) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("lattes: marshal search request: %w", err)
+	}
+	if _, err := db.Exec(ctx, `
+		INSERT INTO `+table+` (id, aggregate_type, aggregate_id, type, payload)
+		VALUES ($1, $2, $3, $4, $5)`,
+		id, aggregateType, aggregateID, eventType, raw,
+	); err != nil {
+		return fmt.Errorf("lattes: enqueue search request: %w", err)
+	}
+	return nil
+}
+
+// SaveCurriculum persiste o currículo completo e publica os eventos de
+// grafo na mesma transação. Chamado pelo consumer da fila; idempotente.
+func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, content json.RawMessage) error {
 	areas, err := parseCurriculumAreas(content)
 	if err != nil {
 		return fmt.Errorf("lattes: %w", err)
@@ -195,12 +188,31 @@ func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, 
 	}
 
 	occurredAt := eventTime(curriculumCreatedAt, curriculumUpdatedAt)
+	areasData := knowledgeAreaData(persistedAreas)
+
+	// Réplica no registry (fila bussola.registry.lattes.knowledge_area): um
+	// KnowledgeAreaUpserted por nó, na mesma transação. O consumer faz upsert
+	// por id e tolera pais fora de ordem, então republicar nós já existentes
+	// é seguro e ainda cura réplicas que perderam eventos anteriores.
+	for _, area := range areasData {
+		area.UpdatedAt = &occurredAt
+		kaEvent, err := graph_events.NewKnowledgeAreaEvent(
+			graph_events.KnowledgeAreaUpserted, area, occurredAt,
+		)
+		if err != nil {
+			return fmt.Errorf("lattes: create knowledge area event: %w", err)
+		}
+		if err := s.publishEvent(ctx, tx, kaEvent); err != nil {
+			return err
+		}
+	}
+
 	event, err := graph_events.NewProfessorLattesCurriculumEvent(
 		graph_events.ProfessorLattesCurriculumUpserted,
 		graph_events.ProfessorLattesCurriculumData{
 			ProfessorID:  professorID,
 			CurriculumID: curriculumID,
-			Areas:        knowledgeAreaData(persistedAreas),
+			Areas:        areasData,
 			UpdatedAt:    occurredAt,
 		},
 		occurredAt,
@@ -212,49 +224,8 @@ func (s *Postgres) CompleteCurriculum(ctx context.Context, requestID uuid.UUID, 
 		return err
 	}
 
-	if err := completeRequest(ctx, tx, requestID); err != nil {
-		return err
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("lattes: commit curriculum transaction: %w", err)
-	}
-	return nil
-}
-
-func (s *Postgres) Fail(ctx context.Context, requestID uuid.UUID, cause string) error {
-	if len(cause) > 2000 {
-		cause = cause[:2000]
-	}
-	_, err := s.pool.Exec(ctx, `
-		UPDATE lattes.lattes_request
-		   SET status = $1,
-		       lease_until = NULL,
-		       payload = payload || jsonb_build_object('error', $2::text, 'failed_at', now()),
-		       updated_at = now()
-		 WHERE id = $3`,
-		domain.StatusFailed, cause, requestID,
-	)
-	if err != nil {
-		return fmt.Errorf("lattes: fail request: %w", err)
-	}
-	return nil
-}
-
-func completeRequest(ctx context.Context, tx pgx.Tx, requestID uuid.UUID) error {
-	tag, err := tx.Exec(ctx, `
-		UPDATE lattes.lattes_request
-		   SET status = $1,
-		       lease_until = NULL,
-		       updated_at = now()
-		 WHERE id = $2
-		   AND status = $3`,
-		domain.StatusDone, requestID, domain.StatusProcessing,
-	)
-	if err != nil {
-		return fmt.Errorf("lattes: complete request: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrRequestNotProcessing
 	}
 	return nil
 }

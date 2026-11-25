@@ -147,7 +147,7 @@ func (f *Fuseki) SearchProfessors(ctx context.Context, filters domain.Filters, p
 		ids = append(ids, row.ID)
 	}
 
-	detailsBody, err := f.execute(ctx, f.builder.DetailsQuery(ids, displayTerm))
+	detailsBody, err := f.execute(ctx, f.builder.DetailsQuery(ids, displayTerm, filters.KnowledgeAreas))
 	if err != nil {
 		return domain.Result{}, err
 	}
