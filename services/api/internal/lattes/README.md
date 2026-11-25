@@ -1,45 +1,69 @@
 # Módulo `lattes`
 
 Busca de currículos e de IDs Lattes no CNPq com Playwright, através de uma
-fila no Postgres.
+fila no RabbitMQ alimentada pelo outbox transacional (Conduit/CDC).
 
 ## Como funciona
 
-1. Outro módulo enfileira uma requisição (`identity` ou `curriculum`) chamando
-   `EnqueueIdentity`/`EnqueueCurriculum`. A linha nasce em `lattes.lattes_request` com
-   status `pending`.
-2. Um worker por processo dispara um claim a cada `LATTES_POLL_INTERVAL`,
-   **sem esperar** a conclusão do processamento anterior. O processamento roda
-   em uma goroutine própria; o claim usa `FOR UPDATE SKIP LOCKED` e grava
-   `status = 'processing'` + `lease_until`.
-3. O scraping usa a **única** instância de Playwright do processo, que
-   serializa as chamadas. Se o worker cair no meio, o lease expira e outra
-   instância pode retomar a requisição.
-4. Ao concluir uma `identity`, o worker grava a identidade, conclui a
-   requisição e enfileira automaticamente um `curriculum` com os IDs e a URL
-   resolvidos, tudo na mesma transação. Se o enfileiramento falhar, a
-   identidade não é concluída.
-5. O resultado e a mudança para `done` são gravados na mesma transação. Ao
-   concluir um currículo, as áreas de `research_areas` são normalizadas e
+1. Criar um professor no `registry` grava, na mesma transação, o professor, o
+   evento `ProfessorCreated` e um pedido `identity` no `registry.outbox`. O
+   Conduit publica a linha no exchange `cdc` com routing key
+   `bussola.registry.lattes_identity_request` e o pedido aguarda na fila
+   durável `bussola.lattes.search.identity`.
+2. Um consumer por processo consome as filas `bussola.lattes.search.identity` e
+   `bussola.lattes.search.curriculum` (`prefetch = 1`) e processa **uma
+   mensagem por vez**. O scraping usa a **única** instância de Playwright do
+   processo, que serializa as chamadas. O corpo da mensagem é o JSON do pedido
+   (`IdentityRequest`/`CurriculumRequest`, o mesmo payload gravado no outbox).
+3. Ao concluir uma `identity`, o consumer persiste a identidade (upsert
+   idempotente) e enfileira automaticamente um `curriculum` no `lattes.outbox`,
+   na mesma transação. O Conduit publica no exchange `cdc` com routing key
+   `bussola.lattes.lattes_curriculum_request` e o pedido aguarda na fila
+   `bussola.lattes.search.curriculum`. Se qualquer escrita falhar, a transação
+   desfaz tudo e a mensagem volta para a fila (nack com requeue); o
+   reprocessamento é seguro.
+4. Ao concluir um currículo, as áreas de `research_areas` são normalizadas e
    gravadas em `lattes.lattes_knowledge_areas`, reaproveitando as que já existem pela
    chave (pai, nome normalizado), e o currículo é vinculado a todos os nós do
-   caminho em `lattes.professor_lattes_curriculum_knowledge_areas`. Falhas viram
-   `failed` e o erro é anexado ao `payload` (`error`, `failed_at`).
+   caminho em `lattes.professor_lattes_curriculum_knowledge_areas`. O resultado e
+   os eventos de grafo são gravados na mesma transação.
+5. Falhas permanentes (payload inválido, identidade não encontrada/ambígua,
+   currículo não encontrado, erro de parsing) descartam a mensagem para a DLQ
+   (`cdc.dlx` → `bussola.lattes.search.*.dlq`). Falhas transitórias (CNPq
+   fora, banco indisponível) tentam de novo com backoff até
+   `LATTES_MAX_ATTEMPTS` e depois caem na DLQ. Basta republicar para tentar de
+   novo (ou reinserir via `EnqueueIdentity`/`EnqueueCurriculum`, que gravam no
+   outbox pelo mesmo caminho).
 
-Status: `pending` → `processing` → `done` | `failed`.
+## Topologia RabbitMQ
+
+Declarada em `docker/rabbitmq/definitions.json` (import no boot; entidades já
+existentes são preservadas):
+
+- exchange `cdc` (topic, durable, já usado pelo CDC) e `cdc.dlx`;
+- filas: `bussola.lattes.search.identity` e `bussola.lattes.search.curriculum`
+  (ambas com `x-dead-letter-exchange: cdc.dlx`), mais as DLQs
+  `bussola.lattes.search.identity.dlq` e `bussola.lattes.search.curriculum.dlq`;
+- bindings no `cdc`: routing keys `bussola.registry.lattes_identity_request`
+  (fila identity) e `bussola.lattes.lattes_curriculum_request` (fila
+  curriculum), espelhados no `cdc.dlx` para as DLQs;
+- usuário `lattes` (`change-me-lattes`): só consome `bussola.lattes.*`. Em dev
+  (`guest`) tudo funciona sem ajuste; em prod, alinhe o password com o `.env`
+  e use `LATTES_RABBITMQ_URL` com esse usuário.
 
 ## Tabelas
 
 As tabelas do módulo vivem no schema próprio `lattes`
-(`lattes.lattes_request`, `lattes.professor_lattes_identity`,
+(`lattes.professor_lattes_identity`,
 `lattes.professor_lattes_curriculum`, `lattes.lattes_knowledge_areas`,
 `lattes.professor_lattes_curriculum_knowledge_areas`, `lattes.outbox`), sem
 FKs para fora do schema — todas as FKs internas apontam para `lattes.*`, e
 `professor_id` é referência lógica ao agregado de outro módulo (sem FK). Isso
 permite extrair o módulo para um microsserviço próprio.
 
-- `lattes.lattes_request`: fila (`id`, `type`, `payload`, `status`, `lease_until`
-  nulo enquanto pendente, `created_at`, `updated_at`).
+> A antiga fila `lattes.lattes_request` foi removida (migrations `0039` do
+> shared e `0007` do lattes). Não há mais polling por `claim` nem `lease`.
+
 - `lattes.professor_lattes_identity`: identidade resolvida, uma por professor
   (`lattes_10_id`, `lattes_16_id`, `lattes_url`).
 - `lattes.professor_lattes_curriculum`: currículo completo extraído em `content JSONB`,
@@ -51,7 +75,7 @@ permite extrair o módulo para um microsserviço próprio.
   os nós do caminho de cada área (`professor_lattes_curriculum_id` e
   `lattes_knowledge_area_id`).
 - `lattes.outbox`: outbox transacional do módulo (cópia isolada da `0025` do
-  shared). A conclusão do currículo grava o evento aqui, na mesma transação
+  shared). A persistência do currículo grava o evento aqui, na mesma transação
   (a identidade é só persistida, sem evento); o
   Conduit (pipeline `lattes-outbox.yaml`) publica no exchange `cdc` com routing
   key `bussola.lattes.<aggregate_type>`. O módulo nunca escreve em
@@ -62,12 +86,14 @@ migrations no boot):
 
 - `internal/shared/db/migrations` (controle `schema_migrations`): chain
   principal; `0029_move_lattes_to_lattes_schema` cria o schema `lattes` e move as
-  tabelas de `public` (dados preservados).
+  tabelas de `public` (dados preservados); `0039_drop_lattes_request` remove a
+  antiga fila.
 - `internal/lattes/db/migrations` (controle `lattes.schema_migrations`, dentro do
   schema do módulo):
-  baseline standalone do módulo (`0001` schema + `0002..0006` tabelas com
-  `CREATE TABLE IF NOT EXISTS lattes.*`, incluindo `lattes.outbox`). No
-  monólito é idempotente (no-op após a 0029); em um futuro microsserviço cria
+  baseline standalone do módulo (`0001` schema + tabelas com
+  `CREATE TABLE IF NOT EXISTS lattes.*`, incluindo `lattes.outbox`;
+  `0007_drop_lattes_request` remove a antiga fila). No
+  monólito é idempotente (no-op após a 0029/0039); em um futuro microsserviço cria
   tudo do zero.
 - O `just api migrate up` aplica os quatro chains na ordem obrigatória
   (shared, auth, lattes, registry).
@@ -113,7 +139,9 @@ go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.
 
 ## Payloads
 
-`identity`:
+O corpo da mensagem é o JSON do pedido (o mesmo `payload` da linha do outbox).
+
+`identity` (outbox `registry.outbox`, routing key `bussola.registry.lattes_identity_request`):
 
 ```json
 {
@@ -123,7 +151,7 @@ go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.
 }
 ```
 
-`curriculum`:
+`curriculum` (outbox `lattes.outbox`, routing key `bussola.lattes.lattes_curriculum_request`):
 
 ```json
 {
@@ -142,7 +170,7 @@ resolve o ID de 10 pelo redirect do perfil público.
 ## Enfileirar
 
 ```go
-requestID, err := lattesModule.EnqueueIdentity(ctx, domain.IdentityRequest{
+outboxID, err := lattesModule.EnqueueIdentity(ctx, domain.IdentityRequest{
     ProfessorID: professorID,
     FullName:    "Rita Cristina Galarraga Berardi",
     Institution: "Universidade Tecnológica Federal do Paraná",
@@ -150,10 +178,21 @@ requestID, err := lattesModule.EnqueueIdentity(ctx, domain.IdentityRequest{
 ```
 
 ```go
-requestID, err := lattesModule.EnqueueCurriculum(ctx, domain.CurriculumRequest{
+outboxID, err := lattesModule.EnqueueCurriculum(ctx, domain.CurriculumRequest{
     ProfessorID: professorID,
     LattesID10:  "K1234567A8",
 })
+```
+
+`Enqueue*` grava no outbox pelo mesmo caminho do fluxo automático
+(identidade no `registry.outbox`, currículo no `lattes.outbox`); o Conduit
+publica no `cdc` em seguida. Manual via SQL, se o RabbitMQ estiver fora:
+
+```sql
+INSERT INTO registry.outbox (id, aggregate_type, aggregate_id, type, payload)
+VALUES (gen_random_uuid(), 'lattes_identity_request', '<professor_id>',
+        'LattesIdentityRequested',
+        '{"professor_id":"<professor_id>","full_name":"<nome>","institution":"<ies>"}');
 ```
 
 ## Scraping
@@ -174,7 +213,9 @@ requestID, err := lattesModule.EnqueueCurriculum(ctx, domain.CurriculumRequest{
 `scraper.Browser` é a dona exclusiva do `Playwright` e do `Browser` no
 processo. Toda chamada passa por `Do`, que serializa o acesso com um mutex,
 então nunca há dois browsers nem duas buscas simultâneas no CNPq. O driver e o
-Chromium sobem de forma preguiçosa, na primeira requisição.
+Chromium sobem de forma preguiçosa, na primeira requisição. Como o consumer usa
+`prefetch = 1` e processa uma mensagem por vez, nunca há contenção além do
+mutex do browser.
 
 Instale o driver uma vez:
 
@@ -193,8 +234,11 @@ Chromium empacotado, use `PLAYWRIGHT_INSTALL_BROWSER=1 just api playwright-insta
 | Variável | Default |
 |---|---|
 | `LATTES_ENABLED` | `true` |
-| `LATTES_POLL_INTERVAL` | `10s` |
-| `LATTES_LEASE_DURATION` | `10m` |
+| `LATTES_RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` |
+| `LATTES_IDENTITY_QUEUE` | `bussola.lattes.search.identity` |
+| `LATTES_CURRICULUM_QUEUE` | `bussola.lattes.search.curriculum` |
+| `LATTES_PREFETCH` | `1` |
+| `LATTES_MAX_ATTEMPTS` | `10` |
 | `LATTES_HEADLESS` | `true` |
 | `LATTES_CHROMIUM_PATH` | `BUSSOLA_LATTES_CHROMIUM_PATH` |
 | `LATTES_PAGE_TIMEOUT` | `60s` |
@@ -204,10 +248,6 @@ Chromium empacotado, use `PLAYWRIGHT_INSTALL_BROWSER=1 just api playwright-insta
 | `LATTES_PROFILE_URL_TEMPLATE` | `http://lattes.cnpq.br/{lattesId}` |
 | `LATTES_MAX_HITS` | `30` |
 | `LATTES_INCLUDE_MASTERS` | `true` |
-
-O claim é disparado a cada `LATTES_POLL_INTERVAL`, independentemente de o
-processamento anterior ter terminado. Como o Playwright é serializado, buscas
-que chegam enquanto outra está em andamento ficam na fila do mutex do browser.
 
 ## Testes
 
@@ -225,9 +265,6 @@ testes.
 
 ## Limitações atuais
 
-- Falha de scraping vira `failed` (sem retry automático); basta enfileirar de
-  novo.
+- Falhas permanentes caem na DLQ sem retry automático; basta republicar.
 - O parser é uma porta do script Python e depende do template atual do Lattes.
   Seções ausentes viram listas vazias; só HTML vazio falha.
-- Uma requisição que exceda `LATTES_LEASE_DURATION` pode ser retomada por outro
-  worker. O default (10 min) é folgado para o timeout de página (60 s).

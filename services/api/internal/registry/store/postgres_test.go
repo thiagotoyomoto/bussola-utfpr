@@ -34,11 +34,10 @@ func truncateRegistryTables(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
 		TRUNCATE registry.outbox,
-		         lattes.lattes_request,
 		         registry."professor_tcc_themes",
 		         registry."professor_tcc_availability",
 		         registry."professors",
-		         registry."academic_terms",
+		         registry."academic_term",
 		         registry."organizational_unit",
 		         registry."organizational_unit_type",
 		         registry."organization",
@@ -83,9 +82,7 @@ func createRegistryFixtures(t *testing.T, store *Postgres) (domain.Organization,
 	}
 
 	term, err := store.CreateAcademicTerm(ctx, organization.ID, domain.AcademicTermCreate{
-		Year:     2026,
-		Term:     1,
-		Name:     "2026/1",
+		Name:     "2026.1",
 		StartsOn: time.Date(2026, time.March, 2, 0, 0, 0, 0, time.UTC),
 		EndsOn:   time.Date(2026, time.July, 10, 0, 0, 0, 0, time.UTC),
 	})
@@ -180,14 +177,23 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 	}
 
 	events := loadOutboxEvents(t, pool)
-	if len(events) != 1 {
-		t.Fatalf("outbox = %d; esperava 1 (ProfessorCreated)", len(events))
-	}
-	if events[0].eventType != string(graph_events.ProfessorCreated) {
-		t.Fatalf("primeiro evento = %q; esperava %q", events[0].eventType, graph_events.ProfessorCreated)
+	if len(events) != 2 {
+		t.Fatalf("outbox = %d; esperava 2 (ProfessorCreated + LattesIdentityRequested)", len(events))
 	}
 
-	professorEnvelope := decodeEnvelope(t, events[0].payload)
+	byType := make(map[string]storedOutboxEvent, len(events))
+	for _, e := range events {
+		byType[e.eventType] = e
+	}
+	professorEvent, ok := byType[string(graph_events.ProfessorCreated)]
+	if !ok {
+		t.Fatalf("ProfessorCreated ausente no outbox; tipos: %v", byType)
+	}
+	if professorEvent.aggregateType != string(graph_events.AggregateProfessor) {
+		t.Fatalf("aggregate type = %q; esperava %q", professorEvent.aggregateType, graph_events.AggregateProfessor)
+	}
+
+	professorEnvelope := decodeEnvelope(t, professorEvent.payload)
 	if professorEnvelope.EventVersion != graph_events.EventVersion {
 		t.Fatalf("event_version = %q; esperava %q", professorEnvelope.EventVersion, graph_events.EventVersion)
 	}
@@ -212,33 +218,34 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 		t.Fatalf("disponibilidades = %d; esperava 0", got)
 	}
 
-	var (
-		requestType   string
-		requestStatus string
-		professorID   string
-		fullName      string
-		institution   string
-	)
-	if err := pool.QueryRow(context.Background(), `
-		SELECT type, status,
-		       payload->>'professor_id', payload->>'full_name', payload->>'institution'
-		  FROM lattes.lattes_request`).Scan(&requestType, &requestStatus, &professorID, &fullName, &institution); err != nil {
-		t.Fatalf("consultar lattes_request: %v", err)
+	// O pedido de busca no Lattes vai para o outbox na mesma transação;
+	// o Conduit publica no exchange `cdc` e o consumer do Lattes consome.
+	searchEvent, ok := byType["LattesIdentityRequested"]
+	if !ok {
+		t.Fatalf("LattesIdentityRequested ausente no outbox")
 	}
-	if requestType != "identity" {
-		t.Fatalf("lattes_request.type = %q; esperava %q", requestType, "identity")
+	if searchEvent.aggregateType != "lattes_identity_request" {
+		t.Fatalf("aggregate type = %q; esperava %q", searchEvent.aggregateType, "lattes_identity_request")
 	}
-	if requestStatus != "pending" {
-		t.Fatalf("lattes_request.status = %q; esperava %q", requestStatus, "pending")
+	if searchEvent.aggregateID != professor.ID.String() {
+		t.Fatalf("aggregate id = %q; esperava %q", searchEvent.aggregateID, professor.ID.String())
 	}
-	if professorID != professor.ID.String() {
-		t.Fatalf("payload.professor_id = %q; esperava %q", professorID, professor.ID.String())
+	var searchPayload struct {
+		ProfessorID string `json:"professor_id"`
+		FullName    string `json:"full_name"`
+		Institution string `json:"institution"`
 	}
-	if fullName != "Ana Beatriz Conceição" {
-		t.Fatalf("payload.full_name = %q", fullName)
+	if err := json.Unmarshal(searchEvent.payload, &searchPayload); err != nil {
+		t.Fatalf("decodificar pedido de identidade: %v", err)
 	}
-	if institution != "Universidade Tecnológica Federal do Paraná" {
-		t.Fatalf("payload.institution = %q", institution)
+	if searchPayload.ProfessorID != professor.ID.String() {
+		t.Fatalf("payload.professor_id = %q; esperava %q", searchPayload.ProfessorID, professor.ID.String())
+	}
+	if searchPayload.FullName != "Ana Beatriz Conceição" {
+		t.Fatalf("payload.full_name = %q", searchPayload.FullName)
+	}
+	if searchPayload.Institution != "Universidade Tecnológica Federal do Paraná" {
+		t.Fatalf("payload.institution = %q", searchPayload.Institution)
 	}
 }
 
@@ -280,9 +287,6 @@ func TestPostgresPublishFailureRollsBackWrite(t *testing.T) {
 	if got := countRows(t, pool, `SELECT count(*) FROM registry.outbox`); got != 0 {
 		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}
-	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_request`); got != 0 {
-		t.Fatalf("lattes_request após rollback = %d; esperava 0", got)
-	}
 }
 
 func TestPostgresCRUDWritesPublishOutboxEvents(t *testing.T) {
@@ -299,7 +303,7 @@ func TestPostgresCRUDWritesPublishOutboxEvents(t *testing.T) {
 		t.Fatalf("UpdateOrganization: %v", err)
 	}
 
-	newTermName := "2026/1 (atualizado)"
+	newTermName := "2026.1 (atualizado)"
 	if _, err := store.UpdateAcademicTerm(context.Background(), organization.ID, term.ID, domain.AcademicTermPatch{
 		Name: &newTermName,
 	}); err != nil {

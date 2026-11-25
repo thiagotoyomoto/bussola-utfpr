@@ -8,12 +8,15 @@ import (
 )
 
 type Store interface {
-	Enqueue(ctx context.Context, requestType RequestType, payload any) (uuid.UUID, error)
-	Claim(ctx context.Context) (*Request, error)
+	SaveIdentity(ctx context.Context, identity Identity) error
+	SaveCurriculum(ctx context.Context, professorID uuid.UUID, content json.RawMessage) error
 
-	CompleteIdentityAndEnqueueCurriculum(ctx context.Context, requestID uuid.UUID, identity Identity) (uuid.UUID, error)
-	CompleteCurriculum(ctx context.Context, requestID uuid.UUID, professorID uuid.UUID, content json.RawMessage) error
-	Fail(ctx context.Context, requestID uuid.UUID, cause string) error
+	// EnqueueIdentityRequest registra um pedido manual de identidade no
+	// registry.outbox (mesmo caminho do fluxo automático via CreateProfessor).
+	EnqueueIdentityRequest(ctx context.Context, request IdentityRequest) (uuid.UUID, error)
+	// EnqueueCurriculumRequest registra um pedido manual de currículo no
+	// lattes.outbox (mesmo caminho do fluxo automático via SaveIdentity).
+	EnqueueCurriculumRequest(ctx context.Context, request CurriculumRequest) (uuid.UUID, error)
 }
 
 type Scraper interface {

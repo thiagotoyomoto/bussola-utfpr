@@ -21,7 +21,7 @@ type Store interface {
 	CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitTypeCreate) (*OrganizationalUnitType, error)
 	DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error
 
-	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]OrganizationalUnit, error)
+	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, query string) ([]OrganizationalUnit, error)
 	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*OrganizationalUnit, error)
 	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitCreate) (*OrganizationalUnit, error)
 	UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch OrganizationalUnitPatch) (*OrganizationalUnit, error)
@@ -48,4 +48,9 @@ type Store interface {
 	DeleteCourse(ctx context.Context, organizationID, organizationalUnitID, courseID uuid.UUID) error
 
 	UpsertKnowledgeArea(ctx context.Context, area KnowledgeArea) (*KnowledgeArea, error)
+
+	// ListKnowledgeAreas lista as áreas com filtro opcional por texto.
+	// query é a busca já normalizada (minúsculas, sem acento, segmentos
+	// unidos por '/'); vazio desativa o filtro.
+	ListKnowledgeAreas(ctx context.Context, limit, offset int, query string) ([]KnowledgeArea, int, error)
 }

@@ -5,12 +5,14 @@
   "users": [
     { "name": "guest", "password": "guest", "tags": "administrator" },
     { "name": "conduit", "password": "change-me-conduit", "tags": "management" },
-    { "name": "graph-writer", "password": "change-me-graph-writer", "tags": "management" }
+    { "name": "graph-writer", "password": "change-me-graph-writer", "tags": "management" },
+    { "name": "lattes", "password": "change-me-lattes", "tags": "management" }
   ],
   "permissions": [
     { "user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
     { "user": "conduit", "vhost": "/", "configure": "^$", "write": ".*", "read": "^$" },
-    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.graph-writer\\..*" }
+    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.graph-writer\\..*" },
+    { "user": "lattes", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.lattes\\..*" }
   ],
   "exchanges": [
     {
@@ -43,6 +45,8 @@
     { "name": "bussola.graph-writer.registry.course", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.registry.lattes.knowledge_area", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.lattes.search.identity", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.lattes.search.curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.registry.organization.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.registry.organizational_unit.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.registry.organizational_unit_type.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
@@ -52,7 +56,9 @@
     { "name": "bussola.graph-writer.registry.tcc_theme.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.registry.course.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
-    { "name": "bussola.registry.lattes.knowledge_area.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+    { "name": "bussola.registry.lattes.knowledge_area.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.lattes.search.identity.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.lattes.search.curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
   ],
   "bindings": [
     {
@@ -213,6 +219,38 @@
       "destination": "bussola.registry.lattes.knowledge_area.dlq",
       "destination_type": "queue",
       "routing_key": "bussola.lattes.knowledge_area",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "bussola.lattes.search.identity",
+      "destination_type": "queue",
+      "routing_key": "bussola.registry.lattes_identity_request",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
+      "destination": "bussola.lattes.search.curriculum",
+      "destination_type": "queue",
+      "routing_key": "bussola.lattes.lattes_curriculum_request",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "bussola.lattes.search.identity.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.registry.lattes_identity_request",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "bussola.lattes.search.curriculum.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.lattes.lattes_curriculum_request",
       "arguments": {}
     }
   ]

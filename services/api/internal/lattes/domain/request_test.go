@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -162,11 +161,5 @@ func TestSimilarity(t *testing.T) {
 func TestNormalizeName(t *testing.T) {
 	if got := NormalizeName("  JOÃO   da  Silva "); got != "joao da silva" {
 		t.Fatalf("NormalizeName() = %q", got)
-	}
-}
-
-func TestErrRequestNotProcessingIsDistinct(t *testing.T) {
-	if errors.Is(ErrRequestNotProcessing, ErrNoPendingRequest) {
-		t.Fatal("erros distintos não deveriam ser iguais")
 	}
 }

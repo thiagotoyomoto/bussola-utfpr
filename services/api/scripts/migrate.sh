@@ -151,9 +151,9 @@ if [[ "${1:-}" == "create" ]]; then
 fi
 
 # `migrate up` sem scope aplica os quatro chains na ordem obrigatória:
-# shared (0001..0031, move para auth.*, lattes.* e registry.*) e depois
-# auth (0001..0007), lattes (0001..0006, inclui lattes.outbox) e
-# registry (0001..0010, inclui registry.outbox), no-op idempotente via
+# shared (move para auth.*, lattes.* e registry.*) e depois
+# auth, lattes (inclui lattes.outbox) e
+# registry (inclui registry.outbox), no-op idempotente via
 # IF NOT EXISTS em bancos do monólito; criam tudo em um banco vazio do
 # futuro microsserviço.
 if [[ -z "$scope" && "${1:-}" == "up" ]]; then

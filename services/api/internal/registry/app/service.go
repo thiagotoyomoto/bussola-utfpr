@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
@@ -16,6 +18,13 @@ const (
 	maxNameLength                       = 255
 	maxAcronymLength                    = 60
 	maxOrganizationalUnitTypeNameLength = 120
+
+	defaultKnowledgeAreaPage     = 1
+	defaultKnowledgeAreaPageSize = 20
+	maxKnowledgeAreaPageSize     = 100
+	maxKnowledgeAreaQueryLength  = 100
+
+	maxOrganizationalUnitQueryLength = 100
 )
 
 type Service struct {
@@ -184,11 +193,18 @@ func (s *Service) UpdateAcademicTerm(ctx context.Context, organizationID, academ
 	return s.store.UpdateAcademicTerm(ctx, organizationID, academicTermID, patch)
 }
 
-func (s *Service) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID) ([]domain.OrganizationalUnit, error) {
+func (s *Service) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, q string) ([]domain.OrganizationalUnit, error) {
 	if organizationID == uuid.Nil {
 		return nil, fmt.Errorf("%w: organization_id inválido", domain.ErrInvalidInput)
 	}
-	return s.store.ListOrganizationalUnits(ctx, organizationID)
+	trimmed := strings.TrimSpace(q)
+	if utf8.RuneCountInString(trimmed) > maxOrganizationalUnitQueryLength {
+		return nil, fmt.Errorf(
+			"%w: q deve ter no máximo %d caracteres",
+			domain.ErrInvalidInput, maxOrganizationalUnitQueryLength,
+		)
+	}
+	return s.store.ListOrganizationalUnits(ctx, organizationID, trimmed)
 }
 
 func (s *Service) GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error) {
@@ -482,6 +498,98 @@ func (s *Service) DeleteCourse(ctx context.Context, organizationID, organization
 		return fmt.Errorf("%w: organization_id, organizational_unit_id e course_id são obrigatórios", domain.ErrInvalidInput)
 	}
 	return s.store.DeleteCourse(ctx, organizationID, organizationalUnitID, courseID)
+}
+
+// ListKnowledgeAreas lista as áreas de conhecimento de forma paginada.
+// q é opcional: texto livre ou caminho hierárquico parcial
+// ("grande-area/area/..."); a busca é insensível a acentos e caixa.
+func (s *Service) ListKnowledgeAreas(ctx context.Context, page, pageSize int, q string) (domain.KnowledgeAreaPage, error) {
+	if page < 1 {
+		return domain.KnowledgeAreaPage{}, fmt.Errorf("%w: page deve ser um inteiro maior ou igual a 1", domain.ErrInvalidInput)
+	}
+	if pageSize < 1 || pageSize > maxKnowledgeAreaPageSize {
+		return domain.KnowledgeAreaPage{}, fmt.Errorf(
+			"%w: page_size deve ser um inteiro entre 1 e %d",
+			domain.ErrInvalidInput, maxKnowledgeAreaPageSize,
+		)
+	}
+	trimmed := strings.TrimSpace(q)
+	if utf8.RuneCountInString(trimmed) > maxKnowledgeAreaQueryLength {
+		return domain.KnowledgeAreaPage{}, fmt.Errorf(
+			"%w: q deve ter no máximo %d caracteres",
+			domain.ErrInvalidInput, maxKnowledgeAreaQueryLength,
+		)
+	}
+	normalized := normalizeKnowledgeAreaQuery(trimmed)
+	if trimmed != "" && normalized == "" {
+		return domain.KnowledgeAreaPage{
+			Items:    []domain.KnowledgeArea{},
+			Total:    0,
+			Page:     page,
+			PageSize: pageSize,
+		}, nil
+	}
+	limit := pageSize
+	offset := (page - 1) * pageSize
+	items, total, err := s.store.ListKnowledgeAreas(ctx, limit, offset, normalized)
+	if err != nil {
+		return domain.KnowledgeAreaPage{}, err
+	}
+	if items == nil {
+		items = []domain.KnowledgeArea{}
+	}
+	return domain.KnowledgeAreaPage{
+		Items:    items,
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
+}
+
+// normalizeKnowledgeAreaQuery normaliza a busca preservando '/' como
+// separador de nível: cada segmento passa pela mesma normalização dos
+// slugs (minúsculas, sem acento, resto vira '-'), segmentos vazios são
+// descartados. "Ciências Exatas / Ciência" vira
+// "ciencias-exatas/ciencia".
+func normalizeKnowledgeAreaQuery(q string) string {
+	trimmed := strings.TrimSpace(q)
+	if trimmed == "" {
+		return ""
+	}
+	parts := strings.Split(trimmed, "/")
+	segments := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if normalized := normalizeKnowledgeAreaSegment(part); normalized != "" {
+			segments = append(segments, normalized)
+		}
+	}
+	return strings.Join(segments, "/")
+}
+
+func normalizeKnowledgeAreaSegment(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return ""
+	}
+
+	var builder strings.Builder
+	builder.Grow(len(value))
+	pendingSeparator := false
+	for _, r := range norm.NFD.String(value) {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			if pendingSeparator && builder.Len() > 0 {
+				builder.WriteByte('-')
+			}
+			pendingSeparator = false
+			builder.WriteRune(r)
+		default:
+			pendingSeparator = true
+		}
+	}
+	return builder.String()
 }
 
 func cleanThemeIDs(ids []uuid.UUID) ([]uuid.UUID, error) {

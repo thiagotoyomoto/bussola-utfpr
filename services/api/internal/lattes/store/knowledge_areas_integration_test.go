@@ -6,7 +6,6 @@ import (
 	"os"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,7 +29,6 @@ func truncateLattes(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(), `
 		TRUNCATE lattes.outbox,
-		         lattes.lattes_request,
 		         lattes.professor_lattes_identity,
 		         lattes.professor_lattes_curriculum,
 		         lattes.professor_lattes_curriculum_knowledge_areas,
@@ -39,18 +37,6 @@ func truncateLattes(t *testing.T, pool *pgxpool.Pool) {
 	if err != nil {
 		t.Fatalf("limpar tabelas: %v", err)
 	}
-}
-
-func insertProcessingCurriculumRequest(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
-	t.Helper()
-	id := uuid.Must(uuid.NewV7())
-	_, err := pool.Exec(context.Background(), `
-		INSERT INTO lattes.lattes_request (id, type, payload, status, created_at)
-		VALUES ($1, 'curriculum', '{}', 'processing', now())`, id)
-	if err != nil {
-		t.Fatalf("inserir requisição: %v", err)
-	}
-	return id
 }
 
 func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
@@ -62,20 +48,19 @@ func countRows(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int 
 	return total
 }
 
-func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
+func TestPostgresSaveCurriculumPersistsKnowledgeAreas(t *testing.T) {
 	pool := testPool(t)
 	truncateLattes(t, pool)
 
-	store := NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) }, time.Minute)
+	store := NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) })
 	professorID := uuid.Must(uuid.NewV7())
 
 	firstContent := json.RawMessage(`{"research_areas":[
 		{"large_area":"Ciências Exatas e da Terra","area":"Ciência da Computação","subarea":"Metodologia e Técnicas da Computação","specialty":"Banco de Dados"},
 		{"large_area":"Engenharias","area":"Engenharia Elétrica"}
 	]}`)
-	requestID := insertProcessingCurriculumRequest(t, pool)
-	if err := store.CompleteCurriculum(context.Background(), requestID, professorID, firstContent); err != nil {
-		t.Fatalf("CompleteCurriculum: %v", err)
+	if err := store.SaveCurriculum(context.Background(), professorID, firstContent); err != nil {
+		t.Fatalf("SaveCurriculum: %v", err)
 	}
 
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 6 {
@@ -90,9 +75,8 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 		{"large_area":"Ciências Agrárias","area":"Agronomia"}
 	]}`)
 	secondProfessorID := uuid.Must(uuid.NewV7())
-	requestID = insertProcessingCurriculumRequest(t, pool)
-	if err := store.CompleteCurriculum(context.Background(), requestID, secondProfessorID, secondContent); err != nil {
-		t.Fatalf("CompleteCurriculum (segundo professor): %v", err)
+	if err := store.SaveCurriculum(context.Background(), secondProfessorID, secondContent); err != nil {
+		t.Fatalf("SaveCurriculum (segundo professor): %v", err)
 	}
 
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 8 {
@@ -105,9 +89,8 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 	updatedContent := json.RawMessage(`{"research_areas":[
 		{"large_area":"Engenharias","area":"Engenharia Elétrica"}
 	]}`)
-	requestID = insertProcessingCurriculumRequest(t, pool)
-	if err := store.CompleteCurriculum(context.Background(), requestID, professorID, updatedContent); err != nil {
-		t.Fatalf("CompleteCurriculum (atualização): %v", err)
+	if err := store.SaveCurriculum(context.Background(), professorID, updatedContent); err != nil {
+		t.Fatalf("SaveCurriculum (atualização): %v", err)
 	}
 
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 8 {
@@ -127,9 +110,9 @@ func TestPostgresCompleteCurriculumPersistsKnowledgeAreas(t *testing.T) {
 	}
 }
 
-func TestPostgresCompleteCurriculumConcurrentKnowledgeAreas(t *testing.T) {
+func TestPostgresSaveCurriculumConcurrentKnowledgeAreas(t *testing.T) {
 	pool := testPool(t)
-	store := NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) }, time.Minute)
+	store := NewPostgres(pool, func() uuid.UUID { return uuid.Must(uuid.NewV7()) })
 	content := json.RawMessage(`{"research_areas":[
 		{"large_area":"Ciências Exatas e da Terra","area":"Ciência da Computação","subarea":"Metodologia e Técnicas da Computação","specialty":"Banco de Dados"}
 	]}`)
@@ -138,23 +121,21 @@ func TestPostgresCompleteCurriculumConcurrentKnowledgeAreas(t *testing.T) {
 	for round := 0; round < 10; round++ {
 		truncateLattes(t, pool)
 
-		requests := make([]uuid.UUID, workers)
 		professors := make([]uuid.UUID, workers)
-		for index := range requests {
-			requests[index] = insertProcessingCurriculumRequest(t, pool)
+		for index := range professors {
 			professors[index] = uuid.Must(uuid.NewV7())
 		}
 
 		start := make(chan struct{})
 		errs := make(chan error, workers)
 		var group sync.WaitGroup
-		for index := range requests {
+		for index := range professors {
 			group.Add(1)
-			go func(requestID, professorID uuid.UUID) {
+			go func(professorID uuid.UUID) {
 				defer group.Done()
 				<-start
-				errs <- store.CompleteCurriculum(context.Background(), requestID, professorID, content)
-			}(requests[index], professors[index])
+				errs <- store.SaveCurriculum(context.Background(), professorID, content)
+			}(professors[index])
 		}
 		close(start)
 		group.Wait()
@@ -162,7 +143,7 @@ func TestPostgresCompleteCurriculumConcurrentKnowledgeAreas(t *testing.T) {
 
 		for err := range errs {
 			if err != nil {
-				t.Fatalf("rodada %d: CompleteCurriculum concorrente: %v", round, err)
+				t.Fatalf("rodada %d: SaveCurriculum concorrente: %v", round, err)
 			}
 		}
 

@@ -444,7 +444,7 @@ func TestInvalidUUIDs(t *testing.T) {
 			return service.DeleteOrganizationalUnitType(ctx, id, uuid.Nil)
 		}},
 		{"ListOrganizationalUnits", func() error {
-			_, err := service.ListOrganizationalUnits(ctx, uuid.Nil)
+			_, err := service.ListOrganizationalUnits(ctx, uuid.Nil, "")
 			return err
 		}},
 		{"GetOrganizationalUnit", func() error {

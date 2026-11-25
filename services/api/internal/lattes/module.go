@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"br.edu.utfpr.bussola/api/internal/lattes/app"
 	"br.edu.utfpr.bussola/api/internal/lattes/domain"
+	"br.edu.utfpr.bussola/api/internal/lattes/queue"
 	"br.edu.utfpr.bussola/api/internal/lattes/scraper"
 	"br.edu.utfpr.bussola/api/internal/lattes/store"
 )
@@ -28,8 +28,11 @@ const (
 
 type Config struct {
 	Enabled            bool          `env:"LATTES_ENABLED"`
-	PollInterval       time.Duration `env:"LATTES_POLL_INTERVAL"`
-	LeaseDuration      time.Duration `env:"LATTES_LEASE_DURATION"`
+	RabbitMQURL        string        `env:"LATTES_RABBITMQ_URL"`
+	IdentityQueue      string        `env:"LATTES_IDENTITY_QUEUE"`
+	CurriculumQueue    string        `env:"LATTES_CURRICULUM_QUEUE"`
+	Prefetch           int           `env:"LATTES_PREFETCH"`
+	MaxAttempts        int           `env:"LATTES_MAX_ATTEMPTS"`
 	Headless           bool          `env:"LATTES_HEADLESS"`
 	ChromiumPath       string        `env:"LATTES_CHROMIUM_PATH"`
 	PageTimeout        time.Duration `env:"LATTES_PAGE_TIMEOUT"`
@@ -44,8 +47,11 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		Enabled:            true,
-		PollInterval:       10 * time.Second,
-		LeaseDuration:      10 * time.Minute,
+		RabbitMQURL:        "amqp://guest:guest@localhost:5672/",
+		IdentityQueue:      queue.DefaultIdentityQueue,
+		CurriculumQueue:    queue.DefaultCurriculumQueue,
+		Prefetch:           queue.DefaultPrefetch,
+		MaxAttempts:        queue.DefaultMaxAttempts,
 		Headless:           true,
 		PageTimeout:        60 * time.Second,
 		PageSettle:         4 * time.Second,
@@ -59,8 +65,11 @@ func DefaultConfig() Config {
 
 var envSchema = z.Struct(z.Shape{
 	"Enabled":            z.Bool(),
-	"PollInterval":       durationSchema("LATTES_POLL_INTERVAL deve ser maior que zero"),
-	"LeaseDuration":      durationSchema("LATTES_LEASE_DURATION deve ser maior que zero"),
+	"RabbitMQURL":        z.String().Trim().Min(1).URL().TestFunc(isAMQPScheme, z.Message("LATTES_RABBITMQ_URL deve usar amqp ou amqps")),
+	"IdentityQueue":      z.String().Trim().Min(1, z.Message("LATTES_IDENTITY_QUEUE é obrigatória")),
+	"CurriculumQueue":    z.String().Trim().Min(1, z.Message("LATTES_CURRICULUM_QUEUE é obrigatória")),
+	"Prefetch":           z.Int().GTE(1, z.Message("LATTES_PREFETCH deve ser maior ou igual a 1")),
+	"MaxAttempts":        z.Int().GTE(1, z.Message("LATTES_MAX_ATTEMPTS deve ser maior ou igual a 1")),
 	"Headless":           z.Bool(),
 	"ChromiumPath":       z.String().Trim(),
 	"PageTimeout":        durationSchema("LATTES_PAGE_TIMEOUT deve ser maior que zero"),
@@ -91,11 +100,20 @@ func ConfigFromEnv() (Config, error) {
 }
 
 func (c Config) Validate() error {
-	if c.PollInterval <= 0 {
-		return errors.New("LATTES_POLL_INTERVAL deve ser maior que zero")
+	if err := validateAMQPURL(c.RabbitMQURL); err != nil {
+		return fmt.Errorf("LATTES_RABBITMQ_URL inválida: %w", err)
 	}
-	if c.LeaseDuration <= 0 {
-		return errors.New("LATTES_LEASE_DURATION deve ser maior que zero")
+	if strings.TrimSpace(c.IdentityQueue) == "" {
+		return errors.New("LATTES_IDENTITY_QUEUE é obrigatória")
+	}
+	if strings.TrimSpace(c.CurriculumQueue) == "" {
+		return errors.New("LATTES_CURRICULUM_QUEUE é obrigatória")
+	}
+	if c.Prefetch < 1 {
+		return errors.New("LATTES_PREFETCH deve ser maior ou igual a 1")
+	}
+	if c.MaxAttempts < 1 {
+		return errors.New("LATTES_MAX_ATTEMPTS deve ser maior ou igual a 1")
 	}
 	if c.PageTimeout <= 0 {
 		return errors.New("LATTES_PAGE_TIMEOUT deve ser maior que zero")
@@ -119,9 +137,9 @@ func (c Config) Validate() error {
 }
 
 type Module struct {
-	store   domain.Store
-	worker  *app.Worker
-	browser *scraper.Browser
+	store    domain.Store
+	consumer *queue.Consumer
+	browser  *scraper.Browser
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -151,11 +169,20 @@ func New(pool *pgxpool.Pool, cfg Config) (*Module, error) {
 	browser := scraper.NewBrowser(browserConfig)
 	cnpq := scraper.New(browser, browserConfig)
 	parser := scraper.NewCurriculumParser()
-	repository := store.NewPostgres(pool, nil, cfg.LeaseDuration)
+	repository := store.NewPostgres(pool, nil)
 
 	return &Module{
-		store:   repository,
-		worker:  app.NewWorker(repository, cnpq, parser, cfg.PollInterval, nil),
+		store: repository,
+		consumer: queue.NewConsumer(
+			repository, cnpq, parser, nil,
+			queue.Config{
+				URL:             cfg.RabbitMQURL,
+				IdentityQueue:   cfg.IdentityQueue,
+				CurriculumQueue: cfg.CurriculumQueue,
+				Prefetch:        cfg.Prefetch,
+				MaxAttempts:     cfg.MaxAttempts,
+			},
+		),
 		browser: browser,
 	}, nil
 }
@@ -179,7 +206,7 @@ func (m *Module) Start(parent context.Context) error {
 
 	go func() {
 		defer close(done)
-		m.worker.Run(ctx)
+		_ = m.consumer.Run(ctx)
 	}()
 	return nil
 }
@@ -203,18 +230,24 @@ func (m *Module) Stop(ctx context.Context) error {
 	return m.browser.Close()
 }
 
+// EnqueueIdentity registra um pedido manual de busca de identidade no
+// registry.outbox. O Conduit publica no exchange `cdc` e o consumer do Lattes
+// processa. Retorna o ID da linha do outbox para rastreio.
 func (m *Module) EnqueueIdentity(ctx context.Context, request domain.IdentityRequest) (uuid.UUID, error) {
 	if err := request.Validate(); err != nil {
 		return uuid.Nil, err
 	}
-	return m.store.Enqueue(ctx, domain.RequestIdentity, request)
+	return m.store.EnqueueIdentityRequest(ctx, request)
 }
 
+// EnqueueCurriculum registra um pedido manual de busca de currículo no
+// lattes.outbox. O Conduit publica no exchange `cdc` e o consumer do Lattes
+// processa. Retorna o ID da linha do outbox para rastreio.
 func (m *Module) EnqueueCurriculum(ctx context.Context, request domain.CurriculumRequest) (uuid.UUID, error) {
 	if err := request.Validate(); err != nil {
 		return uuid.Nil, err
 	}
-	return m.store.Enqueue(ctx, domain.RequestCurriculum, request)
+	return m.store.EnqueueCurriculumRequest(ctx, request)
 }
 
 func issuesError(issues z.ZogIssueList) error {
@@ -247,4 +280,20 @@ func durationCoercer(data any) (any, error) {
 func isHTTPScheme(val *string, _ z.Ctx) bool {
 	trimmed := strings.TrimSpace(*val)
 	return strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://")
+}
+
+func isAMQPScheme(val *string, _ z.Ctx) bool {
+	trimmed := strings.TrimSpace(*val)
+	return strings.HasPrefix(trimmed, "amqp://") || strings.HasPrefix(trimmed, "amqps://")
+}
+
+func validateAMQPURL(raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return errors.New("é obrigatória")
+	}
+	if !strings.HasPrefix(trimmed, "amqp://") && !strings.HasPrefix(trimmed, "amqps://") {
+		return errors.New("deve usar amqp ou amqps")
+	}
+	return nil
 }

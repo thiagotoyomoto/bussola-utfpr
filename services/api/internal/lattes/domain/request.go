@@ -7,37 +7,9 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 )
-
-type RequestType string
-
-const (
-	RequestIdentity RequestType = "identity"
-
-	RequestCurriculum RequestType = "curriculum"
-)
-
-type RequestStatus string
-
-const (
-	StatusPending    RequestStatus = "pending"
-	StatusProcessing RequestStatus = "processing"
-	StatusDone       RequestStatus = "done"
-	StatusFailed     RequestStatus = "failed"
-)
-
-type Request struct {
-	ID         uuid.UUID
-	Type       RequestType
-	Payload    json.RawMessage
-	Status     RequestStatus
-	LeaseUntil *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  *time.Time
-}
 
 type IdentityRequest struct {
 	ProfessorID uuid.UUID `json:"professor_id"`
@@ -166,6 +138,20 @@ type FetchedCurriculum struct {
 	LattesID10 string
 	LattesID16 string
 }
+
+// Pedidos de busca trafegam na fila do RabbitMQ via outbox transacional
+// (Conduit publica no exchange `cdc`):
+//   - registry.outbox, aggregate_type lattes_identity_request, gera a routing
+//     key bussola.registry.lattes_identity_request (fila identity);
+//   - lattes.outbox, aggregate_type lattes_curriculum_request, gera a routing
+//     key bussola.lattes.lattes_curriculum_request (fila curriculum).
+// O payload da linha é o JSON do pedido (IdentityRequest/CurriculumRequest).
+const (
+	OutboxAggregateIdentityRequest   = "lattes_identity_request"
+	OutboxTypeIdentityRequested      = "LattesIdentityRequested"
+	OutboxAggregateCurriculumRequest = "lattes_curriculum_request"
+	OutboxTypeCurriculumRequested    = "LattesCurriculumRequested"
+)
 
 func DecodePayload[T any](payload json.RawMessage) (T, error) {
 	var value T

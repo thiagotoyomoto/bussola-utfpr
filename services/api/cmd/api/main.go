@@ -113,14 +113,8 @@ func run() error {
 		return err
 	}
 
-	r := httpapi.New()
+	r := httpapi.New(cfg.CORSAllowedOrigins...)
 	httpapi.Mount(r, authModule)
-
-	registryModule, err := registry.New(pool)
-	if err != nil {
-		return err
-	}
-	httpapi.Mount(r, registryModule)
 
 	lattesConfig, err := lattes.ConfigFromEnv()
 	if err != nil {
@@ -140,11 +134,19 @@ func run() error {
 			_ = lattesModule.Stop(stopCtx)
 		}()
 		log.Printf(
-			"lattes: worker ativo (intervalo=%s, lease=%s)",
-			lattesConfig.PollInterval,
-			lattesConfig.LeaseDuration,
+			"lattes: consumer ativo (filas=%s,%s, prefetch=%d, max_attempts=%d)",
+			lattesConfig.IdentityQueue,
+			lattesConfig.CurriculumQueue,
+			lattesConfig.Prefetch,
+			lattesConfig.MaxAttempts,
 		)
 	}
+
+	registryModule, err := registry.New(pool)
+	if err != nil {
+		return err
+	}
+	httpapi.Mount(r, registryModule)
 
 	searchConfig, err := search.ConfigFromEnv()
 	if err != nil {
