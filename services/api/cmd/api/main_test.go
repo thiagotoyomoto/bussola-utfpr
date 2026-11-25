@@ -6,7 +6,7 @@ import (
 )
 
 var apiEnvKeys = []string{
-	"HTTP_SCHEMA", "HTTP_DOMAIN", "HTTP_PORT", "HTTP_PREFIX",
+	"HTTP_SCHEMA", "HTTP_DOMAIN", "HTTP_PORT", "HTTP_PREFIX", "HTTP_CORS_ALLOWED_ORIGINS",
 	"DATABASE_DEFAULT_HOST", "DATABASE_DEFAULT_PORT", "DATABASE_DEFAULT_DATABASE",
 	"DATABASE_DEFAULT_USERNAME", "DATABASE_DEFAULT_PASSWORD",
 	"AUTH_PROVIDER_GOOGLE_CLIENT_ID", "AUTH_PROVIDER_GOOGLE_CLIENT_SECRET",
@@ -61,6 +61,9 @@ func TestConfigFromEnvDefaults(t *testing.T) {
 	}
 	if !cfg.RegistryKnowledgeAreaEnabled || cfg.RegistryKnowledgeAreaQueue != "bussola.registry.lattes.knowledge_area" {
 		t.Fatalf("registry = %v/%q", cfg.RegistryKnowledgeAreaEnabled, cfg.RegistryKnowledgeAreaQueue)
+	}
+	if len(cfg.CORSAllowedOrigins) != 1 || cfg.CORSAllowedOrigins[0] != "http://localhost:5173" {
+		t.Fatalf("CORS = %v, esperado [http://localhost:5173]", cfg.CORSAllowedOrigins)
 	}
 }
 

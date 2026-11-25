@@ -63,3 +63,38 @@ func TestModuleRoutesStandaloneForMicroservice(t *testing.T) {
 		t.Fatalf("remount: status = %d, esperado 200", rec.Code)
 	}
 }
+
+func TestCORSAllowsLocalFrontend(t *testing.T) {
+	r := New()
+	r.Get("/ping", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("pong"))
+	})
+
+	preflight := httptest.NewRequest(http.MethodOptions, "/ping", nil)
+	preflight.Header.Set("Origin", "http://localhost:5173")
+	preflight.Header.Set("Access-Control-Request-Method", http.MethodGet)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, preflight)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("preflight: status = %d, esperado 200", rec.Code)
+	}
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:5173" {
+		t.Fatalf("preflight: Allow-Origin = %q, esperado %q", got, "http://localhost:5173")
+	}
+
+	get := httptest.NewRequest(http.MethodGet, "/ping", nil)
+	get.Header.Set("Origin", "http://localhost:5173")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, get)
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:5173" {
+		t.Fatalf("get: Allow-Origin = %q, esperado %q", got, "http://localhost:5173")
+	}
+
+	evil := httptest.NewRequest(http.MethodGet, "/ping", nil)
+	evil.Header.Set("Origin", "http://evil.example")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, evil)
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("origem não listada deve ficar sem Allow-Origin, obteve %q", got)
+	}
+}

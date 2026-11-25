@@ -20,10 +20,11 @@ import (
 // As configs dos módulos (search, lattes, graphwriter) ficam em cada pacote;
 // aqui ficam HTTP, banco, auth e o consumer do registry.
 type APIConfig struct {
-	HTTPSchema string `env:"HTTP_SCHEMA"`
-	HTTPDomain string `env:"HTTP_DOMAIN"`
-	HTTPPort   string `env:"HTTP_PORT"`
-	HTTPPrefix string `env:"HTTP_PREFIX"`
+	HTTPSchema         string   `env:"HTTP_SCHEMA"`
+	HTTPDomain         string   `env:"HTTP_DOMAIN"`
+	HTTPPort           string   `env:"HTTP_PORT"`
+	HTTPPrefix         string   `env:"HTTP_PREFIX"`
+	CORSAllowedOrigins []string `env:"HTTP_CORS_ALLOWED_ORIGINS"`
 
 	DBHost     string `env:"DATABASE_DEFAULT_HOST"`
 	DBPort     string `env:"DATABASE_DEFAULT_PORT"`
@@ -53,10 +54,11 @@ type APIConfig struct {
 // DefaultAPIConfig retorna os defaults históricos do binário da API.
 func DefaultAPIConfig() APIConfig {
 	return APIConfig{
-		HTTPSchema: "http",
-		HTTPDomain: "localhost",
-		HTTPPort:   "8080",
-		HTTPPrefix: "",
+		HTTPSchema:         "http",
+		HTTPDomain:         "localhost",
+		HTTPPort:           "8080",
+		HTTPPrefix:         "",
+		CORSAllowedOrigins: []string{"http://localhost:5173"},
 
 		DBHost:     "localhost",
 		DBPort:     "5432",
@@ -80,10 +82,11 @@ func DefaultAPIConfig() APIConfig {
 }
 
 var apiEnvSchema = z.Struct(z.Shape{
-	"HTTPSchema": z.String().Trim().OneOf([]string{"http", "https"}, z.Message("HTTP_SCHEMA deve ser http ou https")),
-	"HTTPDomain": z.String().Trim().Min(1, z.Message("HTTP_DOMAIN é obrigatório")),
-	"HTTPPort":   z.String().Trim().TestFunc(isPort, z.Message("HTTP_PORT deve ser uma porta TCP 1-65535")),
-	"HTTPPrefix": z.String().Trim().TestFunc(isHTTPPrefix, z.Message("HTTP_PREFIX deve começar com '/'")),
+	"HTTPSchema":         z.String().Trim().OneOf([]string{"http", "https"}, z.Message("HTTP_SCHEMA deve ser http ou https")),
+	"HTTPDomain":         z.String().Trim().Min(1, z.Message("HTTP_DOMAIN é obrigatório")),
+	"HTTPPort":           z.String().Trim().TestFunc(isPort, z.Message("HTTP_PORT deve ser uma porta TCP 1-65535")),
+	"HTTPPrefix":         z.String().Trim().TestFunc(isHTTPPrefix, z.Message("HTTP_PREFIX deve começar com '/'")),
+	"CORSAllowedOrigins": z.Slice(z.String().Trim().Min(1).TestFunc(isHTTPOrigin, z.Message("HTTP_CORS_ALLOWED_ORIGINS deve conter origens http/https válidas")), z.WithCoercer(csvCoercer)).Min(1, z.Message("HTTP_CORS_ALLOWED_ORIGINS deve ter ao menos uma origem")),
 
 	"DBHost":     z.String().Trim().Min(1, z.Message("DATABASE_DEFAULT_HOST é obrigatório")),
 	"DBPort":     z.String().Trim().TestFunc(isPort, z.Message("DATABASE_DEFAULT_PORT deve ser uma porta TCP 1-65535")),
@@ -140,6 +143,14 @@ func (c APIConfig) Validate() error {
 	}
 	if port, err := strconv.Atoi(strings.TrimSpace(c.HTTPPort)); err != nil || port < 1 || port > 65535 {
 		return fmt.Errorf("HTTP_PORT inválida: %q", c.HTTPPort)
+	}
+	if len(c.CORSAllowedOrigins) == 0 {
+		return errors.New("HTTP_CORS_ALLOWED_ORIGINS deve ter ao menos uma origem")
+	}
+	for _, origin := range c.CORSAllowedOrigins {
+		if err := validateOrigin(origin); err != nil {
+			return fmt.Errorf("HTTP_CORS_ALLOWED_ORIGINS inválida %q: %w", origin, err)
+		}
 	}
 	if _, err := hash.NewArgon2id(hash.Config{
 		Memory:      uint32(c.Argon2Memory),
@@ -222,4 +233,40 @@ func isPort(val *string, _ z.Ctx) bool {
 func isHTTPPrefix(val *string, _ z.Ctx) bool {
 	prefix := strings.TrimSpace(*val)
 	return prefix == "" || strings.HasPrefix(prefix, "/")
+}
+
+func csvCoercer(data any) (any, error) {
+	raw, ok := data.(string)
+	if !ok {
+		return nil, fmt.Errorf("lista esperava string separada por vírgula, recebeu %T", data)
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]any, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("lista não pode ser vazia")
+	}
+	return out, nil
+}
+
+func validateOrigin(raw string) error {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return err
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return errors.New("deve usar http ou https")
+	}
+	if parsed.Host == "" {
+		return errors.New("deve conter host")
+	}
+	return nil
+}
+
+func isHTTPOrigin(val *string, _ z.Ctx) bool {
+	return validateOrigin(strings.TrimSpace(*val)) == nil
 }
