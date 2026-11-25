@@ -155,6 +155,21 @@ func courseEventDataWithDeleted(course domain.Course, deletedAt *time.Time) grap
 	return data
 }
 
+func availabilityEventData(item domain.Availability) graph_events.ProfessorAvailabilityData {
+	themeIDs := item.ThemeIDs
+	if themeIDs == nil {
+		themeIDs = []uuid.UUID{}
+	}
+	return graph_events.ProfessorAvailabilityData{
+		ID:             item.ID,
+		ProfessorID:    item.ProfessorID,
+		AcademicTermID: item.AcademicTermID,
+		Status:         string(item.Status),
+		ThemeIDs:       themeIDs,
+		UpdatedAt:      eventTime(item.CreatedAt, item.UpdatedAt),
+	}
+}
+
 type availabilitySnapshot struct {
 	ID             uuid.UUID
 	ProfessorID    uuid.UUID
@@ -173,18 +188,5 @@ func (a availabilitySnapshot) domain() domain.ProfessorAvailability {
 		Available:      a.Available,
 		MaxStudents:    a.MaxStudents,
 		Notes:          a.Notes,
-	}
-}
-
-func (a availabilitySnapshot) eventData() graph_events.ProfessorAvailabilityData {
-	termID := a.AcademicTermID
-	return graph_events.ProfessorAvailabilityData{
-		ID:             a.ID,
-		ProfessorID:    a.ProfessorID,
-		AcademicTermID: &termID,
-		Available:      a.Available,
-		MaxStudents:    a.MaxStudents,
-		Notes:          a.Notes,
-		UpdatedAt:      eventTime(a.CreatedAt, a.UpdatedAt),
 	}
 }

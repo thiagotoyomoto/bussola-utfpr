@@ -173,14 +173,13 @@ type ProfessorData struct {
 }
 
 type ProfessorAvailabilityData struct {
-	ID             uuid.UUID  `json:"id"`
-	ProfessorID    uuid.UUID  `json:"professor_id"`
-	AcademicTermID *uuid.UUID `json:"academic_term_id"`
-	Available      bool       `json:"available"`
-	MaxStudents    int        `json:"max_students"`
-	Notes          string     `json:"notes"`
-	UpdatedAt      time.Time  `json:"updated_at"`
-	DeletedAt      *time.Time `json:"deleted_at,omitempty"`
+	ID             uuid.UUID   `json:"id"`
+	ProfessorID    uuid.UUID   `json:"professor_id"`
+	AcademicTermID uuid.UUID   `json:"academic_term_id"`
+	Status         string      `json:"status"`
+	ThemeIDs       []uuid.UUID `json:"theme_ids"`
+	UpdatedAt      time.Time   `json:"updated_at"`
+	DeletedAt      *time.Time  `json:"deleted_at,omitempty"`
 }
 
 type TccThemeData struct {
@@ -473,6 +472,20 @@ func validateData(data any) error {
 	case ProfessorData:
 		return validateUpdatedAt(value.UpdatedAt)
 	case ProfessorAvailabilityData:
+		if value.ID == uuid.Nil {
+			return fmt.Errorf("graph_events: id obrigatório na disponibilidade")
+		}
+		if value.ProfessorID == uuid.Nil {
+			return fmt.Errorf("graph_events: professor_id obrigatório na disponibilidade")
+		}
+		if value.AcademicTermID == uuid.Nil {
+			return fmt.Errorf("graph_events: academic_term_id obrigatório na disponibilidade")
+		}
+		switch value.Status {
+		case "available", "unavailable", "not_informed":
+		default:
+			return fmt.Errorf("graph_events: status inválido %q na disponibilidade", value.Status)
+		}
 		return validateUpdatedAt(value.UpdatedAt)
 	case TccThemeData:
 		return validateUpdatedAt(value.UpdatedAt)

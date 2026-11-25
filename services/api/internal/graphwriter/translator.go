@@ -343,6 +343,9 @@ func translateProfessorAvailability(graph string, data graph_events.ProfessorAva
 		builder.deletePattern(professor + " " + vivoRelatedBy + " " + iri + " .")
 		return builder.String(), nil
 	}
+	if data.AcademicTermID == uuid.Nil {
+		return "", fmt.Errorf("graph-writer: professor_availability %s sem academic_term", data.ID)
+	}
 
 	modified, err := dateTimeLiteral(data.UpdatedAt)
 	if err != nil {
@@ -352,14 +355,17 @@ func translateProfessorAvailability(graph string, data graph_events.ProfessorAva
 	triples := []string{
 		triple(iri, rdfType, bussolaAdvisingAvailability),
 		triple(iri, vivoRelates, professor),
-		triple(iri, bussolaIsAvailable, booleanLiteral(data.Available)),
-		triple(iri, bussolaMaxStudents, integerLiteral(data.MaxStudents)),
+		triple(iri, bussolaForAcademicTerm, entityIRI(entityAcademicTerm, data.AcademicTermID)),
+		triple(iri, bussolaIsAvailable, booleanLiteral(data.Status == "available")),
 		triple(iri, dctermsModified, modified),
 		triple(professor, vivoRelatedBy, iri),
 	}
-	if data.AcademicTermID != nil && *data.AcademicTermID != uuid.Nil {
+	for _, themeID := range data.ThemeIDs {
+		if themeID == uuid.Nil {
+			continue
+		}
 		triples = append(triples,
-			triple(iri, bussolaForAcademicTerm, entityIRI(entityAcademicTerm, *data.AcademicTermID)),
+			triple(iri, dctermsSubject, entityIRI(entityTccTheme, themeID)),
 		)
 	}
 	builder.insert(triples)

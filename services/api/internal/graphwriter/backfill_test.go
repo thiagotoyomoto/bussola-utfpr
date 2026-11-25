@@ -166,15 +166,14 @@ func backfillProfessorEvent() graph_events.Event {
 }
 
 func backfillAvailabilityEvent() graph_events.Event {
-	term := translatorTermID
 	return mustEvent(graph_events.NewProfessorAvailabilityEvent(
 		graph_events.ProfessorAvailabilityUpdated,
 		graph_events.ProfessorAvailabilityData{
 			ID:             translatorAvailabilityID,
 			ProfessorID:    translatorProfessorID,
-			AcademicTermID: &term,
-			Available:      true,
-			MaxStudents:    3,
+			AcademicTermID: translatorTermID,
+			Status:         "available",
+			ThemeIDs:       []uuid.UUID{},
 			UpdatedAt:      translatorTestTime,
 		},
 		translatorTestTime,

@@ -213,33 +213,31 @@ func (s *BackfillStore) ProfessorEvents(ctx context.Context) ([]graph_events.Eve
 
 func (s *BackfillStore) AvailabilityEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, professor_id, academic_term_id::text, available, max_students,
-		       notes, created_at, updated_at
-		  FROM registry."professor_tcc_availability"
+		SELECT id, professor_id, academic_term_id, status, theme_ids,
+		       created_at, updated_at
+		  FROM registry."professor_availability"
 		 WHERE deleted_at IS NULL
-		 ORDER BY professor_id, academic_term_id NULLS FIRST, created_at, id`)
+		 ORDER BY professor_id, academic_term_id, created_at, id`)
 	if err != nil {
-		return nil, fmt.Errorf("consultar professor_tcc_availability: %w", err)
+		return nil, fmt.Errorf("consultar professor_availability: %w", err)
 	}
 	defer rows.Close()
 
 	events := make([]graph_events.Event, 0)
 	for rows.Next() {
 		var (
-			data           graph_events.ProfessorAvailabilityData
-			academicTermID sql.NullString
-			createdAt      time.Time
-			updatedAt      sql.NullTime
+			data      graph_events.ProfessorAvailabilityData
+			createdAt time.Time
+			updatedAt sql.NullTime
 		)
 		if err := rows.Scan(
-			&data.ID, &data.ProfessorID, &academicTermID, &data.Available,
-			&data.MaxStudents, &data.Notes, &createdAt, &updatedAt,
+			&data.ID, &data.ProfessorID, &data.AcademicTermID, &data.Status,
+			&data.ThemeIDs, &createdAt, &updatedAt,
 		); err != nil {
-			return nil, fmt.Errorf("ler professor_tcc_availability: %w", err)
+			return nil, fmt.Errorf("ler professor_availability: %w", err)
 		}
-		data.AcademicTermID, err = backfillOptionalUUID(academicTermID)
-		if err != nil {
-			return nil, fmt.Errorf("professor_availability %s: academic_term_id inválido: %w", data.ID, err)
+		if data.ThemeIDs == nil {
+			data.ThemeIDs = []uuid.UUID{}
 		}
 		data.UpdatedAt = backfillTime(createdAt, updatedAt)
 		event, err := graph_events.NewProfessorAvailabilityEvent(
@@ -251,7 +249,7 @@ func (s *BackfillStore) AvailabilityEvents(ctx context.Context) ([]graph_events.
 		events = append(events, event)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterar professor_tcc_availability: %w", err)
+		return nil, fmt.Errorf("iterar professor_availability: %w", err)
 	}
 	return events, nil
 }
@@ -460,7 +458,7 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		    (SELECT count(*) FROM registry."organizational_unit" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."academic_term" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."professors" WHERE deleted_at IS NULL),
-		    (SELECT count(*) FROM registry."professor_tcc_availability" WHERE deleted_at IS NULL),
+		    (SELECT count(*) FROM registry."professor_availability" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."professor_tcc_themes" WHERE deleted_at IS NULL),
 		    (SELECT count(*) FROM registry."course" WHERE deleted_at IS NULL),
 		    (SELECT count(DISTINCT lattes_knowledge_area_id)

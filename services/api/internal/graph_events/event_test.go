@@ -148,9 +148,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 			event: must(NewAcademicTermEvent(AcademicTermCreated, AcademicTermData{
 				ID:             testTermID,
 				OrganizationID: testOrganizationID,
-				Year:           2026,
-				Term:           1,
-				Name:           "2026/1",
+				Name:           "2026.1",
 				StartsOn:       testStartsOn,
 				EndsOn:         testEndsOn,
 				UpdatedAt:      testUpdatedAt,
@@ -169,9 +167,7 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
   "data": {
     "id": "018f4f2a-3c1b-7d2e-9a4f-444444444444",
     "organization_id": "018f4f2a-3c1b-7d2e-9a4f-000000000001",
-    "year": 2026,
-    "term": 1,
-    "name": "2026/1",
+    "name": "2026.1",
     "starts_on": "2026-03-02T00:00:00Z",
     "ends_on": "2026-07-10T00:00:00Z",
     "updated_at": "2026-11-08T11:30:00Z"
@@ -211,10 +207,9 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
 			event: must(NewProfessorAvailabilityEvent(ProfessorAvailabilityUpdated, ProfessorAvailabilityData{
 				ID:             testAvailabilityID,
 				ProfessorID:    testProfessorID,
-				AcademicTermID: &testTermID,
-				Available:      true,
-				MaxStudents:    3,
-				Notes:          "Primeiro semestre",
+				AcademicTermID: testTermID,
+				Status:         "available",
+				ThemeIDs:       []uuid.UUID{testThemeID},
 				UpdatedAt:      testUpdatedAt,
 			}, testOccurredAt)),
 			want: `
@@ -232,9 +227,10 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
     "id": "018f4f2a-3c1b-7d2e-9a4f-dddddddddddd",
     "professor_id": "018f4f2a-3c1b-7d2e-9a4f-555555555555",
     "academic_term_id": "018f4f2a-3c1b-7d2e-9a4f-444444444444",
-    "available": true,
-    "max_students": 3,
-    "notes": "Primeiro semestre",
+    "status": "available",
+    "theme_ids": [
+      "018f4f2a-3c1b-7d2e-9a4f-666666666666"
+    ],
     "updated_at": "2026-11-08T11:30:00Z"
   }
 }`,

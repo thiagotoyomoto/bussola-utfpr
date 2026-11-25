@@ -483,13 +483,13 @@ func scanProfessor(row professorRowScanner) (graph_events.ProfessorData, error) 
 
 func (s *Store) availabilityEvents(ctx context.Context) ([]graph_events.Event, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, professor_id, academic_term_id::text, available, max_students,
-		       notes, created_at, updated_at
-		  FROM registry."professor_tcc_availability"
+		SELECT id, professor_id, academic_term_id, status, theme_ids,
+		       created_at, updated_at
+		  FROM registry."professor_availability"
 		 WHERE deleted_at IS NULL
-		 ORDER BY professor_id, academic_term_id NULLS FIRST, created_at, id`)
+		 ORDER BY professor_id, academic_term_id, created_at, id`)
 	if err != nil {
-		return nil, fmt.Errorf("consultar professor_tcc_availability: %w", err)
+		return nil, fmt.Errorf("consultar professor_availability: %w", err)
 	}
 	defer rows.Close()
 
@@ -508,16 +508,16 @@ func (s *Store) availabilityEvents(ctx context.Context) ([]graph_events.Event, e
 		events = append(events, event)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterar professor_tcc_availability: %w", err)
+		return nil, fmt.Errorf("iterar professor_availability: %w", err)
 	}
 	return events, nil
 }
 
 func (s *Store) availabilityRow(ctx context.Context, id uuid.UUID) (graph_events.ProfessorAvailabilityData, error) {
 	data, err := scanAvailability(s.pool.QueryRow(ctx, `
-		SELECT id, professor_id, academic_term_id::text, available, max_students,
-		       notes, created_at, updated_at
-		  FROM registry."professor_tcc_availability"
+		SELECT id, professor_id, academic_term_id, status, theme_ids,
+		       created_at, updated_at
+		  FROM registry."professor_availability"
 		 WHERE id = $1
 		   AND deleted_at IS NULL`,
 		id,
@@ -534,22 +534,19 @@ type availabilityRowScanner interface {
 
 func scanAvailability(row availabilityRowScanner) (graph_events.ProfessorAvailabilityData, error) {
 	var (
-		data           graph_events.ProfessorAvailabilityData
-		academicTermID sql.NullString
-		createdAt      time.Time
-		updatedAt      sql.NullTime
+		data      graph_events.ProfessorAvailabilityData
+		createdAt time.Time
+		updatedAt sql.NullTime
 	)
 	if err := row.Scan(
-		&data.ID, &data.ProfessorID, &academicTermID, &data.Available,
-		&data.MaxStudents, &data.Notes, &createdAt, &updatedAt,
+		&data.ID, &data.ProfessorID, &data.AcademicTermID, &data.Status,
+		&data.ThemeIDs, &createdAt, &updatedAt,
 	); err != nil {
-		return graph_events.ProfessorAvailabilityData{}, fmt.Errorf("ler professor_tcc_availability: %w", err)
+		return graph_events.ProfessorAvailabilityData{}, fmt.Errorf("ler professor_availability: %w", err)
 	}
-	termUUID, err := optionalUUID(academicTermID)
-	if err != nil {
-		return graph_events.ProfessorAvailabilityData{}, fmt.Errorf("professor_availability %s: academic_term_id inválido: %w", data.ID, err)
+	if data.ThemeIDs == nil {
+		data.ThemeIDs = []uuid.UUID{}
 	}
-	data.AcademicTermID = termUUID
 	data.UpdatedAt = snapshotTime(createdAt, updatedAt)
 	return data, nil
 }

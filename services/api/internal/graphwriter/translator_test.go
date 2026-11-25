@@ -313,10 +313,9 @@ func TestSPARQLTranslatorAvailabilityMapping(t *testing.T) {
 		graph_events.ProfessorAvailabilityData{
 			ID:             translatorAvailabilityID,
 			ProfessorID:    translatorProfessorID,
-			AcademicTermID: &translatorTermID,
-			Available:      false,
-			MaxStudents:    0,
-			Notes:          "não escrever no grafo",
+			AcademicTermID: translatorTermID,
+			Status:         "available",
+			ThemeIDs:       []uuid.UUID{translatorThemeID},
 			UpdatedAt:      translatorTestTime,
 		},
 		translatorTestTime,
@@ -328,12 +327,11 @@ func TestSPARQLTranslatorAvailabilityMapping(t *testing.T) {
 		triple(iri, rdfType, bussolaAdvisingAvailability),
 		triple(iri, vivoRelates, professorIRI()),
 		triple(iri, bussolaForAcademicTerm, "<urn:bussola:academic-term:"+translatorTermID.String()+">"),
-		triple(iri, bussolaIsAvailable, booleanLiteral(false)),
-		triple(iri, bussolaMaxStudents, integerLiteral(0)),
+		triple(iri, bussolaIsAvailable, booleanLiteral(true)),
+		triple(iri, dctermsSubject, "<urn:bussola:tcc-theme:"+translatorThemeID.String()+">"),
 		triple(professorIRI(), vivoRelatedBy, iri),
 		triple(iri, dctermsModified, `"2026-11-08T12:34:56Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`),
 	)
-	requireNotContains(t, update, "não escrever no grafo")
 }
 
 func TestSPARQLTranslatorLattesCurriculumMapping(t *testing.T) {

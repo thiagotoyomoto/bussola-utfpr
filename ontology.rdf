@@ -2777,22 +2777,6 @@ A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
     
 
 
-    <!-- https://bussola.utfpr.edu.br/ontology/academicYear -->
-
-
-    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/academicYear">
-        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
-        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
-        <obo:IAO_0000115>The calendar year of an academic term, for example 2026 in 2026/1</obo:IAO_0000115>
-        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
-        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <rdfs:label>academic year</rdfs:label>
-    </owl:DatatypeProperty>
-    
-
-
     <!-- https://bussola.utfpr.edu.br/ontology/deletedAt -->
 
 
@@ -2884,22 +2868,6 @@ A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
         <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
         <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
         <rdfs:label>normalized name</rdfs:label>
-    </owl:DatatypeProperty>
-    
-
-
-    <!-- https://bussola.utfpr.edu.br/ontology/termNumber -->
-
-
-    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/termNumber">
-        <rdfs:domain rdf:resource="http://vivoweb.org/ontology/core#AcademicTerm"/>
-        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
-        <obo:IAO_0000115>The ordinal number of an academic term inside its year, for example 1 in 2026/1</obo:IAO_0000115>
-        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
-        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <rdfs:label>term number</rdfs:label>
     </owl:DatatypeProperty>
     
 

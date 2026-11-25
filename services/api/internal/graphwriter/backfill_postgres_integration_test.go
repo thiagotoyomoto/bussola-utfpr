@@ -33,9 +33,9 @@ func backfillIntegrationPool(t *testing.T) *pgxpool.Pool {
 		         lattes.professor_lattes_curriculum,
 		         lattes.professor_lattes_identity,
 		         registry."professor_tcc_themes",
-		         registry."professor_tcc_availability",
+		         registry."professor_availability",
 		         registry."professors",
-		         registry."academic_terms",
+		         registry."academic_term",
 		         registry."organizational_unit",
 		         registry."organizational_unit_type",
 		         registry."organization"
@@ -88,15 +88,15 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		{`INSERT INTO registry."organizational_unit" (id, organization_id, type_id, name, acronym, description)
 		  VALUES ($1, $2, $3, 'Departamento de Informática', 'DAINF', '')`,
 			[]any{fixture.unit, fixture.organization, fixture.unitType}},
-		{`INSERT INTO registry."academic_terms" (id, organization_id, year, term, name, starts_on, ends_on)
-		  VALUES ($1, $2, 2026, 2, '2026/2', '2026-08-03', '2026-12-12')`,
+		{`INSERT INTO registry."academic_term" (id, organization_id, name, starts_on, ends_on)
+		  VALUES ($1, $2, '2026.2', '2026-08-03', '2026-12-12')`,
 			[]any{fixture.term, fixture.organization}},
 		{`INSERT INTO registry."professors" (id, organizational_unit_id, full_name)
 		  VALUES ($1, $2, 'Ana Beatriz Conceição')`,
 			[]any{fixture.professor, fixture.unit}},
-		{`INSERT INTO registry."professor_tcc_availability"
-		    (id, professor_id, academic_term_id, available, max_students, notes)
-		  VALUES ($1, $2, $3, true, 3, 'notas')`,
+		{`INSERT INTO registry."professor_availability"
+		    (id, professor_id, academic_term_id, status, theme_ids)
+		  VALUES ($1, $2, $3, 'available', '{}')`,
 			[]any{fixture.availability, fixture.professor, fixture.term}},
 		{`INSERT INTO registry."professor_tcc_themes" (id, professor_id, title, description, active)
 		  VALUES ($1, $2, 'Busca semântica', 'descrição', true)`,
@@ -174,7 +174,7 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		t.Fatalf("terms = %d", len(terms))
 	}
 	termData := decodeBackfillData[graph_events.AcademicTermData](t, terms[0])
-	if termData.Year != 2026 || termData.Term != 2 || termData.Name != "2026/2" {
+	if termData.Name != "2026.2" {
 		t.Fatalf("período = %+v", termData)
 	}
 
@@ -198,8 +198,11 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		t.Fatalf("availabilities = %d", len(availabilities))
 	}
 	availabilityData := decodeBackfillData[graph_events.ProfessorAvailabilityData](t, availabilities[0])
-	if availabilityData.AcademicTermID == nil || *availabilityData.AcademicTermID != fixture.term {
+	if availabilityData.AcademicTermID != fixture.term {
 		t.Fatalf("academic_term_id = %v", availabilityData.AcademicTermID)
+	}
+	if availabilityData.Status != "available" {
+		t.Fatalf("status = %q; esperava available", availabilityData.Status)
 	}
 
 	themes, err := source.ThemeEvents(ctx)
