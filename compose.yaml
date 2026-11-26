@@ -38,15 +38,6 @@ services:
       timeout: 5s
       retries: 5
 
-  solr:
-    image: solr:10.0.0-slim
-    hostname: solr
-    ports:
-      - "8983:8983"
-    command: ["solr-precreate", "bussola"]
-    volumes:
-      - solr-data:/var/solr
-
   fuseki:
     build:
       context: .
@@ -144,7 +135,6 @@ services:
 volumes:
   dbx-data:
   postgresql-data:
-  solr-data:
   fuseki-data:
   fuseki-run:
   rabbitmq-data:
