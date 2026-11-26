@@ -141,65 +141,6 @@ services:
       retries: 12
       start_period: 5s
 
-  grafana:
-    image: docker.io/grafana/grafana
-    hostname: grafana
-    ports:
-      - "3000:3000"
-    volumes:
-      - grafana-data:/var/lib/grafana:z
-    depends_on:
-      - victoria-metrics
-      - victoria-logs
-      - victoria-traces
-
-  victoria-metrics:
-    image: docker.io/victoriametrics/victoria-metrics:v1.153.0
-    hostname: victoria-metrics
-    ports:
-      - "8428:8428"
-    volumes:
-      - victoria-metrics-data:/victoria-metrics-data
-
-  victoria-logs:
-    image: docker.io/victoriametrics/victoria-logs:v1.53.0
-    hostname: victorialogs
-    ports:
-      - "9428:9428"
-    volumes:
-      - victoria-logs-data:/victoria-logs-data
-
-  victoria-traces:
-    image: docker.io/victoriametrics/victoria-traces:v0.12.0
-    hostname: victoriatraces
-    ports:
-      - "10428:10428"
-    volumes:
-      - victoria-traces-data:/victoria-traces-data
-
-  otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.129.1
-    volumes:
-      - ./docker/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
-    command: ["--config=/etc/otelcol-contrib/config.yaml"]
-    depends_on:
-      - victoria-metrics
-
-  postgres-exporter:
-    image: docker.io/prometheuscommunity/postgres-exporter:v0.20.1
-    hostname: postgres-exporter
-    command:
-      - "--config.file=/etc/postgres-exporter/config.yaml"
-      - "--collector.stat_statements"
-      - "--collector.stat_statements.exclude_users=exporter"
-    volumes:
-      - ./docker/postgres-exporter/config.yaml:/etc/postgres-exporter/config.yaml:ro
-    ports:
-      - "9187:9187"
-    depends_on:
-      postgresql:
-        condition: service_healthy
-
 volumes:
   dbx-data:
   postgresql-data:
@@ -208,7 +149,3 @@ volumes:
   fuseki-run:
   rabbitmq-data:
   conduit-data:
-  grafana-data:
-  victoria-metrics-data:
-  victoria-logs-data:
-  victoria-traces-data:
