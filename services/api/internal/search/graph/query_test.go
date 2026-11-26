@@ -188,10 +188,52 @@ func TestQueryStructure(t *testing.T) {
 			},
 		},
 		{
+			name: "página com filtro de publicação ordena por relevância",
+			query: builder.PageQuery(domain.Filters{
+				PublicationTitle: "dados abertos",
+				PublicationProfessors: []domain.PublicationTitleMatch{
+					{ProfessorID: professorA, Score: -9.02, Rank: 1},
+					{ProfessorID: professorB, Score: -4.51, Rank: 2},
+				},
+			}, domain.Page{Page: 1, PageSize: 20}, nil),
+			contains: []string{
+				"VALUES (?professor ?publicationRank) {",
+				"(" + profAIRI + " 1)",
+				"(" + profBIRI + " 2)",
+				"ORDER BY ?publicationRank ?sortName ?professor",
+			},
+		},
+		{
+			name: "total com filtro de publicação sem matches",
+			query: builder.TotalQuery(domain.Filters{
+				PublicationTitle: "sem match",
+			}, nil),
+			contains: []string{
+				"SELECT (COUNT(DISTINCT ?professor) AS ?total)",
+				"VALUES ?professor { }",
+			},
+			absent: []string{"LIMIT", "OFFSET"},
+		},
+		{
+			name: "página com filtro de publicação compartilha o mesmo rank em empates",
+			query: builder.PageQuery(domain.Filters{
+				PublicationTitle: "dados",
+				PublicationProfessors: []domain.PublicationTitleMatch{
+					{ProfessorID: professorA, Score: -4.51, Rank: 1},
+					{ProfessorID: professorB, Score: -4.51, Rank: 1},
+				},
+			}, domain.Page{Page: 1, PageSize: 20}, nil),
+			contains: []string{
+				"(" + profAIRI + " 1)",
+				"(" + profBIRI + " 1)",
+				"ORDER BY ?publicationRank ?sortName ?professor",
+			},
+		},
+		{
 			name:  "detalhes com período de exibição",
 			query: builder.DetailsQuery([]uuid.UUID{professorA, professorB}, &term, nil),
 			contains: []string{
-				"SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?availability ?term ?available ?maxStudents ?availabilityTheme ?lattesURL",
+				"SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI ?availability ?term ?available ?maxStudents ?availabilityTheme ?lattesURL",
 				"VALUES ?professor",
 				profAIRI,
 				profBIRI,
@@ -202,6 +244,14 @@ func TestQueryStructure(t *testing.T) {
 				"vivo:abbreviation",
 				"dcterms:subject ?theme",
 				"bussola:TccTheme",
+				"?professor brcris:hasPublication ?publication",
+				"?publication a bibo:Document",
+				"OPTIONAL { ?publication rdfs:label ?publicationTitle . }",
+				"OPTIONAL { ?publication skos:definition ?publicationDetails . }",
+				"OPTIONAL { ?publication bussola:category ?publicationCategory . }",
+				"OPTIONAL { ?publication bussola:year ?publicationYear . }",
+				"OPTIONAL { ?publication bibo:doi ?publicationDOI . }",
+				"OPTIONAL { ?publication dcterms:modified ?publicationModified . }",
 			},
 			absent: []string{"VALUES ?selectedArea"},
 		},
@@ -306,6 +356,44 @@ func TestQuerySharesWhereBetweenTotalAndPage(t *testing.T) {
 	pageWhere := whereSection(t, page)
 	if totalWhere != pageWhere {
 		t.Fatalf("WHERE de total e página divergem:\n--- total ---\n%s\n--- página ---\n%s", totalWhere, pageWhere)
+	}
+}
+
+func TestQuerySharesWhereBetweenTotalAndPageWithPublicationFilter(t *testing.T) {
+	builder := newTestBuilder(t)
+	filters := domain.Filters{
+		PublicationTitle: "dados abertos",
+		PublicationProfessors: []domain.PublicationTitleMatch{
+			{ProfessorID: professorA, Score: -9.02, Rank: 1},
+			{ProfessorID: professorB, Score: -4.51, Rank: 2},
+		},
+	}
+
+	total := builder.TotalQuery(filters, nil)
+	page := builder.PageQuery(filters, domain.Page{Page: 1, PageSize: 20}, nil)
+
+	totalWhere := whereSection(t, total)
+	pageWhere := whereSection(t, page)
+	if totalWhere != pageWhere {
+		t.Fatalf("WHERE de total e página divergem:\n--- total ---\n%s\n--- página ---\n%s", totalWhere, pageWhere)
+	}
+}
+
+func TestQueryDetailsRestrictsPublicationsToPageProfessors(t *testing.T) {
+	builder := newTestBuilder(t)
+	professorIRI := "<urn:bussola:professor:" + professorA.String() + ">"
+
+	query := builder.DetailsQuery([]uuid.UUID{professorA}, &term, nil)
+
+	values := "        VALUES ?professor {\n            " + professorIRI + "\n        }"
+	if !strings.Contains(query, values) {
+		t.Fatalf("VALUES ?professor da página ausente:\n%s", query)
+	}
+	if strings.Contains(query, professorB.String()) {
+		t.Fatalf("detalhes incluíram professor fora da página:\n%s", query)
+	}
+	if !strings.Contains(query, "?professor brcris:hasPublication ?publication") {
+		t.Fatalf("bloco de publicações não usa a restrição ?professor:\n%s", query)
 	}
 }
 

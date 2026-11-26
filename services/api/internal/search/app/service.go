@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -17,11 +19,17 @@ const (
 	maxKnowledgeAreas      = 20
 	maxOrganizations       = 20
 	maxOrganizationalUnits = 20
+
+	maxPublicationTitleLength = 200
 )
 
 type Config struct {
 	PageSizeDefault int
 	PageSizeMax     int
+
+	// PublicationTitles resolve publication.title em professores ranqueados
+	// por BM25. Obrigatório apenas quando o filtro é usado.
+	PublicationTitles domain.PublicationTitleStore
 }
 
 type SearchInput struct {
@@ -29,14 +37,16 @@ type SearchInput struct {
 	Available           string
 	Organizations       []string
 	OrganizationalUnits []string
+	PublicationTitle    string
 	Page                string
 	PageSize            string
 }
 
 type Service struct {
-	graph           domain.Graph
-	pageSizeDefault int
-	pageSizeMax     int
+	graph             domain.Graph
+	publicationTitles domain.PublicationTitleStore
+	pageSizeDefault   int
+	pageSizeMax       int
 }
 
 func NewService(graph domain.Graph, cfg Config) *Service {
@@ -54,9 +64,10 @@ func NewService(graph domain.Graph, cfg Config) *Service {
 	}
 
 	return &Service{
-		graph:           graph,
-		pageSizeDefault: pageSize,
-		pageSizeMax:     max,
+		graph:             graph,
+		publicationTitles: cfg.PublicationTitles,
+		pageSizeDefault:   pageSize,
+		pageSizeMax:       max,
 	}
 }
 
@@ -64,6 +75,14 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 	filters, page, err := s.build(input)
 	if err != nil {
 		return domain.Result{}, err
+	}
+
+	filters, empty, err := s.resolvePublicationTitle(ctx, filters)
+	if err != nil {
+		return domain.Result{}, err
+	}
+	if empty {
+		return domain.Result{Items: []domain.Professor{}, Total: 0}, nil
 	}
 
 	result, err := s.graph.SearchProfessors(ctx, filters, page)
@@ -80,6 +99,24 @@ func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Re
 	filters, page, err := s.build(input)
 	if err != nil {
 		return domain.Result{}, err
+	}
+
+	filters, empty, err := s.resolvePublicationTitle(ctx, filters)
+	if err != nil {
+		return domain.Result{}, err
+	}
+	if empty {
+		// Sem professores com match no título, mas os filtros de entidade
+		// continuam aparecendo no grafo como antes.
+		result := domain.Result{Items: []domain.Professor{}, Total: 0}
+		if hasEntityFilters(filters) {
+			filterGraph, err := s.graph.ResolveFilterGraph(ctx, filters, result.Items)
+			if err != nil {
+				return domain.Result{}, err
+			}
+			result.FilterGraph = filterGraph
+		}
+		return result, nil
 	}
 
 	result, err := s.graph.SearchProfessors(ctx, filters, page)
@@ -106,8 +143,41 @@ func hasEntityFilters(filters domain.Filters) bool {
 		len(filters.OrganizationalUnits) > 0
 }
 
+// resolvePublicationTitle troca o texto de publication.title pelos
+// professores ranqueados por BM25. Sem o filtro devolve os filtros originais;
+// com filtro e nenhum match sinaliza empty para a busca retornar vazio sem
+// consultar o grafo.
+func (s *Service) resolvePublicationTitle(ctx context.Context, filters domain.Filters) (domain.Filters, bool, error) {
+	if filters.PublicationTitle == "" {
+		return filters, false, nil
+	}
+	if s.publicationTitles == nil {
+		return domain.Filters{}, false, fmt.Errorf(
+			"%w: filtro publication.title indisponível",
+			domain.ErrUnavailable,
+		)
+	}
+
+	matches, err := s.publicationTitles.MatchProfessors(ctx, filters.PublicationTitle)
+	if err != nil {
+		return domain.Filters{}, false, err
+	}
+	if len(matches) == 0 {
+		return filters, true, nil
+	}
+
+	filters.PublicationProfessors = matches
+	return filters, false, nil
+}
+
 func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) {
 	filters := domain.Filters{}
+
+	publicationTitle, err := parsePublicationTitle(input.PublicationTitle)
+	if err != nil {
+		return domain.Filters{}, domain.Page{}, err
+	}
+	filters.PublicationTitle = publicationTitle
 
 	if len(input.KnowledgeAreas) > maxKnowledgeAreas {
 		return domain.Filters{}, domain.Page{}, fmt.Errorf(
@@ -180,6 +250,20 @@ func parseUUID(field, raw string) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("%w: %s deve ser um UUID canônico", domain.ErrInvalidInput, field)
 	}
 	return id, nil
+}
+
+func parsePublicationTitle(raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if title == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(title) > maxPublicationTitleLength {
+		return "", fmt.Errorf(
+			"%w: publication.title aceita no máximo %d caracteres",
+			domain.ErrInvalidInput, maxPublicationTitleLength,
+		)
+	}
+	return title, nil
 }
 
 func parseAvailable(raw string) (*bool, error) {

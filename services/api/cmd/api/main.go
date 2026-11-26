@@ -152,7 +152,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	searchModule, err := search.New(searchConfig)
+	searchModule, err := search.New(searchConfig, pool)
 	if err != nil {
 		return err
 	}

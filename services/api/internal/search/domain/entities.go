@@ -10,6 +10,25 @@ type Filters struct {
 	Organization []uuid.UUID
 
 	OrganizationalUnits []uuid.UUID
+
+	// PublicationTitle é o texto livre do filtro publication.title, já
+	// normalizado (trim). Vazio significa sem filtro textual.
+	PublicationTitle string
+
+	// PublicationProfessors restringe a busca aos professores com match no
+	// título, ordenados pela relevância BM25 resolvida no Postgres. Vazio com
+	// PublicationTitle preenchido significa que nenhum professor teve match.
+	PublicationProfessors []PublicationTitleMatch
+}
+
+// PublicationTitleMatch é um professor que teve match no título de ao menos
+// uma publicação. Score é o BM25 negativo devolvido pelo pg_textsearch (quanto
+// menor, mais relevante); Rank agrupa professores com o mesmo score para que
+// o desempate seja feito por nome no grafo.
+type PublicationTitleMatch struct {
+	ProfessorID uuid.UUID
+	Score       float64
+	Rank        int
 }
 
 type Page struct {
@@ -39,6 +58,18 @@ type Theme struct {
 	Active      bool
 }
 
+// Publication é a produção científica do professor materializada no grafo
+// como urn:bussola:publication:<uuid> (bibo:Document). Year e DOI são
+// opcionais no grafo: nil quando as triplas não existem.
+type Publication struct {
+	ID       uuid.UUID
+	Title    string
+	Details  string
+	Category string
+	Year     *int
+	DOI      *string
+}
+
 // AvailabilityStatus é o estado da disponibilidade de um professor em um
 // período letivo, espelhando o agregado professor_availability do registry.
 type AvailabilityStatus string
@@ -66,6 +97,7 @@ type Professor struct {
 	Organizations  []Organization
 	KnowledgeAreas []KnowledgeArea
 	Themes         []Theme
+	Publications   []Publication
 
 	Available *bool
 

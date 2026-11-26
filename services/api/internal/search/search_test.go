@@ -30,7 +30,7 @@ func TestModuleServesEmptySearch(t *testing.T) {
 	cfg.FusekiQueryURL = fuseki.URL
 	cfg.FusekiPassword = "secret"
 
-	module, err := New(cfg)
+	module, err := New(cfg, nil)
 	if err != nil {
 		t.Fatalf("New() erro = %v", err)
 	}
@@ -55,7 +55,7 @@ func TestModuleRejectsInvalidConfig(t *testing.T) {
 	cfg.FusekiPassword = "secret"
 	cfg.Graph = "http://example.com/graph"
 
-	if _, err := New(cfg); err == nil {
+	if _, err := New(cfg, nil); err == nil {
 		t.Fatal("New() erro = nil, esperado configuração inválida")
 	}
 }

@@ -57,6 +57,22 @@ func (f *fakeGraph) ResolveFilterGraph(_ context.Context, filters domain.Filters
 	return f.filterResult, nil
 }
 
+type fakePublicationTitles struct {
+	calls   int
+	title   string
+	matches []domain.PublicationTitleMatch
+	err     error
+}
+
+func (f *fakePublicationTitles) MatchProfessors(_ context.Context, title string) ([]domain.PublicationTitleMatch, error) {
+	f.calls++
+	f.title = title
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.matches, nil
+}
+
 func TestServiceRejectsInvalidInputBeforeCallingGraph(t *testing.T) {
 	tooManyAreas := make([]string, maxKnowledgeAreas+1)
 	for index := range tooManyAreas {
@@ -165,6 +181,11 @@ func TestServiceRejectsInvalidInputBeforeCallingGraph(t *testing.T) {
 			name:  "excesso de organizational_units",
 			input: SearchInput{OrganizationalUnits: tooManyUnits},
 			field: "organizational_unit",
+		},
+		{
+			name:  "publication.title acima do limite",
+			input: SearchInput{PublicationTitle: strings.Repeat("a", maxPublicationTitleLength+1)},
+			field: "publication.title",
 		},
 		{
 			name:  "available não booleano",
@@ -285,6 +306,162 @@ func TestServicePassesValidatedFiltersToGraph(t *testing.T) {
 	}
 	if result.Total != 1 || len(result.Items) != 1 || result.Items[0].ID != testProfessor {
 		t.Errorf("result = %+v, esperado professor %s", result, testProfessor)
+	}
+}
+
+func TestServiceResolvesPublicationTitleToRankedProfessors(t *testing.T) {
+	matches := []domain.PublicationTitleMatch{
+		{ProfessorID: testProfessor, Score: -9.02, Rank: 1},
+		{ProfessorID: testAreaA, Score: -4.5, Rank: 2},
+	}
+	graph := &fakeGraph{result: domain.Result{Items: []domain.Professor{}, Total: 0}}
+	publications := &fakePublicationTitles{matches: matches}
+	service := NewService(graph, Config{
+		PageSizeDefault:   20,
+		PageSizeMax:       100,
+		PublicationTitles: publications,
+	})
+
+	if _, err := service.Search(context.Background(), SearchInput{
+		PublicationTitle: "  dados abertos  ",
+	}); err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+
+	if publications.calls != 1 {
+		t.Fatalf("MatchProfessors chamado %d vez(es), esperado 1", publications.calls)
+	}
+	if publications.title != "dados abertos" {
+		t.Fatalf("título consultado = %q, esperado %q", publications.title, "dados abertos")
+	}
+	if graph.called != 1 {
+		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 1", graph.called)
+	}
+	if graph.filters.PublicationTitle != "dados abertos" {
+		t.Errorf("filters.PublicationTitle = %q", graph.filters.PublicationTitle)
+	}
+	if len(graph.filters.PublicationProfessors) != 2 {
+		t.Fatalf("len(filters.PublicationProfessors) = %d, esperado 2", len(graph.filters.PublicationProfessors))
+	}
+	if graph.filters.PublicationProfessors[0] != matches[0] ||
+		graph.filters.PublicationProfessors[1] != matches[1] {
+		t.Errorf("filters.PublicationProfessors = %+v, esperado %+v", graph.filters.PublicationProfessors, matches)
+	}
+}
+
+func TestServiceSkipsPublicationFilterWhenTextIsEmpty(t *testing.T) {
+	graph := &fakeGraph{}
+	publications := &fakePublicationTitles{}
+	service := NewService(graph, Config{
+		PageSizeDefault:   20,
+		PageSizeMax:       100,
+		PublicationTitles: publications,
+	})
+
+	if _, err := service.Search(context.Background(), SearchInput{PublicationTitle: "   "}); err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+
+	if publications.calls != 0 {
+		t.Fatalf("MatchProfessors chamado %d vez(es), esperado 0", publications.calls)
+	}
+	if graph.filters.PublicationTitle != "" || len(graph.filters.PublicationProfessors) != 0 {
+		t.Errorf("filtro de publicação aplicado sem texto: %+v", graph.filters)
+	}
+}
+
+func TestServiceReturnsEmptyWithoutMatches(t *testing.T) {
+	graph := &fakeGraph{}
+	publications := &fakePublicationTitles{}
+	service := NewService(graph, Config{
+		PageSizeDefault:   20,
+		PageSizeMax:       100,
+		PublicationTitles: publications,
+	})
+
+	result, err := service.SearchGraph(context.Background(), SearchInput{PublicationTitle: "sem match"})
+	if err != nil {
+		t.Fatalf("SearchGraph() erro = %v", err)
+	}
+
+	if graph.called != 0 {
+		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 0", graph.called)
+	}
+	if graph.filterCalls != 0 {
+		t.Fatalf("ResolveFilterGraph chamado %d vez(es), esperado 0", graph.filterCalls)
+	}
+	if result.Total != 0 || result.Items == nil || len(result.Items) != 0 {
+		t.Fatalf("result = %+v, esperado vazio com Items não nulo", result)
+	}
+}
+
+func TestServiceSearchGraphKeepsEntityFiltersWithoutPublicationMatches(t *testing.T) {
+	graph := &fakeGraph{
+		filterResult: domain.FilterGraph{
+			Nodes: []domain.FilterNode{{
+				ID:   testAreaA,
+				Kind: domain.FilterNodeKnowledgeArea,
+				Name: "Engenharia de Software",
+			}},
+		},
+	}
+	publications := &fakePublicationTitles{}
+	service := NewService(graph, Config{
+		PageSizeDefault:   20,
+		PageSizeMax:       100,
+		PublicationTitles: publications,
+	})
+
+	result, err := service.SearchGraph(context.Background(), SearchInput{
+		KnowledgeAreas:   []string{testAreaA.String()},
+		PublicationTitle: "sem match",
+	})
+	if err != nil {
+		t.Fatalf("SearchGraph() erro = %v", err)
+	}
+
+	if graph.called != 0 {
+		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 0", graph.called)
+	}
+	if graph.filterCalls != 1 {
+		t.Fatalf("ResolveFilterGraph chamado %d vez(es), esperado 1", graph.filterCalls)
+	}
+	if result.Total != 0 || len(result.Items) != 0 {
+		t.Fatalf("result = %+v, esperado vazio", result)
+	}
+	if len(result.FilterGraph.Nodes) != 1 || result.FilterGraph.Nodes[0].ID != testAreaA {
+		t.Fatalf("FilterGraph.Nodes = %+v, esperado nó da área", result.FilterGraph.Nodes)
+	}
+}
+
+func TestServicePropagatesPublicationStoreError(t *testing.T) {
+	graph := &fakeGraph{}
+	publications := &fakePublicationTitles{err: fmt.Errorf("%w: postgres fora do ar", domain.ErrUnavailable)}
+	service := NewService(graph, Config{
+		PageSizeDefault:   20,
+		PageSizeMax:       100,
+		PublicationTitles: publications,
+	})
+
+	_, err := service.Search(context.Background(), SearchInput{PublicationTitle: "dados"})
+	if !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("Search() erro = %v, esperado ErrUnavailable", err)
+	}
+	if graph.called != 0 {
+		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 0", graph.called)
+	}
+}
+
+func TestServiceRejectsPublicationFilterWithoutStore(t *testing.T) {
+	graph := &fakeGraph{}
+	service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
+
+	_, err := service.Search(context.Background(), SearchInput{PublicationTitle: "dados"})
+	if !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("Search() erro = %v, esperado ErrUnavailable", err)
+	}
+	if graph.called != 0 {
+		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 0", graph.called)
 	}
 }
 

@@ -314,7 +314,7 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if joao.MaxStudents == nil || *joao.MaxStudents != 0 {
 		t.Fatalf("max_students = %v, esperado 0", joao.MaxStudents)
 	}
-	if joao.LattesURL != "" || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 || len(joao.Themes) != 0 {
+	if joao.LattesURL != "" || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 || len(joao.Themes) != 0 || len(joao.Publications) != 0 {
 		t.Fatalf("campos opcionais deveriam estar vazios: %+v", joao)
 	}
 
@@ -324,8 +324,92 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	}
 
 	fallback := items[3]
-	if fallback.Name != "Fora dos detalhes" || fallback.Organizations == nil || fallback.KnowledgeAreas == nil || fallback.Themes == nil {
+	if fallback.Name != "Fora dos detalhes" || fallback.Organizations == nil || fallback.KnowledgeAreas == nil || fallback.Themes == nil || fallback.Publications == nil {
 		t.Fatalf("fallback da página inesperado: %+v", fallback)
+	}
+}
+
+func TestDecodeDetailsGroupsPublications(t *testing.T) {
+	publicationA := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000001")
+	publicationB := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000002")
+
+	body := resultsJSON(t,
+		sparqlRow{
+			"professor":           uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":                literalBinding("Maria Silva"),
+			"publication":         uriBinding(entityIRI(entityPublication, publicationA)),
+			"publicationTitle":    literalBinding("Dados abertos no setor público"),
+			"publicationDetails":  literalBinding("Capítulo sobre transparência."),
+			"publicationCategory": literalBinding("Capítulos de livros publicados"),
+			"publicationYear":     typedBinding("2024", xsdInteger),
+			"publicationDOI":      literalBinding("10.1000/bussola.1"),
+		},
+		// A mesma publicação aparece de novo no produto cartesiano com outra
+		// linha de detalhe e não pode duplicar o item.
+		sparqlRow{
+			"professor":           uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":                literalBinding("Maria Silva"),
+			"publication":         uriBinding(entityIRI(entityPublication, publicationA)),
+			"publicationTitle":    literalBinding("Dados abertos no setor público"),
+			"publicationDetails":  literalBinding("Capítulo sobre transparência."),
+			"publicationCategory": literalBinding("Capítulos de livros publicados"),
+			"publicationYear":     typedBinding("2024", xsdInteger),
+			"publicationDOI":      literalBinding("10.1000/bussola.1"),
+			"lattesURL":           literalBinding("http://lattes.cnpq.br/1234567890123456"),
+		},
+		sparqlRow{
+			"professor":           uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":                literalBinding("Maria Silva"),
+			"publication":         uriBinding(entityIRI(entityPublication, publicationB)),
+			"publicationTitle":    literalBinding("Aprendizagem de máquina"),
+			"publicationDetails":  literalBinding("Estudo aplicado."),
+			"publicationCategory": literalBinding("Artigos completos publicados em periódicos"),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorB)),
+			"name":      literalBinding("João da Silva"),
+		},
+	)
+
+	items, err := decodeDetails(body, []pageRow{
+		{ID: professorA, Name: "Maria Silva"},
+		{ID: professorB, Name: "João da Silva"},
+	})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+
+	maria := items[0]
+	if len(maria.Publications) != 2 {
+		t.Fatalf("publicações = %d, esperado 2 sem repetição: %+v", len(maria.Publications), maria.Publications)
+	}
+	// Ordenação determinística por título.
+	if maria.Publications[0].ID != publicationB || maria.Publications[0].Title != "Aprendizagem de máquina" {
+		t.Fatalf("primeira publicação inesperada: %+v", maria.Publications[0])
+	}
+	if maria.Publications[0].Year != nil || maria.Publications[0].DOI != nil {
+		t.Fatalf("ano/DOI deveriam ser nulos sem as triplas: %+v", maria.Publications[0])
+	}
+	if maria.Publications[0].Details != "Estudo aplicado." ||
+		maria.Publications[0].Category != "Artigos completos publicados em periódicos" {
+		t.Fatalf("detalhes da publicação inesperados: %+v", maria.Publications[0])
+	}
+
+	if maria.Publications[1].ID != publicationA ||
+		maria.Publications[1].Title != "Dados abertos no setor público" ||
+		maria.Publications[1].Details != "Capítulo sobre transparência." ||
+		maria.Publications[1].Category != "Capítulos de livros publicados" {
+		t.Fatalf("segunda publicação inesperada: %+v", maria.Publications[1])
+	}
+	if maria.Publications[1].Year == nil || *maria.Publications[1].Year != 2024 {
+		t.Fatalf("ano = %v, esperado 2024", maria.Publications[1].Year)
+	}
+	if maria.Publications[1].DOI == nil || *maria.Publications[1].DOI != "10.1000/bussola.1" {
+		t.Fatalf("DOI = %v, esperado 10.1000/bussola.1", maria.Publications[1].DOI)
+	}
+
+	if items[1].Publications == nil || len(items[1].Publications) != 0 {
+		t.Fatalf("João deveria ter publicações vazias (não nulas): %+v", items[1].Publications)
 	}
 }
 
@@ -547,6 +631,15 @@ func TestDecodeDetailsMalformed(t *testing.T) {
 			"themeTitle":  literalBinding("Tema"),
 			"themeActive": literalBinding("talvez"),
 		})},
+		{name: "publicação inválida", body: resultsJSON(t, sparqlRow{
+			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
+			"publication": uriBinding("urn:bussola:professor:" + areaA.String()),
+		})},
+		{name: "ano da publicação inválido", body: resultsJSON(t, sparqlRow{
+			"professor":       uriBinding(entityIRI(entityProfessor, professorA)),
+			"publication":     uriBinding(entityIRI(entityPublication, areaA)),
+			"publicationYear": literalBinding("há muito tempo"),
+		})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -565,8 +658,11 @@ func TestDecodeDetailsEmptyResponse(t *testing.T) {
 	if len(items) != 1 || items[0].ID != professorA || items[0].Name != "Maria" {
 		t.Fatalf("fallback inesperado: %+v", items)
 	}
-	if len(items[0].Organizations) != 0 || len(items[0].KnowledgeAreas) != 0 || len(items[0].Themes) != 0 {
+	if len(items[0].Organizations) != 0 || len(items[0].KnowledgeAreas) != 0 || len(items[0].Themes) != 0 || len(items[0].Publications) != 0 {
 		t.Fatalf("listas deveriam ser vazias: %+v", items[0])
+	}
+	if items[0].Publications == nil {
+		t.Fatal("publications = nil, esperado []")
 	}
 }
 

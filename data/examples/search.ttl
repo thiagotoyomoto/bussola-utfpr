@@ -32,6 +32,7 @@
 @prefix vivo:    <http://vivoweb.org/ontology/core#> .
 @prefix brcris:  <https://brcris.ibict.br/ontology/> .
 @prefix bussola: <https://bussola.utfpr.edu.br/ontology/> .
+@prefix bibo:    <http://purl.org/ontology/bibo/> .
 
 # ---------------------------------------------------------------------------
 # Organização raiz (instituição) e hierarquia organizacional
@@ -113,6 +114,45 @@
     dcterms:identifier "018f4f2a-3c1b-7d2e-9a4f-555555555555" ;
     bussola:facultyMemberIn <urn:bussola:organizational-unit:018f4f2a-3c1b-7d2e-9a4f-aaaaaaaaaaaa> ;
     bussola:hasKnowledgeArea <urn:bussola:knowledge-area:018f4f2a-3c1b-7d2e-9a4f-111111111111> .
+
+# ---------------------------------------------------------------------------
+# Publicações
+#
+# Maria Silva tem duas publicações (uma com ano/DOI, outra sem); João da Silva
+# tem uma; Ana Beatriz Conceição não tem publicações. A tipagem base
+# bibo:Document sempre existe; a subclasse BIBO refina a categoria.
+# ---------------------------------------------------------------------------
+
+<urn:bussola:publication:018f4f2a-3c1b-7d2e-9a4f-a00000000001> a bibo:Document, bibo:Article ;
+    rdfs:label "Aprendizagem de máquina aplicada à educação"@pt-BR ;
+    skos:definition "Estudo sobre modelos de aprendizagem de máquina no ensino." ;
+    bussola:category "Artigos completos publicados em periódicos" ;
+    bussola:year 2024 ;
+    bibo:doi "10.1000/bussola.2024.1" ;
+    dcterms:modified "2026-11-20T10:00:00"^^xsd:dateTime .
+
+<urn:bussola:publication:018f4f2a-3c1b-7d2e-9a4f-a00000000002> a bibo:Document, bibo:Chapter ;
+    rdfs:label "Dados abertos no setor público"@pt-BR ;
+    skos:definition "Capítulo sobre transparência e dados abertos governamentais." ;
+    bussola:category "Capítulos de livros publicados" ;
+    dcterms:modified "2026-11-20T10:00:00"^^xsd:dateTime .
+
+<urn:bussola:publication:018f4f2a-3c1b-7d2e-9a4f-a00000000003> a bibo:Document, bibo:Article ;
+    rdfs:label "Transparência e dados abertos"@pt-BR ;
+    skos:definition "Artigo sobre portais de transparência." ;
+    bussola:category "Artigos completos publicados em periódicos" ;
+    bussola:year 2023 ;
+    bibo:doi "10.1000/bussola.2023.2" ;
+    dcterms:modified "2026-11-20T10:00:00"^^xsd:dateTime .
+
+<urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60>
+    brcris:hasPublication <urn:bussola:publication:018f4f2a-3c1b-7d2e-9a4f-a00000000001> .
+
+<urn:bussola:professor:018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60>
+    brcris:hasPublication <urn:bussola:publication:018f4f2a-3c1b-7d2e-9a4f-a00000000002> .
+
+<urn:bussola:professor:0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b>
+    brcris:hasPublication <urn:bussola:publication:018f4f2a-3c1b-7d2e-9a4f-a00000000003> .
 
 # ---------------------------------------------------------------------------
 # Disponibilidade para orientação de TCC

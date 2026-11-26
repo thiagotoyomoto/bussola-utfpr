@@ -9,7 +9,11 @@ services:
       - dbx-data:/app/data
 
   postgresql:
-    image: postgres:18-alpine
+    # postgres:18 (Debian) + pg_textsearch (BM25) via docker/postgres/Dockerfile.
+    # A variante alpine nao tem a extensao; o volume/PGDATA e o mesmo.
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
     hostname: postgresql
     mem_limit: 500m
     # Usa o nosso postgresql.conf (defaults da imagem + conf.d).

@@ -5,28 +5,36 @@ materializada `urn:bussola:search` no Fuseki e expõe `GET /search/v1` via
 subrouters chi (`/search` -> `/v1`) no roteador compartilhado
 (`internal/httpapi`).
 
+O filtro textual `publication.title` é a única exceção: o módulo faz uma
+leitura no Postgres (`lattes.professor_publication`) para ranquear professores
+por BM25 (`pg_textsearch`) e usa os IDs resultantes como restrição no grafo.
+Sem esse parâmetro, a busca continua exclusivamente pelo grafo.
+
 O módulo segue a arquitetura modular do serviço:
 
 ```text
 search.go              # composição: Module, New, Mount, Routes (chi)
 config.go              # Config, DefaultConfig, ConfigFromEnv, Validate
 domain/
-  entities.go          # Filters, Professor, Organization, KnowledgeArea, Page, Result
+  entities.go          # Filters, Professor, Publication, Organization, KnowledgeArea, Page, Result
   errors.go            # ErrInvalidInput, ErrUnavailable, ErrTimeout
-  ports.go             # Graph (interface de consulta)
+  ports.go             # Graph e PublicationTitleStore (interfaces de consulta)
 app/
-  service.go           # validação e orquestração da porta Graph (normalização em internal/graph_events)
+  service.go           # validação e orquestração das portas (normalização em internal/graph_events)
 graph/
   fuseki.go            # cliente HTTP SPARQL (POST, Basic Auth, timeout, limite de corpo)
   query.go             # builder das consultas (período, total, página, detalhes)
   result.go            # decoder do SPARQL Results JSON e agrupamento em Go
   integration_test.go  # teste opcional contra Fuseki real (TEST_FUSEKI_URL)
+postgres/
+  store.go             # leitura BM25 de lattes.professor_publication (filtro publication.title)
 transport/
   handler.go           # GET /search/v1/list e GET /search/v1/graph
 ```
 
-O módulo não acessa o Postgres e não importa `registry` ou `lattes`. A
-integração acontece exclusivamente pelo grafo.
+O módulo não importa `registry` ou `lattes` e não acessa as demais tabelas do
+domínio: lê apenas `lattes.professor_publication`, via pool compartilhado
+injetado em `New`, e mantém a busca de professores no grafo.
 
 ## Rotas
 
@@ -49,6 +57,7 @@ semântica de filtros/paginação; muda só o formato de `data`.
 | `available` | boolean | não | não | `true` filtra professores disponíveis no período considerado; `false` inclui disponibilidade falsa explícita **ou** ausência de registro no período; ausente não filtra. |
 | `organization` | UUID | sim | não | Organização raiz; valores repetidos são combinados com **OR** e cada organização inclui todas as unidades descendentes. Máximo de 20 valores. |
 | `organizational_unit` | UUID | sim | não | Unidade organizacional; valores repetidos são combinados com **OR** e cada unidade inclui suas descendentes. Máximo de 20 valores. |
+| `publication.title` | texto | não | não | Texto aberto buscado no título das publicações do professor (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. |
 | `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
 | `page_size` | inteiro | não | não | Itens por página, entre `1` e `SEARCH_PAGE_SIZE_MAX`. Default: `20`. |
 
@@ -60,11 +69,19 @@ Regras de combinação e validação:
   satisfazer as duas árvores.
 - `knowledge_area`, `organization` e `organizational_unit` aceitam apenas UUIDs
   canônicos. IRIs, slugs, caminhos e texto livre retornam `400`.
-- Parâmetros não repetíveis (`available`,
-  `page`, `page_size`) rejeitam repetição com `400`.
+- `publication.title` é texto livre (não precisa ser UUID) e é combinado em
+  **AND** com os demais filtros. A busca é por termos do título indexado
+  (`pg_textsearch`/BM25), não por substring/`LIKE`; só o título é considerado
+  nesta versão (details, categoria, ano e DOI ficam fora de escopo).
+- Com `publication.title`, a ordenação passa a ser por relevância BM25 e o
+  desempate é o mesmo da ordenação padrão (nome normalizado, depois IRI). A
+  paginação e o `metadata.total` refletem o conjunto já filtrado e ordenado.
+- Parâmetros não repetíveis (`available`, `page`, `page_size`,
+  `publication.title`) rejeitam repetição com `400`.
 - Parâmetros desconhecidos são ignorados nesta versão.
 - `page` deve ser `>= 1`; `page_size` deve estar entre `1` e
-  `SEARCH_PAGE_SIZE_MAX`. Valores fora da faixa retornam `400`.
+  `SEARCH_PAGE_SIZE_MAX`; `publication.title` deve ter no máximo 200
+  caracteres. Valores fora da faixa retornam `400`.
 
 ### Resposta `/list` (e `/` alias)
 
@@ -97,6 +114,24 @@ Content-Type: application/json; charset=utf-8
           "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111",
           "name": "Engenharia de Software",
           "path": "ciencias-exatas-e-da-terra/ciencia-da-computacao/engenharia-de-software"
+        }
+      ],
+      "publications": [
+        {
+          "id": "018f4f2a-3c1b-7d2e-9a4f-a00000000001",
+          "title": "Aprendizagem de máquina aplicada à educação",
+          "details": "Estudo sobre modelos de aprendizagem de máquina no ensino.",
+          "category": "Artigos completos publicados em periódicos",
+          "year": 2024,
+          "doi": "10.1000/bussola.2024.1"
+        },
+        {
+          "id": "018f4f2a-3c1b-7d2e-9a4f-a00000000002",
+          "title": "Dados abertos no setor público",
+          "details": "Capítulo sobre transparência e dados abertos governamentais.",
+          "category": "Capítulos de livros publicados",
+          "year": null,
+          "doi": null
         }
       ],
       "available": true,
@@ -139,11 +174,24 @@ Campos:
 - `themes`: só os temas de TCC vinculados ao `availability` do período de
   exibição (`theme_ids` do registro). Temas do professor fora do registro
   atual não são retornados; sem registro, a lista é `[]`.
+- `publications`: publicações do professor materializadas no grafo como
+  `urn:bussola:publication:<uuid>` (`bibo:Document`), sempre como array (`[]`
+  quando não há publicação). Cada item traz `id`, `title`, `details`,
+  `category`, `year` e `doi`; `year`/`doi` são `null` quando a tripla não
+  existe.
 - `lattes_url`: opcional; omitido quando não existe no grafo.
 
-Ordenação: nome normalizado ascendente (`bussola:normalizedName`, com fallback
-para `LCASE(foaf:name)`) e, como desempate estável, o IRI/UUID do professor.
-Isso evita repetir ou pular registros na paginação quando há nomes iguais.
+Ordenação: sem `publication.title`, é o nome normalizado ascendente
+(`bussola:normalizedName`, com fallback para `LCASE(foaf:name)`) e, como
+desempate estável, o IRI/UUID do professor. Isso evita repetir ou pular
+registros na paginação quando há nomes iguais.
+
+Com `publication.title`, a ordem primária é a relevância BM25 do professor
+(menor score primeiro; professores com o mesmo score compartilham o rank) e o
+desempate continua sendo nome normalizado e IRI. O ranqueamento é resolvido
+uma única vez no Postgres, antes da consulta ao grafo, e vale para todas as
+páginas: o `total` conta os docentes que passam por todos os filtros e a
+página é recortada nessa ordem.
 
 ### Resposta `/graph` (Reagraph)
 
@@ -157,12 +205,14 @@ Mesmos `metadata` e filtros/paginação do `/list`; muda só o `data`:
       { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "type": "professor", "label": "Maria Silva" },
       { "id": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "type": "organizational_unit", "label": "DAINF" },
       { "id": "018f4f2a-3c1b-7d2e-9a4f-000000000001", "type": "organization", "label": "Universidade Tecnológica Federal do Paraná" },
-      { "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "type": "knowledge_area", "label": "Engenharia de Software" }
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "type": "knowledge_area", "label": "Engenharia de Software" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-a00000000001", "type": "publication", "label": "Aprendizagem de máquina aplicada à educação" }
     ],
     "edges": [
       { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "label": "facultyMemberIn" },
       { "id": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb-018f4f2a-3c1b-7d2e-9a4f-000000000001", "source": "018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb", "target": "018f4f2a-3c1b-7d2e-9a4f-000000000001", "label": "organizationalUnitOf" },
-      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-111111111111", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "label": "hasKnowledgeArea" }
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-111111111111", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-111111111111", "label": "hasKnowledgeArea" },
+      { "id": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60-018f4f2a-3c1b-7d2e-9a4f-a00000000001", "source": "018f4f2a-3c1b-7d2e-9a4f-1b2c3d4e5f60", "target": "018f4f2a-3c1b-7d2e-9a4f-a00000000001", "label": "hasPublication" }
     ]
   }
 }
@@ -170,8 +220,8 @@ Mesmos `metadata` e filtros/paginação do `/list`; muda só o `data`:
 
 Regras:
 
-- Nós: `professor` (`id`, `type`, `label` com o nome completo), `organizational_unit` (`id`, `type`, `label` com o acrônimo, ex. `DAINF`, com fallback para o nome), `organization` (`id`, `type`, `label`), `knowledge_area` (`id`, `type`, `label`), `tcc_theme` (`id`, `type`, `label` com o título) e `availability` (`id` do registro, `type`, `label` com o status `available|unavailable`). O acrônimo vem de `vivo:abbreviation`, materializado pelo graph-writer a partir do cadastro (a reconciliação converge os dados existentes). Nós não carregam FKs nem campos redundantes; as relações vão nas arestas.
-- Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`), professor→tema (`subject`, `dcterms:subject`) e professor→disponibilidade (`hasAvailability`, `vivo:relatedBy`). O objeto completo da disponibilidade (período e temas) está no `/list`.
+- Nós: `professor` (`id`, `type`, `label` com o nome completo), `organizational_unit` (`id`, `type`, `label` com o acrônimo, ex. `DAINF`, com fallback para o nome), `organization` (`id`, `type`, `label`), `knowledge_area` (`id`, `type`, `label`), `tcc_theme` (`id`, `type`, `label` com o título), `publication` (`id`, `type`, `label` com o título; sem título usa o ID) e `availability` (`id` do registro, `type`, `label` com o status `available|unavailable`). O acrônimo vem de `vivo:abbreviation`, materializado pelo graph-writer a partir do cadastro (a reconciliação converge os dados existentes). Nós não carregam FKs nem campos redundantes; as relações vão nas arestas.
+- Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`), professor→tema (`subject`, `dcterms:subject`), professor→publicação (`hasPublication`, `brcris:hasPublication`) e professor→disponibilidade (`hasAvailability`, `vivo:relatedBy`). O objeto completo da disponibilidade (período e temas) e das publicações (`details`, `category`, `year`, `doi`) está no `/list`.
 - Tudo que aparece nos filtros também aparece no grafo: cada `knowledge_area`, `organization` e `organizational_unit` filtrado vira um nó (com `label`/`name`/`path`/`abbreviation` resolvidos no Fuseki; sem `label` usa o próprio ID), mesmo sem resultados na página. Vínculos verificados no grafo ligam o resultado ao filtro: área da página→área selecionada (`broader`, `skos:broader`) e unidade da página→organização/unidade selecionada (`organizationalUnitOf`). Auto-vínculos são omitidos (o nó já está ligado por outra aresta).
 - Ancestrais de áreas: cada área da página tem seus ancestrais `skos:broader` incluídos como nós `knowledge_area`, com arestas diretas `broader` para o pai (`Computação` acima de `Sistemas de Informação`, e assim por diante até a raiz). Nós da página não são duplicados.
 - Listas sempre presentes; `[]` quando vazio (nunca `null`/`404`).
@@ -186,9 +236,9 @@ Corpo:
 
 | Status | Quando |
 |---|---|
-| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
-| `503 Service Unavailable` | Fuseki indisponível, credenciais inválidas, resposta malformada ou status 5xx do grafo. |
-| `504 Gateway Timeout` | Timeout da consulta SPARQL ou do cliente HTTP. |
+| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; `publication.title` com mais de 200 caracteres; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
+| `503 Service Unavailable` | Fuseki indisponível, credenciais inválidas, resposta malformada ou status 5xx do grafo; Postgres indisponível ou extensão/índice BM25 ausente na consulta de `publication.title`. |
+| `504 Gateway Timeout` | Timeout da consulta SPARQL, do cliente HTTP ou da consulta BM25 no Postgres. |
 | `500 Internal Server Error` | Erro inesperado ou consulta rejeitada pelo Fuseki por bug interno. |
 
 Apenas erros de entrada expõem a mensagem detalhada; indisponibilidade,
@@ -219,6 +269,22 @@ curl --get 'http://localhost:8080/search/v1' \
   --data-urlencode 'organizational_unit=018f4f2a-3c1b-7d2e-9a4f-bbbbbbbbbbbb' \
   --data-urlencode 'page=1' \
   --data-urlencode 'page_size=20'
+
+# Docentes com match no título de publicação (BM25, ordem por relevância)
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'publication.title=dados abertos'
+
+# Título de publicação + área + disponíveis (AND) + paginação
+curl --get 'http://localhost:8080/search/v1' \
+  --data-urlencode 'publication.title=aprendizagem de máquina' \
+  --data-urlencode 'knowledge_area=018f4f2a-3c1b-7d2e-9a4f-111111111111' \
+  --data-urlencode 'available=true' \
+  --data-urlencode 'page=1' \
+  --data-urlencode 'page_size=20'
+
+# Grafo com nós publication e arestas hasPublication
+curl --get 'http://localhost:8080/search/v1/graph' \
+  --data-urlencode 'publication.title=dados abertos'
 ```
 
 ## Configuração
@@ -233,13 +299,24 @@ curl --get 'http://localhost:8080/search/v1' \
 | `SEARCH_PAGE_SIZE_DEFAULT` | `20` | não |
 | `SEARCH_PAGE_SIZE_MAX` | `100` | não |
 | `SEARCH_ACADEMIC_TERM` | vazio | não |
+| `SEARCH_PUBLICATION_TITLE_TIMEOUT` | `3s` | não |
+| `SEARCH_PUBLICATION_TITLE_MAX_MATCHES` | `200` | não |
 
 `ConfigFromEnv` falha no boot apenas para configuração estruturalmente
 inválida: URL inválida, timeout `<= 0`, paginação fora da faixa, grafo fora do
 prefixo `urn:bussola:`, período que não seja UUID ou credencial ausente quando
 `SEARCH_FUSEKI_USERNAME` está definido. O módulo **não** faz ping no Fuseki no
 boot: uma indisponibilidade do grafo não impede a API de subir e é devolvida
-como `503` em `/search/v1`.
+como `503` em `/search/v1`. A consulta BM25 é executada sob demanda: se o
+Postgres ou o índice estiverem indisponíveis, `publication.title` responde
+`503`; um módulo montado sem pool também responde `503` quando o filtro é
+usado.
+
+`SEARCH_PUBLICATION_TITLE_TIMEOUT` limita a consulta BM25 no Postgres.
+`SEARCH_PUBLICATION_TITLE_MAX_MATCHES` limita quantos professores entram na
+restrição `VALUES` do SPARQL; se houver mais matches, os mais relevantes são
+mantidos. O índice e a extensão são criados pela migração `0009` do módulo
+`lattes` (ver `docker/postgres/README.md`).
 
 `FUSEKI_SERVICE_PASSWORD` é reaproveitada do container Fuseki para não manter o
 mesmo segredo em duas variáveis. O `.env.example` traz um valor de exemplo
@@ -269,7 +346,14 @@ urn:bussola:organizational-unit:<uuid>
 urn:bussola:knowledge-area:<uuid>
 urn:bussola:academic-term:<uuid>
 urn:bussola:availability:<uuid>
+urn:bussola:publication:<uuid>
 ```
+
+As publicações são nós `bibo:Document` ligados ao professor por
+`brcris:hasPublication`, com `rdfs:label` (título), `skos:definition`
+(details), `bussola:category`, `bussola:year` e `bibo:doi` (os três últimos
+opcionais). A consulta usa a tipagem base `bibo:Document`, que cobre as
+subclasses BIBO materializadas para a categoria.
 
 A hierarquia organizacional usa `bussola:organizationalUnitOf` (filho → pai) e
 é percorrida com o caminho de propriedade `bussola:organizationalUnitOf*`. A
@@ -280,12 +364,21 @@ A disponibilidade usa `bussola:AdvisingAvailability`,
 detalhes trazem `?availability` (IRI do registro), `?term` (período de
 exibição) e `?availabilityTheme` (temas via `dcterms:subject` do registro).
 
-Estratégia de consulta (até quatro idas ao Fuseki):
+Estratégia de consulta (até quatro idas ao Fuseki, precedidas de uma
+consulta BM25 quando há `publication.title`):
 
-1. resolução do período letivo (quando não há override);
-2. total de professores distintos;
-3. IRIs da página, ordenados por nome;
-4. detalhes da página via `VALUES ?professor`, agrupados em Go.
+1. com `publication.title`, uma consulta ao Postgres resolve o texto em
+   professores ordenados por BM25 (`lattes.professor_publication`, índice
+   `professor_publication_title_bm25_idx`). Os IDs viram `VALUES
+   (?professor ?publicationRank)` na consulta ao grafo; sem match, o `/list`
+   retorna vazio sem consultar o Fuseki e o `/graph` só resolve os nós dos
+   filtros de entidade, se houver;
+2. resolução do período letivo (quando não há override);
+3. total de professores distintos;
+4. IRIs da página, ordenados por nome ou por `?publicationRank ?sortName`
+   quando o filtro textual está ativo;
+5. detalhes da página via `VALUES ?professor`, agrupados em Go, incluindo as
+   publicações do professor (`brcris:hasPublication`).
 
 A query de `available=false` usa `FILTER NOT EXISTS` para o registro
 verdadeiro, incluindo professores sem registro. O adapter não faz retry e
@@ -295,8 +388,9 @@ limita a resposta do Fuseki a 10 MiB.
 
 A fixture `data/examples/search.ttl` cobre organização raiz, dois níveis de
 unidades, três professores, duas áreas (uma filha da outra), dois períodos
-letivos, um professor sem disponibilidade e Lattes URL presente/ausente. Ela
-deve ser carregada **somente** em um grafo temporário (nunca em
+letivos, um professor sem disponibilidade, Lattes URL presente/ausente e três
+publicações (duas de um professor, uma de outro, com ano/DOI presente e
+ausente). Ela deve ser carregada **somente** em um grafo temporário (nunca em
 `urn:bussola:search`):
 
 ```bash
@@ -330,6 +424,16 @@ As credenciais podem ser informadas por `TEST_FUSEKI_USERNAME`/
 `FUSEKI_SERVICE_PASSWORD`. Sem senha, o teste tenta acesso anônimo e é pulado
 se o Fuseki exigir autenticação.
 
+O store BM25 também tem teste opcional contra Postgres real, pulado sem
+`TEST_DB_DSN` (a extensão `pg_textsearch` precisa estar instalada no banco):
+
+```bash
+cd services/api
+
+TEST_DB_DSN='postgres://postgres:postgres@localhost:5432/postgres' \
+  go test ./internal/search/postgres -v
+```
+
 ## Testes
 
 ```bash
@@ -340,10 +444,13 @@ go test -race ./...
 go vet ./...
 ```
 
-Os testes unitários cobrem validação de filtros e
-paginação, estrutura das consultas SPARQL, decoder do
-SPARQL Results JSON, cliente Fuseki com `httptest` (Basic Auth, status, timeout,
-cancelamento e limite de corpo) e o handler HTTP.
+Os testes unitários cobrem validação de filtros (incluindo o limite de 200
+caracteres de `publication.title`) e paginação, resolução BM25 → professores
+com fakes, estrutura das consultas SPARQL (ordenação por rank e `VALUES` de
+professores), decoder do SPARQL Results JSON (incluindo publicações), cliente
+Fuseki com `httptest` (Basic Auth, status, timeout, cancelamento e limite de
+corpo) e o handler HTTP. Os testes com banco cobrem match, agrupamento por
+professor, ranking, limite, texto vazio e injeção/quoting.
 
 ## Limitações e próximos passos
 
@@ -355,9 +462,14 @@ cancelamento e limite de corpo) e o handler HTTP.
   preencher o campo.
 - **Cache e rate limiting:** não implementados no MVP. O endpoint é público e
   deve ser reavaliado após medição de carga e abuso.
-- **Busca textual livre, semântica, embeddings, BM25 e re-ranking**
-  (RF-06/RF-07) e métricas/histórico de consultas (RF-10/RF-11) estão fora do
-  escopo desta entrega.
+- **Busca textual limitada ao título da publicação:** `publication.title` usa
+  BM25 sobre `lattes.professor_publication(title)`; details, categoria, ano,
+  DOI, busca semântica, embeddings e re-ranking (RF-06/RF-07) e
+  métricas/histórico de consultas (RF-10/RF-11) ficam fora desta entrega.
+- **Dependência de infraestrutura para BM25:** a imagem do Postgres precisa
+  incluir `pg_textsearch` e a migração `0009` precisa ter criado a extensão e o
+  índice. Sem isso, `publication.title` falha com `503`; sem o filtro, a busca
+  continua funcionando.
 - **Múltiplos vínculos e múltiplos períodos vigentes:** a resposta já suporta
   listas de organizações e áreas; o filtro considera todos os períodos vigentes
   e a exibição usa o mais recente. A regra de produto ainda deve ser validada.

@@ -22,6 +22,9 @@ const (
 	defaultPageSize       = 20
 	defaultPageSizeMax    = 100
 	graphIRIPrefix        = "urn:bussola:"
+
+	defaultPublicationTitleTimeout    = 3 * time.Second
+	defaultPublicationTitleMaxMatches = 200
 )
 
 type Config struct {
@@ -33,17 +36,25 @@ type Config struct {
 	PageSizeDefault int           `env:"SEARCH_PAGE_SIZE_DEFAULT"`
 	PageSizeMax     int           `env:"SEARCH_PAGE_SIZE_MAX"`
 
+	// PublicationTitleTimeout limita a consulta BM25 no Postgres e
+	// PublicationTitleMaxMatches limita quantos professores entram no VALUES
+	// do SPARQL (excesso de matches trunca pelos mais relevantes).
+	PublicationTitleTimeout    time.Duration `env:"SEARCH_PUBLICATION_TITLE_TIMEOUT"`
+	PublicationTitleMaxMatches int           `env:"SEARCH_PUBLICATION_TITLE_MAX_MATCHES"`
+
 	AcademicTerm *uuid.UUID
 }
 
 func DefaultConfig() Config {
 	return Config{
-		FusekiQueryURL:  defaultFusekiQueryURL,
-		FusekiUsername:  defaultFusekiUsername,
-		Graph:           defaultGraphIRI,
-		Timeout:         defaultTimeout,
-		PageSizeDefault: defaultPageSize,
-		PageSizeMax:     defaultPageSizeMax,
+		FusekiQueryURL:             defaultFusekiQueryURL,
+		FusekiUsername:             defaultFusekiUsername,
+		Graph:                      defaultGraphIRI,
+		Timeout:                    defaultTimeout,
+		PageSizeDefault:            defaultPageSize,
+		PageSizeMax:                defaultPageSizeMax,
+		PublicationTitleTimeout:    defaultPublicationTitleTimeout,
+		PublicationTitleMaxMatches: defaultPublicationTitleMaxMatches,
 	}
 }
 
@@ -55,6 +66,9 @@ var envSchema = z.Struct(z.Shape{
 	"Timeout":         z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).GTE(time.Duration(1), z.Message("SEARCH_TIMEOUT deve ser maior que zero")),
 	"PageSizeDefault": z.Int().GTE(1, z.Message("SEARCH_PAGE_SIZE_DEFAULT deve ser maior ou igual a 1")),
 	"PageSizeMax":     z.Int().GTE(1, z.Message("SEARCH_PAGE_SIZE_MAX deve ser maior ou igual a 1")),
+	"PublicationTitleTimeout": z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).
+		GTE(time.Duration(1), z.Message("SEARCH_PUBLICATION_TITLE_TIMEOUT deve ser maior que zero")),
+	"PublicationTitleMaxMatches": z.Int().GTE(1, z.Message("SEARCH_PUBLICATION_TITLE_MAX_MATCHES deve ser maior ou igual a 1")),
 })
 
 func ConfigFromEnv() (Config, error) {
@@ -90,6 +104,12 @@ func (c Config) Validate() error {
 	}
 	if c.PageSizeDefault < 1 || c.PageSizeDefault > c.PageSizeMax {
 		return fmt.Errorf("SEARCH_PAGE_SIZE_DEFAULT deve estar entre 1 e %d", c.PageSizeMax)
+	}
+	if c.PublicationTitleTimeout <= 0 {
+		return errors.New("SEARCH_PUBLICATION_TITLE_TIMEOUT deve ser maior que zero")
+	}
+	if c.PublicationTitleMaxMatches < 1 {
+		return errors.New("SEARCH_PUBLICATION_TITLE_MAX_MATCHES deve ser maior ou igual a 1")
 	}
 	if err := validateGraphIRI(c.Graph); err != nil {
 		return fmt.Errorf("SEARCH_GRAPH inválido: %w", err)

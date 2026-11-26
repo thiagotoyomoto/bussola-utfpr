@@ -3,6 +3,7 @@ package graph
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -22,6 +23,7 @@ const (
 	entityAcademicTerm       = "academic-term"
 	entityAvailability       = "availability"
 	entityTccTheme           = "tcc-theme"
+	entityPublication        = "publication"
 )
 
 const queryPrefixes = `PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
@@ -30,7 +32,9 @@ PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
 PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
-PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>`
+PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX brcris:  <https://brcris.ibict.br/ontology/>
+PREFIX bibo:    <http://purl.org/ontology/bibo/>`
 
 const baseBlock = `?professor a vivo:FacultyMember ;
            foaf:name ?name .
@@ -61,6 +65,23 @@ const themeDetailsBlock = `OPTIONAL {
 
 const lattesDetailsBlock = `OPTIONAL { ?professor bussola:lattesURL ?lattesURL . }`
 
+// publicationDetailsBlock lista as publicações ligadas ao professor por
+// brcris:hasPublication. O graph-writer materializa todo bibo:Document com a
+// tipagem base e, quando a categoria é mapeada, também a subclasse BIBO; por
+// isso a tipagem base basta para localizar todos os nós. Campos opcionais
+// (ano, DOI, definição, modificação) ficam em OPTIONAL próprios para não
+// descartar a publicação quando a tripla não existe.
+const publicationDetailsBlock = `OPTIONAL {
+    ?professor brcris:hasPublication ?publication .
+    ?publication a bibo:Document .
+    OPTIONAL { ?publication rdfs:label ?publicationTitle . }
+    OPTIONAL { ?publication skos:definition ?publicationDetails . }
+    OPTIONAL { ?publication bussola:category ?publicationCategory . }
+    OPTIONAL { ?publication bussola:year ?publicationYear . }
+    OPTIONAL { ?publication bibo:doi ?publicationDOI . }
+    OPTIONAL { ?publication dcterms:modified ?publicationModified . }
+}`
+
 // knowledgeAreaDetailsBlock lista as áreas do professor. Com filtro de
 // knowledge_area, restringe às áreas selecionadas e suas descendentes
 // (?area skos:broader* ?selectedArea, a mesma semântica do filtro): áreas de
@@ -85,7 +106,7 @@ func knowledgeAreaDetailsBlock(selected []uuid.UUID) string {
 }`
 }
 
-const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?availability ?term ?available ?maxStudents ?availabilityTheme ?lattesURL`
+const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI ?availability ?term ?available ?maxStudents ?availabilityTheme ?lattesURL`
 
 type QueryBuilder struct {
 	graph string
@@ -152,7 +173,13 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 		offset = 0
 	}
 
-	suffix := fmt.Sprintf("ORDER BY ?sortName ?professor\nLIMIT %d\nOFFSET %d", limit, offset)
+	order := "ORDER BY ?sortName ?professor"
+	if len(filters.PublicationProfessors) > 0 {
+		// Relevância BM25 primeiro; empates no score compartilham o mesmo
+		// rank e são desempatados por nome, como na ordenação default.
+		order = "ORDER BY ?publicationRank ?sortName ?professor"
+	}
+	suffix := fmt.Sprintf("%s\nLIMIT %d\nOFFSET %d", order, limit, offset)
 	return b.filteredQuery(
 		"SELECT DISTINCT ?professor ?name ?sortName",
 		filters,
@@ -161,6 +188,10 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 	)
 }
 
+// DetailsQuery busca os detalhes da página. A VALUES ?professor restringe
+// todos os blocos OPTIONAL aos professores da página — que, com o filtro
+// publication.title ativo, são exatamente os docentes ranqueados pelo BM25 —
+// sem depender de uma segunda lista de IDs.
 func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UUID, selectedAreas []uuid.UUID) string {
 	var builder strings.Builder
 	builder.WriteString(detailsSelect)
@@ -185,7 +216,7 @@ func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UU
 	if displayTerm != nil && *displayTerm != uuid.Nil {
 		blocks = append(blocks, availabilityDetailsBlock(*displayTerm))
 	}
-	blocks = append(blocks, lattesDetailsBlock)
+	blocks = append(blocks, publicationDetailsBlock, lattesDetailsBlock)
 
 	for i, block := range blocks {
 		if i > 0 {
@@ -337,6 +368,14 @@ func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, term
 func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 	blocks := []string{baseBlock}
 
+	if len(filters.PublicationProfessors) > 0 {
+		blocks = append(blocks, publicationProfessorsBlock(filters.PublicationProfessors))
+	} else if filters.PublicationTitle != "" {
+		// Filtro ativo sem nenhum professor com match: nenhuma solução,
+		// mesmo que o grafo ainda seja consultado.
+		blocks = append(blocks, "VALUES ?professor { }")
+	}
+
 	if len(filters.KnowledgeAreas) > 0 {
 		var areas strings.Builder
 		areas.WriteString("VALUES ?selectedArea {\n")
@@ -393,6 +432,23 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 	}
 
 	return blocks
+}
+
+// publicationProfessorsBlock restringe ?professor aos docentes com match no
+// título, com o rank BM25 usado pelo ORDER BY. Professores com o mesmo score
+// compartilham o rank para o desempate por nome.
+func publicationProfessorsBlock(matches []domain.PublicationTitleMatch) string {
+	var builder strings.Builder
+	builder.WriteString("VALUES (?professor ?publicationRank) {\n")
+	for _, match := range matches {
+		builder.WriteString("    (<")
+		builder.WriteString(entityIRI(entityProfessor, match.ProfessorID))
+		builder.WriteString("> ")
+		builder.WriteString(strconv.Itoa(match.Rank))
+		builder.WriteString(")\n")
+	}
+	builder.WriteString("}")
+	return builder.String()
 }
 
 func availableTrueBlock(terms []uuid.UUID) string {

@@ -20,6 +20,7 @@ var nonRepeatableParams = []string{
 	"available",
 	"page",
 	"page_size",
+	"publication.title",
 }
 
 type Service interface {
@@ -140,6 +141,7 @@ func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 		Available:           query.Get("available"),
 		Organizations:       append([]string(nil), query["organization"]...),
 		OrganizationalUnits: append([]string(nil), query["organizational_unit"]...),
+		PublicationTitle:    query.Get("publication.title"),
 		Page:                valueOrDefault(query, "page", "1"),
 		PageSize:            valueOrDefault(query, "page_size", strconv.Itoa(h.defaultPageSize)),
 	}, nil
@@ -226,12 +228,22 @@ type themeResponse struct {
 	Active      bool   `json:"active"`
 }
 
+type publicationResponse struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	Details  string  `json:"details"`
+	Category string  `json:"category"`
+	Year     *int    `json:"year"`
+	DOI      *string `json:"doi"`
+}
+
 type professorResponse struct {
 	ID             string                  `json:"id"`
 	Name           string                  `json:"name"`
 	Organizations  []organizationResponse  `json:"organizations"`
 	KnowledgeAreas []knowledgeAreaResponse `json:"knowledge_areas"`
 	Themes         []themeResponse         `json:"themes"`
+	Publications   []publicationResponse   `json:"publications"`
 	Available      *bool                   `json:"available"`
 	MaxStudents    *int                    `json:"max_students"`
 	Availability   *availabilityResponse   `json:"availability"`
@@ -296,12 +308,25 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		})
 	}
 
+	publications := make([]publicationResponse, 0, len(professor.Publications))
+	for _, publication := range professor.Publications {
+		publications = append(publications, publicationResponse{
+			ID:       publication.ID.String(),
+			Title:    publication.Title,
+			Details:  publication.Details,
+			Category: publication.Category,
+			Year:     publication.Year,
+			DOI:      publication.DOI,
+		})
+	}
+
 	return professorResponse{
 		ID:             professor.ID.String(),
 		Name:           professor.Name,
 		Organizations:  organizations,
 		KnowledgeAreas: knowledgeAreas,
 		Themes:         themes,
+		Publications:   publications,
 		Available:      professor.Available,
 		MaxStudents:    professor.MaxStudents,
 		Availability:   newAvailabilityResponse(professor.Availability),
@@ -316,12 +341,14 @@ const (
 	graphNodeKnowledgeArea      = "knowledge_area"
 	graphNodeTccTheme           = "tcc_theme"
 	graphNodeAvailability       = "availability"
+	graphNodePublication        = "publication"
 
 	graphEdgeFacultyMemberIn      = "facultyMemberIn"
 	graphEdgeOrganizationalUnitOf = "organizationalUnitOf"
 	graphEdgeHasKnowledgeArea     = "hasKnowledgeArea"
 	graphEdgeSubject              = "subject"
 	graphEdgeHasAvailability      = "hasAvailability"
+	graphEdgeHasPublication       = "hasPublication"
 )
 
 type graphNode struct {
@@ -421,6 +448,20 @@ func newGraphData(result domain.Result) graphData {
 				Label: theme.Title,
 			})
 			addEdge(professorID, themeID, graphEdgeSubject)
+		}
+
+		for _, publication := range professor.Publications {
+			publicationID := publication.ID.String()
+			label := publication.Title
+			if label == "" {
+				label = publicationID
+			}
+			addNode(graphNode{
+				ID:    publicationID,
+				Type:  graphNodePublication,
+				Label: label,
+			})
+			addEdge(professorID, publicationID, graphEdgeHasPublication)
 		}
 
 		if professor.Availability != nil {

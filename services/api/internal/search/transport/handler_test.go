@@ -61,6 +61,22 @@ func (f *fakeGraph) ResolveFilterGraph(_ context.Context, filters domain.Filters
 	return f.filterResult, nil
 }
 
+type fakePublicationTitles struct {
+	calls   int
+	title   string
+	matches []domain.PublicationTitleMatch
+	err     error
+}
+
+func (f *fakePublicationTitles) MatchProfessors(_ context.Context, title string) ([]domain.PublicationTitleMatch, error) {
+	f.calls++
+	f.title = title
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.matches, nil
+}
+
 func defaultAppConfig() app.Config {
 	return app.Config{PageSizeDefault: 20, PageSizeMax: 100}
 }
@@ -164,6 +180,40 @@ func TestSearchParsesAllFilters(t *testing.T) {
 	}
 }
 
+func TestSearchParsesPublicationTitle(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Items: []domain.Professor{}, Total: 0}}
+	publications := &fakePublicationTitles{matches: []domain.PublicationTitleMatch{
+		{ProfessorID: testProfessor, Score: -9.02, Rank: 1},
+	}}
+	service := app.NewService(graph, app.Config{
+		PageSizeDefault:   20,
+		PageSizeMax:       100,
+		PublicationTitles: publications,
+	})
+	handler := transport.NewHandler(service, 20)
+	mux := chi.NewRouter()
+	handler.Register(mux)
+
+	recorder := doGet(t, mux, "/search/v1?publication.title="+url.QueryEscape("  dados abertos  "))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200 (corpo: %s)", recorder.Code, recorder.Body.String())
+	}
+
+	if publications.calls != 1 {
+		t.Fatalf("MatchProfessors chamado %d vez(es), esperado 1", publications.calls)
+	}
+	if publications.title != "dados abertos" {
+		t.Errorf("título consultado = %q, esperado %q", publications.title, "dados abertos")
+	}
+	if graph.filters.PublicationTitle != "dados abertos" {
+		t.Errorf("filters.PublicationTitle = %q", graph.filters.PublicationTitle)
+	}
+	if len(graph.filters.PublicationProfessors) != 1 ||
+		graph.filters.PublicationProfessors[0].ProfessorID != testProfessor {
+		t.Errorf("filters.PublicationProfessors = %+v", graph.filters.PublicationProfessors)
+	}
+}
+
 func TestSearchRejectsRepeatedNonRepeatableParams(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -184,6 +234,11 @@ func TestSearchRejectsRepeatedNonRepeatableParams(t *testing.T) {
 			name:  "page_size",
 			query: url.Values{"page_size": {"10", "20"}},
 			field: "page_size",
+		},
+		{
+			name:  "publication.title",
+			query: url.Values{"publication.title": {"dados", "abertos"}},
+			field: "publication.title",
 		},
 	}
 
@@ -325,6 +380,11 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 			query: url.Values{"page_size": {"muitos"}},
 			field: "page_size",
 		},
+		{
+			name:  "publication.title acima do limite",
+			query: url.Values{"publication.title": {strings.Repeat("a", 201)}},
+			field: "publication.title",
+		},
 	}
 
 	for _, test := range tests {
@@ -402,6 +462,10 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	maxStudents := 3
 	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
 	availabilityTerm := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
+	publicationID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000001")
+	publicationNoMetadata := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000002")
+	publicationYear := 2024
+	publicationDOI := "10.1000/bussola.1"
 
 	graph := &fakeGraph{result: domain.Result{
 		Total: 2,
@@ -426,6 +490,22 @@ func TestSearchSerializesProfessors(t *testing.T) {
 					Description: "Pesquisa",
 					Active:      true,
 				}},
+				Publications: []domain.Publication{
+					{
+						ID:       publicationID,
+						Title:    "Dados abertos no setor público",
+						Details:  "Capítulo sobre transparência.",
+						Category: "Capítulos de livros publicados",
+						Year:     &publicationYear,
+						DOI:      &publicationDOI,
+					},
+					{
+						ID:       publicationNoMetadata,
+						Title:    "Aprendizagem de máquina",
+						Details:  "Estudo aplicado.",
+						Category: "Artigos completos publicados em periódicos",
+					},
+				},
 				Available:   &available,
 				MaxStudents: &maxStudents,
 				Availability: &domain.Availability{
@@ -550,6 +630,34 @@ func TestSearchSerializesProfessors(t *testing.T) {
 		t.Errorf("theme = %+v", themes)
 	}
 
+	var publications []struct {
+		ID       string  `json:"id"`
+		Title    string  `json:"title"`
+		Details  string  `json:"details"`
+		Category string  `json:"category"`
+		Year     *int    `json:"year"`
+		DOI      *string `json:"doi"`
+	}
+	if err := json.Unmarshal(first["publications"], &publications); err != nil {
+		t.Fatalf("publications inválidas: %v", err)
+	}
+	if len(publications) != 2 {
+		t.Fatalf("len(publications) = %d, esperado 2", len(publications))
+	}
+	if publications[0].ID != publicationID.String() ||
+		publications[0].Title != "Dados abertos no setor público" ||
+		publications[0].Details != "Capítulo sobre transparência." ||
+		publications[0].Category != "Capítulos de livros publicados" ||
+		publications[0].Year == nil || *publications[0].Year != 2024 ||
+		publications[0].DOI == nil || *publications[0].DOI != "10.1000/bussola.1" {
+		t.Errorf("publication completa = %+v", publications[0])
+	}
+	if publications[1].ID != publicationNoMetadata.String() ||
+		publications[1].Year != nil ||
+		publications[1].DOI != nil {
+		t.Errorf("publication sem ano/DOI = %+v", publications[1])
+	}
+
 	var second map[string]json.RawMessage
 	if err := json.Unmarshal(body.Data[1], &second); err != nil {
 		t.Fatalf("item 1 inválido: %v", err)
@@ -574,6 +682,9 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 	if got := string(second["themes"]); got != "[]" {
 		t.Errorf("data[1].themes = %s, esperado []", got)
+	}
+	if got := string(second["publications"]); got != "[]" {
+		t.Errorf("data[1].publications = %s, esperado []", got)
 	}
 }
 
@@ -732,6 +843,8 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	maxStudents := 2
 	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
 	availabilityTerm := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
+	testPublication := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000001")
+	testPublication2 := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000002")
 	graph := &fakeGraph{result: domain.Result{
 		Total: 2,
 		Items: []domain.Professor{
@@ -763,6 +876,10 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 					Title:  "Busca semântica",
 					Active: true,
 				}},
+				Publications: []domain.Publication{{
+					ID:    testPublication,
+					Title: "Dados abertos no setor público",
+				}},
 				Available:   &available,
 				MaxStudents: &maxStudents,
 				Availability: &domain.Availability{
@@ -789,6 +906,10 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 					Name: "Engenharia de Software",
 					Path: "exatas/comp/eng",
 				}},
+				Publications: []domain.Publication{{
+					ID:    testPublication2,
+					Title: "Aprendizagem de máquina",
+				}},
 			},
 		},
 	}}
@@ -814,9 +935,10 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if len(nodesByID) != len(body.Data.Nodes) {
 		t.Fatal("ids de nós duplicados")
 	}
-	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área + 1 tema + 1 disponibilidade = 8.
-	if len(body.Data.Nodes) != 8 {
-		t.Fatalf("len(nodes) = %d, esperado 8 (%s)", len(body.Data.Nodes), recorder.Body.String())
+	// Esperado: 2 professores + 2 unidades + 1 organização + 1 área + 1 tema
+	// + 1 disponibilidade + 2 publicações = 10.
+	if len(body.Data.Nodes) != 10 {
+		t.Fatalf("len(nodes) = %d, esperado 10 (%s)", len(body.Data.Nodes), recorder.Body.String())
 	}
 
 	professor := nodesByID[testProfessor.String()]
@@ -887,6 +1009,14 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 		t.Errorf("nó availability label = %q, esperado status", got)
 	}
 
+	publication := nodesByID[testPublication.String()]
+	if got := rawString(t, publication, "type"); got != "publication" {
+		t.Errorf("nó publicação type = %q", got)
+	}
+	if got := rawString(t, publication, "label"); got != "Dados abertos no setor público" {
+		t.Errorf("nó publicação label = %q, esperado título", got)
+	}
+
 	wantEdges := map[string]string{
 		testProfessor.String() + "-" + testOrganizationalUnit.String():     "facultyMemberIn",
 		testProfessor.String() + "-" + testOrganizationalUnitB.String():    "facultyMemberIn",
@@ -895,8 +1025,10 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 		testOrganizationalUnitB.String() + "-" + testOrganization.String(): "organizationalUnitOf",
 		testProfessor.String() + "-" + testAreaA.String():                  "hasKnowledgeArea",
 		testProfessor.String() + "-" + testTheme.String():                  "subject",
+		testProfessor.String() + "-" + testPublication.String():            "hasPublication",
 		testProfessor2.String() + "-" + testOrganizationalUnit.String():    "facultyMemberIn",
 		testProfessor2.String() + "-" + testAreaA.String():                 "hasKnowledgeArea",
+		testProfessor2.String() + "-" + testPublication2.String():          "hasPublication",
 	}
 
 	if len(body.Data.Edges) != len(wantEdges) {

@@ -133,6 +133,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 	seenOrganizations := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	seenAreas := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	seenThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
+	seenPublications := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	seenAvailabilityThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
 	availabilityIDs := make(map[uuid.UUID]uuid.UUID, len(order))
 	availabilityTerms := make(map[uuid.UUID]uuid.UUID, len(order))
@@ -149,11 +150,18 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 
 		professor, exists := professors[id]
 		if !exists {
-			professor = &domain.Professor{ID: id, Organizations: []domain.Organization{}, KnowledgeAreas: []domain.KnowledgeArea{}, Themes: []domain.Theme{}}
+			professor = &domain.Professor{
+				ID:             id,
+				Organizations:  []domain.Organization{},
+				KnowledgeAreas: []domain.KnowledgeArea{},
+				Themes:         []domain.Theme{},
+				Publications:   []domain.Publication{},
+			}
 			professors[id] = professor
 			seenOrganizations[id] = make(map[uuid.UUID]struct{})
 			seenAreas[id] = make(map[uuid.UUID]struct{})
 			seenThemes[id] = make(map[uuid.UUID]struct{})
+			seenPublications[id] = make(map[uuid.UUID]struct{})
 			seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
 		}
 		if professor.Name == "" {
@@ -222,6 +230,32 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			}
 		}
 
+		if rawPublication, ok := bindingValue(row, "publication"); ok {
+			publicationID, err := parseEntityIRI(rawPublication, entityPublication)
+			if err != nil {
+				return nil, malformedResult("IRI de publicação inválido %q: %v", rawPublication, err)
+			}
+			if _, duplicate := seenPublications[id][publicationID]; !duplicate {
+				seenPublications[id][publicationID] = struct{}{}
+
+				publication := domain.Publication{ID: publicationID}
+				publication.Title, _ = bindingValue(row, "publicationTitle")
+				publication.Details, _ = bindingValue(row, "publicationDetails")
+				publication.Category, _ = bindingValue(row, "publicationCategory")
+				if rawYear, ok := bindingValue(row, "publicationYear"); ok {
+					year, err := strconv.Atoi(strings.TrimSpace(rawYear))
+					if err != nil {
+						return nil, malformedResult("ano de publicação inválido %q", rawYear)
+					}
+					publication.Year = &year
+				}
+				if doi, ok := bindingValue(row, "publicationDOI"); ok {
+					publication.DOI = &doi
+				}
+				professor.Publications = append(professor.Publications, publication)
+			}
+		}
+
 		if rawAvailable, ok := bindingValue(row, "available"); ok {
 			available, err := strconv.ParseBool(strings.TrimSpace(rawAvailable))
 			if err != nil {
@@ -281,6 +315,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 				Organizations:  []domain.Organization{},
 				KnowledgeAreas: []domain.KnowledgeArea{},
 				Themes:         []domain.Theme{},
+				Publications:   []domain.Publication{},
 			})
 			continue
 		}
@@ -325,6 +360,14 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			}
 		}
 		professor.Themes = filtered
+		// A ordem das linhas SPARQL não é estável; ordena por título com o ID
+		// como desempate para a resposta ser determinística.
+		sort.Slice(professor.Publications, func(i, j int) bool {
+			if professor.Publications[i].Title != professor.Publications[j].Title {
+				return professor.Publications[i].Title < professor.Publications[j].Title
+			}
+			return professor.Publications[i].ID.String() < professor.Publications[j].ID.String()
+		})
 		items = append(items, *professor)
 	}
 	return items, nil
