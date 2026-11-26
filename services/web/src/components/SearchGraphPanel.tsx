@@ -1,0 +1,375 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import ApiGraphView from './ApiGraphView'
+import KnowledgeAreaTreeSelect from './KnowledgeAreaTreeSelect'
+import MultiSelect from './MultiSelect'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { API_NODE_LABELS_PT } from '../lib/apiGraph'
+import type { SearchGraphFilters } from '../lib/types'
+import { useKnowledgeAreas } from '../hooks/useKnowledgeAreas'
+import { useOrganizations } from '../hooks/useOrganizations'
+import { useOrganizationalUnits } from '../hooks/useOrganizationalUnits'
+import { useSearchGraph } from '../hooks/useSearchGraph'
+
+const EMPTY_FILTERS: SearchGraphFilters = {
+  knowledgeAreaIds: [],
+  organizationIds: [],
+  organizationalUnitIds: [],
+  available: null,
+}
+
+const PAGE_SIZE = 100
+const MAX_REPEATABLE = 20
+
+function orgLabel(org: { acronym: string; name: string }): string {
+  if (org.acronym && org.name && org.acronym !== org.name) return `${org.acronym} — ${org.name}`
+  return org.name || org.acronym || 'Sem nome'
+}
+
+export default function SearchGraphPanel() {
+  /** Organização única e obrigatória (dropdown). */
+  const [draftOrgId, setDraftOrgId] = useState<string | null>(null)
+  /** Unidades opcionais e múltiplas (dropdown) da organização selecionada. */
+  const [draftUnitIds, setDraftUnitIds] = useState<string[]>([])
+  const [draftAvailable, setDraftAvailable] = useState<boolean | null>(null)
+  const [draftKnowledgeIds, setDraftKnowledgeIds] = useState<string[]>([])
+
+  const [appliedFilters, setAppliedFilters] = useState<SearchGraphFilters>(EMPTY_FILTERS)
+  const [page, setPage] = useState(1)
+  const [appliedPageSize] = useState<number>(PAGE_SIZE)
+  const [reloadToken, setReloadToken] = useState(0)
+
+  const { organizations, loading: orgsLoading, error: orgsError, reload: reloadOrgs } = useOrganizations()
+  const {
+    units,
+    loading: unitsLoading,
+    error: unitsError,
+  } = useOrganizationalUnits(draftOrgId ? [draftOrgId] : [])
+  const {
+    areas: knowledgeOptions,
+    loading: knowledgeLoading,
+    error: knowledgeSearchError,
+  } = useKnowledgeAreas({ query: '' })
+
+  const graphEnabled = appliedFilters.organizationIds.length > 0
+  const { nodes, edges, metadata, loading, error } = useSearchGraph({
+    filters: appliedFilters,
+    page,
+    pageSize: appliedPageSize,
+    reloadToken,
+    enabled: graphEnabled,
+  })
+
+  const handleSelectOrg = (organizationId: string | null) => {
+    setDraftOrgId(organizationId)
+    // Unidades pertencem à organização; trocar de organização limpa a seleção.
+    setDraftUnitIds([])
+  }
+
+  const handleKnowledgeChange = (next: string[]) => {
+    setDraftKnowledgeIds(next)
+  }
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!draftOrgId) {
+      return
+    }
+    if (draftUnitIds.length > MAX_REPEATABLE) {
+      return
+    }
+    // Trocar filtro reseta para a página 1. O token garante que todo clique
+    // em Buscar dispara uma requisição, mesmo sem mudança nos filtros.
+    setAppliedFilters({
+      knowledgeAreaIds: [...draftKnowledgeIds],
+      organizationIds: draftOrgId ? [draftOrgId] : [],
+      organizationalUnitIds: [...draftUnitIds],
+      available: draftAvailable,
+    })
+    setPage(1)
+    setReloadToken((token) => token + 1)
+  }
+
+  const handleClear = () => {
+    setDraftOrgId(null)
+    setDraftUnitIds([])
+    setDraftAvailable(null)
+    setDraftKnowledgeIds([])
+    setAppliedFilters(EMPTY_FILTERS)
+    setPage(1)
+    setReloadToken((token) => token + 1)
+  }
+
+  const totalPages = useMemo(() => {
+    const size = metadata.page_size > 0 ? metadata.page_size : appliedPageSize
+    return Math.max(1, Math.ceil(metadata.total / size))
+  }, [metadata.page_size, metadata.total, appliedPageSize])
+
+  const currentPage = metadata.page || page
+  const overLimit = draftUnitIds.length > MAX_REPEATABLE
+  const canSearch = draftOrgId !== null && !overLimit
+  const professorNodes = useMemo(() => nodes.filter((node) => node.type === 'professor'), [nodes])
+
+  return (
+    <section className="api-search-panel" aria-label="Busca e grafo da API">
+      <div className="api-search-panel__layout">
+      <form className="api-search-filters" onSubmit={handleSubmit} aria-label="Filtros da busca no grafo">
+        <div className="api-search-field api-search-field--inline">
+          <label htmlFor="api-organization">
+            Organização <span aria-hidden="true">*</span>
+            <span className="visually-hidden">(obrigatória)</span>
+          </label>
+          {orgsLoading && (
+            <p role="status" className="api-search-hint">
+              Carregando organizações...
+            </p>
+          )}
+          {orgsError && !orgsLoading && (
+            <p role="alert" className="api-search-error">
+              {orgsError.message}{' '}
+              <button type="button" onClick={reloadOrgs}>
+                Tentar novamente
+              </button>
+            </p>
+          )}
+          {!orgsLoading && !orgsError && organizations.length === 0 && (
+            <p className="api-search-hint">Nenhuma organização encontrada.</p>
+          )}
+          {!orgsLoading && !orgsError && organizations.length > 0 && (
+            <Select
+              name="api-organization"
+              required
+              value={draftOrgId ?? ''}
+              onValueChange={(value) => handleSelectOrg(value === '' ? null : value)}
+            >
+              <SelectTrigger id="api-organization" className="api-search-select w-full">
+                <SelectValue placeholder="Selecione uma organização">
+                  {(value: string | null) => {
+                    const selected = organizations.find((org) => org.id === value)
+                    return selected ? `${orgLabel(selected)} · ${selected.kind}` : 'Selecione uma organização'
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {organizations.map((org) => (
+                  <SelectItem key={org.id} value={org.id}>
+                    {orgLabel(org)} · {org.kind}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
+        <fieldset className="api-search-field">
+          <legend>Unidades organizacionais</legend>
+          {!draftOrgId && (
+            <p className="api-search-hint">
+              Selecione uma organização para carregar suas unidades.
+            </p>
+          )}
+          {draftOrgId && unitsLoading && (
+            <p role="status" className="api-search-hint">
+              Carregando unidades da organização selecionada...
+            </p>
+          )}
+          {draftOrgId && unitsError && !unitsLoading && (
+            <p role="alert" className="api-search-error">
+              {unitsError.message} (resultados parciais podem estar listados abaixo).
+            </p>
+          )}
+          {draftOrgId && !unitsLoading && !unitsError && units.length === 0 && (
+            <p className="api-search-hint">
+              Nenhuma unidade encontrada para a organização selecionada.
+            </p>
+          )}
+          {draftOrgId && units.length > 0 && (
+            <MultiSelect
+              ariaLabel="Filtrar por unidades organizacionais"
+              options={units.map((unit) => ({
+                id: unit.id,
+                label: unit.name || unit.acronym || 'Sem nome',
+              }))}
+              value={draftUnitIds}
+              onChange={setDraftUnitIds}
+              placeholder="Todas as unidades (nenhum filtro)"
+              searchPlaceholder="Buscar unidade..."
+              emptyLabel="Nenhuma unidade para a busca."
+            />
+          )}
+        </fieldset>
+
+        <fieldset className="api-search-field">
+          <legend>Disponibilidade</legend>
+          <div className="api-search-radio-group" role="radiogroup" aria-label="Filtro de disponibilidade">
+            <label>
+              <input
+                type="radio"
+                name="api-available"
+                checked={draftAvailable === null}
+                onChange={() => setDraftAvailable(null)}
+              />
+              Todos
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="api-available"
+                checked={draftAvailable === true}
+                onChange={() => setDraftAvailable(true)}
+              />
+              Disponível
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="api-available"
+                checked={draftAvailable === false}
+                onChange={() => setDraftAvailable(false)}
+              />
+              Indisponível
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="api-search-field">
+          <legend>Áreas de conhecimento</legend>
+          <KnowledgeAreaTreeSelect
+            areas={knowledgeOptions}
+            value={draftKnowledgeIds}
+            onChange={handleKnowledgeChange}
+            placeholder="Todas as áreas (nenhum filtro)"
+            searchPlaceholder="Buscar área por nome..."
+            emptyLabel="Nenhuma área encontrada."
+            loading={knowledgeLoading}
+          />
+          {!knowledgeLoading && knowledgeSearchError && (
+            <p role="alert" className="api-search-error">
+              {knowledgeSearchError.message}
+            </p>
+          )}
+        </fieldset>
+
+        <div className="api-search-actions">
+          <button className="api-search-submit" type="submit" disabled={!canSearch}>
+            Buscar
+          </button>
+          <button className="api-search-clear" type="button" onClick={handleClear}>
+            Limpar
+          </button>
+          {!draftOrgId && (
+            <p role="alert" className="api-search-error">
+              Selecione uma organização para buscar.
+            </p>
+          )}
+          {overLimit && (
+            <p role="alert" className="api-search-error">
+              Máximo de {MAX_REPEATABLE} unidades organizacionais.
+            </p>
+          )}
+        </div>
+      </form>
+
+      <div className="api-search-results" aria-live="polite">
+        {!graphEnabled && (
+          <p className="graph-empty-state">
+            Selecione uma organização (obrigatória) e clique em Buscar para carregar o grafo.
+          </p>
+        )}
+        {graphEnabled && loading && (
+          <p role="status" className="api-search-status">
+            Carregando grafo da API...
+          </p>
+        )}
+
+        {!loading && error && graphEnabled && (
+          <div role="alert" className="api-search-error-box">
+            <p>
+              <strong>{error.status === 400 ? 'Parâmetros inválidos.' : 'Falha ao carregar o grafo.'}</strong>{' '}
+              {error.status === 400 && error.backendMessage
+                ? error.backendMessage
+                : error.message}
+            </p>
+            {error.status !== null && error.status !== 400 && (
+              <p className="api-search-hint">
+                Status HTTP {error.status}. Verifique os filtros ou tente novamente.
+              </p>
+            )}
+            <button type="button" onClick={() => setReloadToken((token) => token + 1)}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && graphEnabled && (
+          <>
+            <p className="api-search-status">
+              {metadata.total} resultado{metadata.total === 1 ? '' : 's'}
+            </p>
+            {nodes.length === 0 ? (
+              <p className="graph-empty-state">
+                Nenhum nó retornado para os filtros atuais. Ajuste os filtros e clique em Buscar.
+              </p>
+            ) : (
+              <>
+                <ApiGraphView nodes={nodes} edges={edges} />
+                {edges.length === 0 && (
+                  <p className="api-search-hint">O grafo não possui arestas para exibir.</p>
+                )}
+                <section className="api-search-result-list" aria-labelledby="api-result-list-title">
+                  <div className="api-search-result-list__heading">
+                    <h2 id="api-result-list-title">Docentes encontrados</h2>
+                    <span>{professorNodes.length} resultados</span>
+                  </div>
+                  {professorNodes.length === 0 ? (
+                    <p className="graph-empty-state">
+                      Nenhum docente retornado para os filtros atuais.
+                    </p>
+                  ) : (
+                    <ul className="api-result-list">
+                      {professorNodes.map((node) => (
+                        <li key={node.id}>
+                          <article className="api-result-card" title={node.id}>
+                            <div className="api-result-card__header">
+                              <span className="api-result-card__type">
+                                {API_NODE_LABELS_PT[node.type] ?? node.type}
+                              </span>
+                            </div>
+                            <h3>{node.label || node.id}</h3>
+                            <p>
+                              <code>{node.id}</code>
+                            </p>
+                          </article>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </>
+            )}
+
+            <nav className="api-search-pagination" aria-label="Paginação do grafo">
+              <button
+                type="button"
+                disabled={currentPage <= 1 || loading}
+                onClick={() => setPage((previous) => Math.max(1, previous - 1))}
+              >
+                Página anterior
+              </button>
+              <span aria-live="polite">
+                Página {currentPage} de {totalPages} · {metadata.total} no total
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages || loading}
+                onClick={() => setPage((previous) => previous + 1)}
+              >
+                Próxima página
+              </button>
+            </nav>
+          </>
+        )}
+      </div>
+      </div>
+    </section>
+  )
+}

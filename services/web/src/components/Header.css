@@ -1,0 +1,111 @@
+.app-header {
+  align-items: center;
+  background: var(--bg-surface);
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 3.5rem;
+  padding: 0.5rem 1rem;
+}
+
+.app-brand {
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+  padding: 0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app-brand__image {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.app-brand__text {
+  color: var(--text);
+}
+
+.header-account {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.google-login-button {
+  background: var(--brand-accent);
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius-pill);
+  color: var(--brand);
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.profile-selector {
+  align-items: center;
+  display: flex;
+  gap: 0.375rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.profile-selector select {
+  background: var(--bg-surface);
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius);
+  color: var(--brand);
+  min-height: 2.75rem;
+  padding: 0.5rem 0.625rem;
+}
+
+@media (max-width: 64rem) {
+  .app-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .screen-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 24rem) {
+  .app-header {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .app-brand {
+    gap: 0.375rem;
+    font-size: 1rem;
+  }
+
+  .app-brand__image {
+    height: 2rem;
+    width: 2rem;
+  }
+
+  .header-account {
+    gap: 0.375rem;
+  }
+
+  .profile-selector {
+    gap: 0.25rem;
+  }
+
+  .profile-selector select {
+    max-width: 7rem;
+    padding-inline: 0.375rem;
+  }
+}
