@@ -109,6 +109,24 @@ func TestPublicationTitleStoreMatchesAndRanks(t *testing.T) {
 	if matches[0].Score >= matches[1].Score {
 		t.Errorf("scores fora de ordem de relevância: %f >= %f", matches[0].Score, matches[1].Score)
 	}
+	if len(matches[0].PublicationIDs) != 2 {
+		t.Errorf("len(matches[0].PublicationIDs) = %d, esperado 2", len(matches[0].PublicationIDs))
+	}
+	if len(matches[1].PublicationIDs) != 1 {
+		t.Errorf("len(matches[1].PublicationIDs) = %d, esperado 1", len(matches[1].PublicationIDs))
+	}
+	seen := make(map[uuid.UUID]struct{}, 3)
+	for _, match := range matches {
+		for _, id := range match.PublicationIDs {
+			if id == uuid.Nil {
+				t.Errorf("PublicationID nulo em %+v", match)
+			}
+			if _, dup := seen[id]; dup {
+				t.Errorf("PublicationID duplicado %s", id)
+			}
+			seen[id] = struct{}{}
+		}
+	}
 }
 
 func TestPublicationTitleStoreAppliesLimit(t *testing.T) {

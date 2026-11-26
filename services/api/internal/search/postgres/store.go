@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"br.edu.utfpr.bussola/api/internal/search/domain"
@@ -28,28 +30,38 @@ const (
 )
 
 // publicationTitleQuery devolve, por professor, o melhor score BM25 entre
-// suas publicações. O score é negativo (menor = mais relevante), então
-// ORDER BY score ASC coloca os mais relevantes primeiro. rank() sobre o score
-// mantém empates no mesmo rank, deixando o desempate por nome para o grafo.
-// O limite trunca pelos mais relevantes e evita um VALUES gigante no SPARQL.
+// suas publicacoes e os IDs das publicacoes com match. O score e negativo
+// (menor = mais relevante), entao ORDER BY score ASC coloca os mais relevantes
+// primeiro. rank() sobre o score mantem empates no mesmo rank, deixando o
+// desempate por nome para o grafo. O limite trunca pelos professores mais
+// relevantes e evita um VALUES gigante no SPARQL; todas as publicacoes com
+// match desses professores sao devolvidas para filtrar o `publications[]`.
 const publicationTitleQuery = `
 WITH matches AS (
     SELECT professor_id,
-           MIN(title <@> to_bm25query($1, '` + publicationTitleIndex + `')) AS score
+           id AS publication_id,
+           title <@> to_bm25query($1, '` + publicationTitleIndex + `') AS score
       FROM lattes.professor_publication
      WHERE title <@> to_bm25query($1, '` + publicationTitleIndex + `') < 0
+),
+prof_scores AS (
+    SELECT professor_id,
+           MIN(score) AS professor_score
+      FROM matches
      GROUP BY professor_id
 ),
 ranked AS (
     SELECT professor_id,
-           score,
-           rank() OVER (ORDER BY score) AS relevance_rank
-      FROM matches
+           professor_score,
+           rank() OVER (ORDER BY professor_score) AS relevance_rank
+      FROM prof_scores
+     ORDER BY professor_score, professor_id
+     LIMIT $2
 )
-SELECT professor_id, score, relevance_rank
-  FROM ranked
- ORDER BY score, professor_id
- LIMIT $2
+SELECT m.professor_id, m.publication_id, r.professor_score, r.relevance_rank
+  FROM matches m
+  JOIN ranked r ON r.professor_id = m.professor_id
+ ORDER BY r.professor_score, r.professor_id, m.score, m.publication_id
 `
 
 // Config define o timeout da consulta e o máximo de professores devolvidos.
@@ -109,17 +121,30 @@ func (s *PublicationTitleStore) MatchProfessors(ctx context.Context, title strin
 	}
 	defer rows.Close()
 
+	byProfessor := make(map[uuid.UUID]int, s.maxMatches)
 	matches := make([]domain.PublicationTitleMatch, 0, s.maxMatches)
 	for rows.Next() {
 		var (
-			match domain.PublicationTitleMatch
-			rank  int64
+			professorID   uuid.UUID
+			publicationID uuid.UUID
+			score         float64
+			rank          int64
 		)
-		if err := rows.Scan(&match.ProfessorID, &match.Score, &rank); err != nil {
+		if err := rows.Scan(&professorID, &publicationID, &score, &rank); err != nil {
 			return nil, storeError(queryCtx, err)
 		}
-		match.Rank = int(rank)
-		matches = append(matches, match)
+		index, ok := byProfessor[professorID]
+		if !ok {
+			matches = append(matches, domain.PublicationTitleMatch{
+				ProfessorID:    professorID,
+				Score:          score,
+				Rank:           int(rank),
+				PublicationIDs: []uuid.UUID{publicationID},
+			})
+			byProfessor[professorID] = len(matches) - 1
+			continue
+		}
+		matches[index].PublicationIDs = append(matches[index].PublicationIDs, publicationID)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, storeError(queryCtx, err)

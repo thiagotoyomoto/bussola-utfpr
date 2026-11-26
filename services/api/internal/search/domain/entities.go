@@ -24,11 +24,15 @@ type Filters struct {
 // PublicationTitleMatch é um professor que teve match no título de ao menos
 // uma publicação. Score é o BM25 negativo devolvido pelo pg_textsearch (quanto
 // menor, mais relevante); Rank agrupa professores com o mesmo score para que
-// o desempate seja feito por nome no grafo.
+// o desempate seja feito por nome no grafo. PublicationIDs são as publicações
+// do professor com match (score < 0) usadas para filtrar o `publications[]`
+// da resposta; vazio mantém o comportamento antigo (sem filtro por publicação)
+// para compatibilidade com fakes.
 type PublicationTitleMatch struct {
-	ProfessorID uuid.UUID
-	Score       float64
-	Rank        int
+	ProfessorID    uuid.UUID
+	Score          float64
+	Rank           int
+	PublicationIDs []uuid.UUID
 }
 
 type Page struct {

@@ -89,6 +89,7 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 	if err != nil {
 		return domain.Result{}, err
 	}
+	result = filterMatchedPublications(filters, result)
 	if result.Items == nil {
 		result.Items = []domain.Professor{}
 	}
@@ -123,6 +124,7 @@ func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Re
 	if err != nil {
 		return domain.Result{}, err
 	}
+	result = filterMatchedPublications(filters, result)
 	if result.Items == nil {
 		result.Items = []domain.Professor{}
 	}
@@ -135,6 +137,59 @@ func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Re
 		result.FilterGraph = filterGraph
 	}
 	return result, nil
+}
+
+// filterMatchedPublications mantem apenas as publicacoes com match BM25
+// (IDs resolvidos no Postgres). Publicacoes sem nenhum termo sao descartadas
+// e professores que ficarem sem nenhuma publicacao sao excluidos do resultado.
+// Sem filtro textual devolve o resultado intacto. Quando o store nao informa
+// PublicationIDs (fakes antigos), mantem o comportamento anterior sem filtrar.
+// O Total e decrementado pelos professores excluidos na pagina (melhor esforco
+// para deriva Postgres/grafo; em sincronia nenhum professor e excluido).
+func filterMatchedPublications(filters domain.Filters, result domain.Result) domain.Result {
+	if filters.PublicationTitle == "" || len(filters.PublicationProfessors) == 0 {
+		return result
+	}
+	allowed := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(filters.PublicationProfessors))
+	hasIDs := false
+	for _, match := range filters.PublicationProfessors {
+		if len(match.PublicationIDs) == 0 {
+			continue
+		}
+		hasIDs = true
+		set := make(map[uuid.UUID]struct{}, len(match.PublicationIDs))
+		for _, id := range match.PublicationIDs {
+			set[id] = struct{}{}
+		}
+		allowed[match.ProfessorID] = set
+	}
+	if !hasIDs {
+		return result
+	}
+	filtered := make([]domain.Professor, 0, len(result.Items))
+	for _, professor := range result.Items {
+		set, ok := allowed[professor.ID]
+		if !ok {
+			continue
+		}
+		kept := make([]domain.Publication, 0, len(professor.Publications))
+		for _, publication := range professor.Publications {
+			if _, ok := set[publication.ID]; ok {
+				kept = append(kept, publication)
+			}
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		professor.Publications = kept
+		filtered = append(filtered, professor)
+	}
+	dropped := len(result.Items) - len(filtered)
+	result.Items = filtered
+	if dropped > 0 && result.Total >= dropped {
+		result.Total -= dropped
+	}
+	return result
 }
 
 func hasEntityFilters(filters domain.Filters) bool {

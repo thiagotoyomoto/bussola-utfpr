@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -343,8 +344,7 @@ func TestServiceResolvesPublicationTitleToRankedProfessors(t *testing.T) {
 	if len(graph.filters.PublicationProfessors) != 2 {
 		t.Fatalf("len(filters.PublicationProfessors) = %d, esperado 2", len(graph.filters.PublicationProfessors))
 	}
-	if graph.filters.PublicationProfessors[0] != matches[0] ||
-		graph.filters.PublicationProfessors[1] != matches[1] {
+	if !reflect.DeepEqual(graph.filters.PublicationProfessors, matches) {
 		t.Errorf("filters.PublicationProfessors = %+v, esperado %+v", graph.filters.PublicationProfessors, matches)
 	}
 }
@@ -676,5 +676,119 @@ func TestServiceSearchGraphPropagatesResolveError(t *testing.T) {
 	})
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("SearchGraph() erro = %v, esperado ErrUnavailable", err)
+	}
+}
+
+func TestServiceFiltersPublicationsWithoutMatch(t *testing.T) {
+	matchingPub := uuid.Must(uuid.NewV7())
+	otherPub := uuid.Must(uuid.NewV7())
+	graph := &fakeGraph{
+		result: domain.Result{
+			Items: []domain.Professor{{
+				ID:   testProfessor,
+				Name: "Maria Silva",
+				Publications: []domain.Publication{
+					{ID: matchingPub, Title: "Dados abertos"},
+					{ID: otherPub, Title: "Outra coisa"},
+				},
+			}},
+			Total: 1,
+		},
+	}
+	service := NewService(graph, Config{
+		PageSizeDefault: 20,
+		PageSizeMax:     100,
+		PublicationTitles: &fakePublicationTitles{matches: []domain.PublicationTitleMatch{
+			{ProfessorID: testProfessor, Score: -9.0, Rank: 1, PublicationIDs: []uuid.UUID{matchingPub}},
+		}},
+	})
+
+	result, err := service.Search(context.Background(), SearchInput{PublicationTitle: "dados abertos"})
+	if err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+	if result.Total != 1 {
+		t.Fatalf("Total = %d, esperado 1", result.Total)
+	}
+	if len(result.Items) != 1 {
+		t.Fatalf("len(Items) = %d, esperado 1", len(result.Items))
+	}
+	if len(result.Items[0].Publications) != 1 || result.Items[0].Publications[0].ID != matchingPub {
+		t.Fatalf("Publications = %+v, esperado so a com match", result.Items[0].Publications)
+	}
+}
+
+func TestServiceDropsProfessorWithoutMatchedPublications(t *testing.T) {
+	matchingPub := uuid.Must(uuid.NewV7())
+	graph := &fakeGraph{
+		result: domain.Result{
+			Items: []domain.Professor{
+				{
+					ID:   testProfessor,
+					Name: "Com match",
+					Publications: []domain.Publication{
+						{ID: matchingPub, Title: "Dados abertos"},
+					},
+				},
+				{
+					ID:   testAreaA,
+					Name: "Sem match no grafo",
+					Publications: []domain.Publication{
+						{ID: uuid.Must(uuid.NewV7()), Title: "Nao relacionada"},
+					},
+				},
+			},
+			Total: 2,
+		},
+	}
+	otherPub := graph.result.Items[1].Publications[0].ID
+	service := NewService(graph, Config{
+		PageSizeDefault: 20,
+		PageSizeMax:     100,
+		PublicationTitles: &fakePublicationTitles{matches: []domain.PublicationTitleMatch{
+			{ProfessorID: testProfessor, Score: -9.0, Rank: 1, PublicationIDs: []uuid.UUID{matchingPub}},
+			{ProfessorID: testAreaA, Score: -4.5, Rank: 2, PublicationIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}},
+		}},
+	})
+	_ = otherPub
+
+	result, err := service.Search(context.Background(), SearchInput{PublicationTitle: "dados"})
+	if err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+	if len(result.Items) != 1 || result.Items[0].ID != testProfessor {
+		t.Fatalf("Items = %+v, esperado so o professor com match", result.Items)
+	}
+	if result.Total != 1 {
+		t.Fatalf("Total = %d, esperado 1 (decrementado)", result.Total)
+	}
+}
+
+func TestServiceKeepsAllWhenStoreOmitsPublicationIDs(t *testing.T) {
+	pub := uuid.Must(uuid.NewV7())
+	graph := &fakeGraph{
+		result: domain.Result{
+			Items: []domain.Professor{{
+				ID:           testProfessor,
+				Name:         "Maria Silva",
+				Publications: []domain.Publication{{ID: pub, Title: "Qualquer"}},
+			}},
+			Total: 1,
+		},
+	}
+	service := NewService(graph, Config{
+		PageSizeDefault: 20,
+		PageSizeMax:     100,
+		PublicationTitles: &fakePublicationTitles{matches: []domain.PublicationTitleMatch{
+			{ProfessorID: testProfessor, Score: -9.0, Rank: 1},
+		}},
+	})
+
+	result, err := service.Search(context.Background(), SearchInput{PublicationTitle: "dados"})
+	if err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+	if len(result.Items) != 1 || len(result.Items[0].Publications) != 1 {
+		t.Fatalf("resultado deveria manter comportamento antigo sem IDs: %+v", result)
 	}
 }

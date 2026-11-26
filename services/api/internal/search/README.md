@@ -57,7 +57,7 @@ semântica de filtros/paginação; muda só o formato de `data`.
 | `available` | boolean | não | não | `true` filtra professores disponíveis no período considerado; `false` inclui disponibilidade falsa explícita **ou** ausência de registro no período; ausente não filtra. |
 | `organization` | UUID | sim | não | Organização raiz; valores repetidos são combinados com **OR** e cada organização inclui todas as unidades descendentes. Máximo de 20 valores. |
 | `organizational_unit` | UUID | sim | não | Unidade organizacional; valores repetidos são combinados com **OR** e cada unidade inclui suas descendentes. Máximo de 20 valores. |
-| `publication.title` | texto | não | não | Texto aberto buscado no título das publicações do professor (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. |
+| `publication.title` | texto | não | não | Texto aberto buscado no título das publicações do professor (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `publications[]` de cada docente traz só as publicações com match; docentes sem nenhuma publicação com match são excluídos. |
 | `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
 | `page_size` | inteiro | não | não | Itens por página, entre `1` e `SEARCH_PAGE_SIZE_MAX`. Default: `20`. |
 
@@ -72,7 +72,10 @@ Regras de combinação e validação:
 - `publication.title` é texto livre (não precisa ser UUID) e é combinado em
   **AND** com os demais filtros. A busca é por termos do título indexado
   (`pg_textsearch`/BM25), não por substring/`LIKE`; só o título é considerado
-  nesta versão (details, categoria, ano e DOI ficam fora de escopo).
+  nesta versão (details, categoria, ano e DOI ficam fora de escopo). O Postgres
+  devolve os IDs das publicações com match (`score < 0`) e o serviço filtra o
+  `publications[]` do grafo por esses IDs, excluindo docentes que ficarem sem
+  nenhuma publicação.
 - Com `publication.title`, a ordenação passa a ser por relevância BM25 e o
   desempate é o mesmo da ordenação padrão (nome normalizado, depois IRI). A
   paginação e o `metadata.total` refletem o conjunto já filtrado e ordenado.
