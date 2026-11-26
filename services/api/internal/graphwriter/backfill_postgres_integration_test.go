@@ -58,6 +58,8 @@ type backfillFixture struct {
 	parentArea   uuid.UUID
 	childArea    uuid.UUID
 	publication  uuid.UUID
+	// publicationDenied persiste no banco mas nunca vai para o grafo.
+	publicationDenied uuid.UUID
 }
 
 func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
@@ -75,6 +77,8 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		parentArea:   uuid.Must(uuid.NewV7()),
 		childArea:    uuid.Must(uuid.NewV7()),
 		publication:  uuid.Must(uuid.NewV7()),
+		// Categoria fora do allowlist do grafo: fica no banco, fora do evento.
+		publicationDenied: uuid.Must(uuid.NewV7()),
 	}
 
 	ctx := context.Background()
@@ -113,6 +117,11 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		          'Subclasses of Circular-Arc Bigraphs', 'ENTCS, 2019.', 2019,
 		          'http://dx.doi.org/10.1016/j.entcs.2019.08.044')`,
 			[]any{fixture.publication, fixture.professor}},
+		{`INSERT INTO lattes.professor_publication
+		    (id, professor_id, position, category, title, details)
+		  VALUES ($1, $2, 1, 'Resumos expandidos publicados em anais de congressos',
+		          'Resumo inelegível ao grafo', 'Anais, 2024.')`,
+			[]any{fixture.publicationDenied, fixture.professor}},
 		{`INSERT INTO lattes.lattes_knowledge_areas (id, name, name_normalized, level, path)
 		  VALUES ($1, 'Ciência da Computação', 'ciencia-da-computacao', 1, 'ciencia-da-computacao')`,
 			[]any{fixture.parentArea}},
@@ -251,6 +260,18 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		len(publicationsData.Publications) != 1 ||
 		publicationsData.Publications[0].ID != fixture.publication {
 		t.Fatalf("publicações = %+v", publicationsData)
+	}
+	for _, pub := range publicationsData.Publications {
+		if pub.ID == fixture.publicationDenied {
+			t.Fatalf("publicação inelegível %s não deveria ir para o grafo", pub.ID)
+		}
+	}
+	var storedTotal int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM lattes.professor_publication WHERE professor_id = $1`, fixture.professor).Scan(&storedTotal); err != nil {
+		t.Fatalf("contar professor_publication: %v", err)
+	}
+	if storedTotal != 2 {
+		t.Fatalf("professor_publication no banco = %d; esperava 2 (elegível + inelegível)", storedTotal)
 	}
 
 	counts, err := source.Counts(ctx)

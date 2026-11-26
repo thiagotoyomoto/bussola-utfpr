@@ -24,6 +24,11 @@ const (
 
 	maxResponseBytes = 10 << 20
 
+	// detailsPublicationsChunkSize limita cada resposta de publicações.
+	// 5 professores com ~100 pubs somavam ~590 KB na consulta isolada;
+	// 20 mantêm folga confortável abaixo de 10 MiB mesmo com detalhes longos.
+	detailsPublicationsChunkSize = 20
+
 	sparqlResultsJSON = "application/sparql-results+json"
 )
 
@@ -147,16 +152,43 @@ func (f *Fuseki) SearchProfessors(ctx context.Context, filters domain.Filters, p
 		ids = append(ids, row.ID)
 	}
 
-	detailsBody, err := f.execute(ctx, f.builder.DetailsQuery(ids, displayTerm, filters.KnowledgeAreas))
-	if err != nil {
+	acc := newDetailsAccumulator()
+	if body, err := f.execute(ctx, f.builder.DetailsCoreQuery(ids)); err != nil {
+		return domain.Result{}, err
+	} else if err := acc.applyCore(body); err != nil {
 		return domain.Result{}, err
 	}
-	items, err := decodeDetails(detailsBody, rows)
-	if err != nil {
+	if body, err := f.execute(ctx, f.builder.DetailsAreasQuery(ids, filters.KnowledgeAreas)); err != nil {
 		return domain.Result{}, err
+	} else if err := acc.applyAreas(body); err != nil {
+		return domain.Result{}, err
+	}
+	if body, err := f.execute(ctx, f.builder.DetailsThemesQuery(ids)); err != nil {
+		return domain.Result{}, err
+	} else if err := acc.applyThemes(body); err != nil {
+		return domain.Result{}, err
+	}
+	if displayTerm != nil && *displayTerm != uuid.Nil {
+		if body, err := f.execute(ctx, f.builder.DetailsAvailabilityQuery(ids, *displayTerm)); err != nil {
+			return domain.Result{}, err
+		} else if err := acc.applyAvailability(body); err != nil {
+			return domain.Result{}, err
+		}
+	}
+	// Publicações são o aspecto mais volumoso: fatia em lotes para manter
+	// cada resposta SPARQL bem abaixo de maxResponseBytes (10 MiB). Com a
+	// consulta única, 5 professores já somavam ~18 MB.
+	for _, chunk := range chunkIDs(ids, detailsPublicationsChunkSize) {
+		body, err := f.execute(ctx, f.builder.DetailsPublicationsQuery(chunk))
+		if err != nil {
+			return domain.Result{}, err
+		}
+		if err := acc.applyPublications(body); err != nil {
+			return domain.Result{}, err
+		}
 	}
 
-	result.Items = items
+	result.Items = acc.build(rows)
 	return result, nil
 }
 
@@ -350,6 +382,21 @@ func (f *Fuseki) normalizePage(page domain.Page) domain.Page {
 		page.PageSize = f.pageSizeMax
 	}
 	return page
+}
+
+func chunkIDs(ids []uuid.UUID, size int) [][]uuid.UUID {
+	if size < 1 || len(ids) <= size {
+		return [][]uuid.UUID{ids}
+	}
+	chunks := make([][]uuid.UUID, 0, (len(ids)+size-1)/size)
+	for start := 0; start < len(ids); start += size {
+		end := start + size
+		if end > len(ids) {
+			end = len(ids)
+		}
+		chunks = append(chunks, ids[start:end])
+	}
+	return chunks
 }
 
 func (f *Fuseki) execute(ctx context.Context, query string) ([]byte, error) {

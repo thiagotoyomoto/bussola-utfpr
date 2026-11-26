@@ -549,6 +549,11 @@ func translateProfessorPublications(graph string, data graph_events.ProfessorPub
 		if publication.ID == uuid.Nil {
 			return "", fmt.Errorf("graph-writer: professor_publication %s com publicação sem id", data.ProfessorID)
 		}
+		// Defesa em profundidade: eventos antigos do outbox podem conter
+		// categorias fora do allowlist; o grafo mantém só as elegíveis.
+		if !graph_events.IsGraphPublicationCategory(publication.Category) {
+			continue
+		}
 		if _, duplicate := seen[publication.ID]; duplicate {
 			continue
 		}

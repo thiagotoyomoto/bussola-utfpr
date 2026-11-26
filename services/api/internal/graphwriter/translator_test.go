@@ -474,8 +474,8 @@ func TestSPARQLTranslatorPublicationsFallbackAndChapter(t *testing.T) {
 				{
 					ID:       translatorBookID,
 					Position: 1,
-					Category: "Categoria sem subclasse BIBO",
-					Title:    "Produção técnica",
+					Category: "Trabalhos completos publicados em anais de congressos",
+					Title:    "Produção em anais",
 					Details:  "Detalhes da produção.",
 				},
 			},
@@ -492,7 +492,7 @@ func TestSPARQLTranslatorPublicationsFallbackAndChapter(t *testing.T) {
 		triple(chapterIRI, rdfType, biboChapter),
 		triple(chapterIRI, bussolaCategory, literal("Capítulos de livros publicados")),
 		triple(fallbackIRI, rdfType, biboDocument),
-		triple(fallbackIRI, bussolaCategory, literal("Categoria sem subclasse BIBO")),
+		triple(fallbackIRI, bussolaCategory, literal("Trabalhos completos publicados em anais de congressos")),
 	)
 	requireNotContains(t, update,
 		triple(fallbackIRI, rdfType, biboArticle),
@@ -500,6 +500,44 @@ func TestSPARQLTranslatorPublicationsFallbackAndChapter(t *testing.T) {
 		triple(fallbackIRI, rdfType, biboChapter),
 		chapterIRI+" "+bussolaYear,
 		chapterIRI+" "+biboDOI,
+	)
+}
+
+func TestSPARQLTranslatorPublicationsFiltersNonGraphCategories(t *testing.T) {
+	disallowedID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333304")
+	event := mustEvent(graph_events.NewProfessorPublicationsEvent(
+		graph_events.ProfessorPublicationsUpserted,
+		graph_events.ProfessorPublicationsData{
+			ProfessorID: translatorProfessorID,
+			Publications: []graph_events.ProfessorPublicationData{
+				{
+					ID:       translatorArticleID,
+					Position: 0,
+					Category: "Artigos completos publicados em periódicos",
+					Title:    "Artigo elegível",
+					Details:  "Detalhes do artigo.",
+				},
+				{
+					ID:       disallowedID,
+					Position: 1,
+					Category: "Resumos expandidos publicados em anais de congressos",
+					Title:    "Resumo inelegível",
+					Details:  "Detalhes do resumo.",
+				},
+			},
+			UpdatedAt: translatorTestTime,
+		},
+		translatorTestTime,
+	))
+	update := translateEvent(t, event)
+
+	requireContains(t, update,
+		triple(publicationIRI(translatorArticleID), bussolaCategory, literal("Artigos completos publicados em periódicos")),
+		triple(professorIRI(), brcrisHasPublication, publicationIRI(translatorArticleID)),
+	)
+	requireNotContains(t, update,
+		"Resumos expandidos publicados em anais de congressos",
+		publicationIRI(disallowedID),
 	)
 }
 

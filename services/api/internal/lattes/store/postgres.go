@@ -235,12 +235,13 @@ func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, co
 
 	// Um único evento por professor com a lista completa (inclusive vazia):
 	// o tradutor do grafo precisa da lista para apagar os nós antigos no
-	// replace.
+	// replace. Só as categorias bibliográficas elegíveis vão para o grafo;
+	// o restante continua persistido em lattes.professor_publication.
 	publicationsEvent, err := graph_events.NewProfessorPublicationsEvent(
 		graph_events.ProfessorPublicationsUpserted,
 		graph_events.ProfessorPublicationsData{
 			ProfessorID:  professorID,
-			Publications: persistedPublications,
+			Publications: graph_events.FilterGraphPublications(persistedPublications),
 			UpdatedAt:    occurredAt,
 		},
 		occurredAt,
