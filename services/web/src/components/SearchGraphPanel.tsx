@@ -15,10 +15,12 @@ const EMPTY_FILTERS: SearchGraphFilters = {
   organizationIds: [],
   organizationalUnitIds: [],
   available: null,
+  publicationTitle: '',
 }
 
 const PAGE_SIZE = 100
 const MAX_REPEATABLE = 20
+const MAX_TEXT_FILTER_LENGTH = 200
 
 function orgLabel(org: { acronym: string; name: string }): string {
   if (org.acronym && org.name && org.acronym !== org.name) return `${org.acronym} — ${org.name}`
@@ -32,6 +34,9 @@ export default function SearchGraphPanel() {
   const [draftUnitIds, setDraftUnitIds] = useState<string[]>([])
   const [draftAvailable, setDraftAvailable] = useState<boolean | null>(null)
   const [draftKnowledgeIds, setDraftKnowledgeIds] = useState<string[]>([])
+  const [draftProfessorName, setDraftProfessorName] = useState('')
+  const [draftThemeTitle, setDraftThemeTitle] = useState('')
+  const [draftPublicationTitle, setDraftPublicationTitle] = useState('')
 
   const [appliedFilters, setAppliedFilters] = useState<SearchGraphFilters>(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
@@ -79,11 +84,14 @@ export default function SearchGraphPanel() {
     }
     // Trocar filtro reseta para a página 1. O token garante que todo clique
     // em Buscar dispara uma requisição, mesmo sem mudança nos filtros.
+    // `draftProfessorName` e `draftThemeTitle` ainda não filtram: o endpoint
+    // não tem suporte, então ficam só como inputs (sem efeito na busca).
     setAppliedFilters({
       knowledgeAreaIds: [...draftKnowledgeIds],
       organizationIds: draftOrgId ? [draftOrgId] : [],
       organizationalUnitIds: [...draftUnitIds],
       available: draftAvailable,
+      publicationTitle: draftPublicationTitle.trim(),
     })
     setPage(1)
     setReloadToken((token) => token + 1)
@@ -94,6 +102,9 @@ export default function SearchGraphPanel() {
     setDraftUnitIds([])
     setDraftAvailable(null)
     setDraftKnowledgeIds([])
+    setDraftProfessorName('')
+    setDraftThemeTitle('')
+    setDraftPublicationTitle('')
     setAppliedFilters(EMPTY_FILTERS)
     setPage(1)
     setReloadToken((token) => token + 1)
@@ -248,6 +259,57 @@ export default function SearchGraphPanel() {
             </p>
           )}
         </fieldset>
+
+        <div className="api-search-field api-search-field--inline">
+          <label htmlFor="api-professor-name">Nome do docente</label>
+          <input
+            id="api-professor-name"
+            name="professor-name"
+            type="search"
+            autoComplete="off"
+            placeholder="Ex.: Maria Silva"
+            maxLength={MAX_TEXT_FILTER_LENGTH}
+            value={draftProfessorName}
+            onChange={(event) => setDraftProfessorName(event.target.value)}
+          />
+          <p className="api-search-hint">
+            Em breve: ainda sem suporte no endpoint, não filtra os resultados.
+          </p>
+        </div>
+
+        <div className="api-search-field api-search-field--inline">
+          <label htmlFor="api-theme-title">Nome do tema</label>
+          <input
+            id="api-theme-title"
+            name="theme-title"
+            type="search"
+            autoComplete="off"
+            placeholder="Ex.: busca semântica"
+            maxLength={MAX_TEXT_FILTER_LENGTH}
+            value={draftThemeTitle}
+            onChange={(event) => setDraftThemeTitle(event.target.value)}
+          />
+          <p className="api-search-hint">
+            Em breve: ainda sem suporte no endpoint, não filtra os resultados.
+          </p>
+        </div>
+
+        <div className="api-search-field api-search-field--inline">
+          <label htmlFor="api-publication-title">Título da publicação</label>
+          <input
+            id="api-publication-title"
+            name="publication-title"
+            type="search"
+            autoComplete="off"
+            placeholder="Ex.: dados abertos"
+            maxLength={MAX_TEXT_FILTER_LENGTH}
+            value={draftPublicationTitle}
+            onChange={(event) => setDraftPublicationTitle(event.target.value)}
+          />
+          <p className="api-search-hint">
+            Filtra no servidor (docentes com publicação correspondente).
+          </p>
+        </div>
 
         <div className="api-search-actions">
           <button className="api-search-submit" type="submit" disabled={!canSearch}>

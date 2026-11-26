@@ -154,7 +154,11 @@ export interface SearchGraphQuery {
  * Constrói a query de `/search/v1/graph` com `URLSearchParams.append()`
  * para chaves repetidas (`knowledge_area`, `organization`, `organizational_unit`).
  *
- * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&page=1&page_size=20`
+ * O filtro textual `publication.title` usa `set()` (não repetível, como
+ * `available`): repetir no endpoint retorna 400. Já é suportado pelo
+ * back-end (BM25 no Postgres + restrição no grafo).
+ *
+ * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&publication.title=dados&page=1&page_size=20`
  */
 export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQuery): string {
   const params = new URLSearchParams()
@@ -162,6 +166,8 @@ export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQu
   for (const id of filters.organizationIds) params.append('organization', id)
   for (const id of filters.organizationalUnitIds) params.append('organizational_unit', id)
   if (filters.available !== null) params.append('available', String(filters.available))
+  const publicationTitle = filters.publicationTitle.trim()
+  if (publicationTitle) params.set('publication.title', publicationTitle)
   params.append('page', String(page))
   params.append('page_size', String(pageSize))
   return params.toString()

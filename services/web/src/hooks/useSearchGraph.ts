@@ -34,6 +34,7 @@ function stableFiltersKey(filters: SearchGraphFilters): string {
     [...filters.organizationIds].sort(),
     [...filters.organizationalUnitIds].sort(),
     filters.available,
+    filters.publicationTitle.trim(),
   ])
 }
 

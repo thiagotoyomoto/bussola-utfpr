@@ -115,4 +115,6 @@ export interface SearchGraphFilters {
   organizationalUnitIds: string[]
   /** `null` = sem filtro (todos). */
   available: boolean | null
+  /** Título da publicação (texto livre). Vazio = sem filtro. Enviado como `publication.title`. */
+  publicationTitle: string
 }

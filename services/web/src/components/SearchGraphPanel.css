@@ -76,6 +76,11 @@
   padding: 0.5rem 0.75rem;
 }
 
+.api-search-field--inline input[type='search'] {
+  max-width: none;
+  width: 100%;
+}
+
 .api-search-count {
   background: #f1eaff;
   border: 0.0625rem solid #321e4b;
