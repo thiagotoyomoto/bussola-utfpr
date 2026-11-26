@@ -119,19 +119,33 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	}
 
 	queries := fake.recordedQueries()
-	if len(queries) != 3 {
-		t.Fatalf("quantidade de consultas = %d, esperado 3 (sem resolução de período): %v", len(queries), queries)
+	if len(queries) != 7 {
+		t.Fatalf("quantidade de consultas = %d, esperado 7 (total + página + 5 detalhes divididos): %v", len(queries), queries)
 	}
-	for _, query := range queries {
+	for _, query := range queries[:2] {
 		if strings.Contains(query, "?start <=") || strings.Contains(query, "ORDER BY DESC(?end)") {
 			t.Fatalf("override deveria evitar consultas de período:\n%s", query)
 		}
 		if !strings.Contains(query, entityIRI(entityAcademicTerm, term)) {
-			t.Fatalf("consulta sem o período configurado:\n%s", query)
+			t.Fatalf("total/página sem o período configurado:\n%s", query)
 		}
 	}
-	if !strings.Contains(queries[2], "VALUES ?professor") {
-		t.Fatalf("consulta de detalhes sem VALUES ?professor:\n%s", queries[2])
+	for _, query := range queries[2:] {
+		if !strings.Contains(query, "VALUES ?professor") {
+			t.Fatalf("consulta de detalhes sem VALUES ?professor:\n%s", query)
+		}
+	}
+	hasAvailability := false
+	for _, query := range queries[2:] {
+		if strings.Contains(query, "?availability") {
+			hasAvailability = true
+			if !strings.Contains(query, entityIRI(entityAcademicTerm, term)) {
+				t.Fatalf("detalhes de disponibilidade sem o período configurado:\n%s", query)
+			}
+		}
+	}
+	if !hasAvailability {
+		t.Fatalf("consulta de disponibilidade ausente: %v", queries)
 	}
 }
 
@@ -183,8 +197,8 @@ func TestFusekiResolvesCurrentTermsWithInjectedClock(t *testing.T) {
 	}
 
 	queries := fake.recordedQueries()
-	if len(queries) != 4 {
-		t.Fatalf("quantidade de consultas = %d, esperado 4: %v", len(queries), queries)
+	if len(queries) != 8 {
+		t.Fatalf("quantidade de consultas = %d, esperado 8 (período + total + página + 5 detalhes): %v", len(queries), queries)
 	}
 	if !strings.Contains(queries[0], `"2026-11-08T12:00:00Z"^^xsd:dateTime`) {
 		t.Fatalf("consulta de período não usou o relógio injetado:\n%s", queries[0])
@@ -192,18 +206,34 @@ func TestFusekiResolvesCurrentTermsWithInjectedClock(t *testing.T) {
 	if strings.Contains(strings.Join(queries, "\n"), "ORDER BY DESC(?end)") {
 		t.Fatalf("fallback para o período mais recente não deveria ser consultado")
 	}
-	for _, query := range queries[1:] {
+	// Total e página usam todos os períodos vigentes; detalhes divididos usam
+	// só o período de exibição (o mais recente) na consulta de disponibilidade.
+	for _, query := range queries[1:3] {
 		for _, expected := range []uuid.UUID{displayTerm, otherTerm} {
-			if query != queries[3] && !strings.Contains(query, entityIRI(entityAcademicTerm, expected)) {
+			if !strings.Contains(query, entityIRI(entityAcademicTerm, expected)) {
 				t.Fatalf("consulta sem período vigente %s:\n%s", expected, query)
 			}
 		}
 	}
-	if !strings.Contains(queries[3], entityIRI(entityAcademicTerm, displayTerm)) {
-		t.Fatalf("detalhes deveriam usar o período de exibição mais recente:\n%s", queries[3])
+	for _, query := range queries[3:] {
+		if !strings.Contains(query, "VALUES ?professor") {
+			t.Fatalf("detalhes sem VALUES ?professor:\n%s", query)
+		}
 	}
-	if strings.Contains(queries[3], entityIRI(entityAcademicTerm, otherTerm)) {
-		t.Fatalf("detalhes não deveriam usar o período de exibição antigo:\n%s", queries[3])
+	var availabilityQuery string
+	for _, query := range queries[3:] {
+		if strings.Contains(query, "?availability") {
+			availabilityQuery = query
+		}
+	}
+	if availabilityQuery == "" {
+		t.Fatalf("consulta de disponibilidade ausente: %v", queries)
+	}
+	if !strings.Contains(availabilityQuery, entityIRI(entityAcademicTerm, displayTerm)) {
+		t.Fatalf("detalhes deveriam usar o período de exibição mais recente:\n%s", availabilityQuery)
+	}
+	if strings.Contains(availabilityQuery, entityIRI(entityAcademicTerm, otherTerm)) {
+		t.Fatalf("detalhes não deveriam usar o período de exibição antigo:\n%s", availabilityQuery)
 	}
 }
 
@@ -294,8 +324,10 @@ func TestFusekiWithoutTermsInGraph(t *testing.T) {
 			}
 
 			queries := fake.recordedQueries()
-			if len(queries) != 5 {
-				t.Fatalf("quantidade de consultas = %d, esperado 5: %v", len(queries), queries)
+			// Sem período: atual + fallback + total + página + 4 detalhes
+			// (core, áreas, temas, publicações; disponibilidade pulada).
+			if len(queries) != 8 {
+				t.Fatalf("quantidade de consultas = %d, esperado 8: %v", len(queries), queries)
 			}
 			for _, query := range queries[2:] {
 				if strings.Contains(query, "VALUES ?term") || strings.Contains(query, "bussola:AdvisingAvailability") {
@@ -576,6 +608,11 @@ func (f *fakeFuseki) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.Contains(query, "ORDER BY ?sortName ?professor"):
 		rows = f.page
 	case strings.Contains(query, "?organizationName"):
+		rows = f.details
+	case strings.Contains(query, "VALUES ?professor"):
+		// Consultas de detalhes divididas (áreas, temas, disponibilidade,
+		// publicações): o fake devolve as mesmas linhas combinadas; cada
+		// apply extrai apenas suas variáveis.
 		rows = f.details
 	case strings.Contains(query, "SELECT DISTINCT ?entity ?label"):
 		rows = f.describe

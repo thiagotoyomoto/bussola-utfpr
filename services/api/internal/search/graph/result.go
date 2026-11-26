@@ -124,67 +124,108 @@ func decodePage(data []byte) ([]pageRow, error) {
 }
 
 func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
-	rows, err := decodeSPARQLResults(data)
-	if err != nil {
+	acc := newDetailsAccumulator()
+	if err := acc.applyCore(data); err != nil {
 		return nil, err
 	}
+	if err := acc.applyAreas(data); err != nil {
+		return nil, err
+	}
+	if err := acc.applyThemes(data); err != nil {
+		return nil, err
+	}
+	if err := acc.applyAvailability(data); err != nil {
+		return nil, err
+	}
+	if err := acc.applyPublications(data); err != nil {
+		return nil, err
+	}
+	return acc.build(order), nil
+}
 
-	professors := make(map[uuid.UUID]*domain.Professor, len(order))
-	seenOrganizations := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
-	seenAreas := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
-	seenThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
-	seenPublications := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
-	seenAvailabilityThemes := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(order))
-	availabilityIDs := make(map[uuid.UUID]uuid.UUID, len(order))
-	availabilityTerms := make(map[uuid.UUID]uuid.UUID, len(order))
+// detailsAccumulator agrega os resultados das consultas de detalhes
+// divididas (core, áreas, temas, disponibilidade, publicações). Cada apply
+// extrai apenas suas variáveis e ignora as demais, então a mesma linha
+// combinada (formato antigo) continua decodificável por todos — o que mantém
+// os fakes de teste funcionando.
+type detailsAccumulator struct {
+	professors             map[uuid.UUID]*domain.Professor
+	seenOrganizations      map[uuid.UUID]map[uuid.UUID]struct{}
+	seenAreas              map[uuid.UUID]map[uuid.UUID]struct{}
+	seenThemes             map[uuid.UUID]map[uuid.UUID]struct{}
+	seenPublications       map[uuid.UUID]map[uuid.UUID]struct{}
+	seenAvailabilityThemes map[uuid.UUID]map[uuid.UUID]struct{}
+	availabilityIDs        map[uuid.UUID]uuid.UUID
+	availabilityTerms      map[uuid.UUID]uuid.UUID
+}
 
+func newDetailsAccumulator() *detailsAccumulator {
+	return &detailsAccumulator{
+		professors:             make(map[uuid.UUID]*domain.Professor),
+		seenOrganizations:      make(map[uuid.UUID]map[uuid.UUID]struct{}),
+		seenAreas:              make(map[uuid.UUID]map[uuid.UUID]struct{}),
+		seenThemes:             make(map[uuid.UUID]map[uuid.UUID]struct{}),
+		seenPublications:       make(map[uuid.UUID]map[uuid.UUID]struct{}),
+		seenAvailabilityThemes: make(map[uuid.UUID]map[uuid.UUID]struct{}),
+		availabilityIDs:        make(map[uuid.UUID]uuid.UUID),
+		availabilityTerms:      make(map[uuid.UUID]uuid.UUID),
+	}
+}
+
+func (a *detailsAccumulator) ensure(id uuid.UUID) *domain.Professor {
+	professor, exists := a.professors[id]
+	if !exists {
+		professor = &domain.Professor{
+			ID:             id,
+			Organizations:  []domain.Organization{},
+			KnowledgeAreas: []domain.KnowledgeArea{},
+			Themes:         []domain.Theme{},
+			Publications:   []domain.Publication{},
+		}
+		a.professors[id] = professor
+		a.seenOrganizations[id] = make(map[uuid.UUID]struct{})
+		a.seenAreas[id] = make(map[uuid.UUID]struct{})
+		a.seenThemes[id] = make(map[uuid.UUID]struct{})
+		a.seenPublications[id] = make(map[uuid.UUID]struct{})
+		a.seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
+	}
+	return professor
+}
+
+func (a *detailsAccumulator) applyCore(data []byte) error {
+	rows, err := decodeSPARQLResults(data)
+	if err != nil {
+		return err
+	}
 	for _, row := range rows {
 		rawProfessor, ok := bindingValue(row, "professor")
 		if !ok {
-			return nil, malformedResult("binding ?professor ausente nos detalhes")
+			return malformedResult("binding ?professor ausente nos detalhes")
 		}
 		id, err := parseEntityIRI(rawProfessor, entityProfessor)
 		if err != nil {
-			return nil, malformedResult("IRI de professor inválido %q: %v", rawProfessor, err)
+			return malformedResult("IRI de professor inválido %q: %v", rawProfessor, err)
 		}
-
-		professor, exists := professors[id]
-		if !exists {
-			professor = &domain.Professor{
-				ID:             id,
-				Organizations:  []domain.Organization{},
-				KnowledgeAreas: []domain.KnowledgeArea{},
-				Themes:         []domain.Theme{},
-				Publications:   []domain.Publication{},
-			}
-			professors[id] = professor
-			seenOrganizations[id] = make(map[uuid.UUID]struct{})
-			seenAreas[id] = make(map[uuid.UUID]struct{})
-			seenThemes[id] = make(map[uuid.UUID]struct{})
-			seenPublications[id] = make(map[uuid.UUID]struct{})
-			seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
-		}
+		professor := a.ensure(id)
 		if professor.Name == "" {
 			if name, ok := bindingValue(row, "name"); ok {
 				professor.Name = name
 			}
 		}
-
 		if rawOrganization, ok := bindingValue(row, "organization"); ok {
 			organizationID, err := parseEntityIRI(rawOrganization, entityOrganization, entityOrganizationalUnit)
 			if err != nil {
-				return nil, malformedResult("IRI de organização inválido %q: %v", rawOrganization, err)
+				return malformedResult("IRI de organização inválido %q: %v", rawOrganization, err)
 			}
-			if _, duplicate := seenOrganizations[id][organizationID]; !duplicate {
-				seenOrganizations[id][organizationID] = struct{}{}
-
+			if _, duplicate := a.seenOrganizations[id][organizationID]; !duplicate {
+				a.seenOrganizations[id][organizationID] = struct{}{}
 				organization := domain.Organization{ID: organizationID}
 				organization.Name, _ = bindingValue(row, "organizationName")
 				organization.Abbreviation, _ = bindingValue(row, "organizationAbbreviation")
 				if rawInstitution, ok := bindingValue(row, "institution"); ok {
 					institutionID, err := parseEntityIRI(rawInstitution, entityOrganization)
 					if err != nil {
-						return nil, malformedResult("IRI de instituição inválido %q: %v", rawInstitution, err)
+						return malformedResult("IRI de instituição inválido %q: %v", rawInstitution, err)
 					}
 					organization.InstitutionID = institutionID
 					organization.InstitutionName, _ = bindingValue(row, "institutionName")
@@ -192,52 +233,168 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 				professor.Organizations = append(professor.Organizations, organization)
 			}
 		}
+		if lattesURL, ok := bindingValue(row, "lattesURL"); ok && professor.LattesURL == "" {
+			professor.LattesURL = lattesURL
+		}
+	}
+	return nil
+}
 
+func (a *detailsAccumulator) applyAreas(data []byte) error {
+	rows, err := decodeSPARQLResults(data)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		rawProfessor, ok := bindingValue(row, "professor")
+		if !ok {
+			return malformedResult("binding ?professor ausente nos detalhes")
+		}
+		id, err := parseEntityIRI(rawProfessor, entityProfessor)
+		if err != nil {
+			return malformedResult("IRI de professor inválido %q: %v", rawProfessor, err)
+		}
+		professor := a.ensure(id)
+		if professor.Name == "" {
+			if name, ok := bindingValue(row, "name"); ok {
+				professor.Name = name
+			}
+		}
 		if rawArea, ok := bindingValue(row, "area"); ok {
 			areaID, err := parseEntityIRI(rawArea, entityKnowledgeArea)
 			if err != nil {
-				return nil, malformedResult("IRI de área inválido %q: %v", rawArea, err)
+				return malformedResult("IRI de área inválido %q: %v", rawArea, err)
 			}
-			if _, duplicate := seenAreas[id][areaID]; !duplicate {
-				seenAreas[id][areaID] = struct{}{}
-
+			if _, duplicate := a.seenAreas[id][areaID]; !duplicate {
+				a.seenAreas[id][areaID] = struct{}{}
 				area := domain.KnowledgeArea{ID: areaID}
 				area.Name, _ = bindingValue(row, "areaName")
 				area.Path, _ = bindingValue(row, "areaPath")
 				professor.KnowledgeAreas = append(professor.KnowledgeAreas, area)
 			}
 		}
+	}
+	return nil
+}
 
+func (a *detailsAccumulator) applyThemes(data []byte) error {
+	rows, err := decodeSPARQLResults(data)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		rawProfessor, ok := bindingValue(row, "professor")
+		if !ok {
+			return malformedResult("binding ?professor ausente nos detalhes")
+		}
+		id, err := parseEntityIRI(rawProfessor, entityProfessor)
+		if err != nil {
+			return malformedResult("IRI de professor inválido %q: %v", rawProfessor, err)
+		}
+		professor := a.ensure(id)
 		if rawTheme, ok := bindingValue(row, "theme"); ok {
 			themeID, err := parseEntityIRI(rawTheme, entityTccTheme)
 			if err != nil {
-				return nil, malformedResult("IRI de tema inválido %q: %v", rawTheme, err)
+				return malformedResult("IRI de tema inválido %q: %v", rawTheme, err)
 			}
-			if _, duplicate := seenThemes[id][themeID]; !duplicate {
-				seenThemes[id][themeID] = struct{}{}
-
+			if _, duplicate := a.seenThemes[id][themeID]; !duplicate {
+				a.seenThemes[id][themeID] = struct{}{}
 				theme := domain.Theme{ID: themeID}
 				theme.Title, _ = bindingValue(row, "themeTitle")
 				theme.Description, _ = bindingValue(row, "themeDescription")
 				if rawActive, ok := bindingValue(row, "themeActive"); ok {
 					active, err := strconv.ParseBool(strings.TrimSpace(rawActive))
 					if err != nil {
-						return nil, malformedResult("tema ativo inválido %q", rawActive)
+						return malformedResult("tema ativo inválido %q", rawActive)
 					}
 					theme.Active = active
 				}
 				professor.Themes = append(professor.Themes, theme)
 			}
 		}
+	}
+	return nil
+}
 
+func (a *detailsAccumulator) applyAvailability(data []byte) error {
+	rows, err := decodeSPARQLResults(data)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		rawProfessor, ok := bindingValue(row, "professor")
+		if !ok {
+			return malformedResult("binding ?professor ausente nos detalhes")
+		}
+		id, err := parseEntityIRI(rawProfessor, entityProfessor)
+		if err != nil {
+			return malformedResult("IRI de professor inválido %q: %v", rawProfessor, err)
+		}
+		professor := a.ensure(id)
+		if rawAvailable, ok := bindingValue(row, "available"); ok {
+			available, err := strconv.ParseBool(strings.TrimSpace(rawAvailable))
+			if err != nil {
+				return malformedResult("disponibilidade inválida %q", rawAvailable)
+			}
+			professor.Available = &available
+		}
+		if rawAvailability, ok := bindingValue(row, "availability"); ok {
+			availabilityID, err := parseEntityIRI(rawAvailability, entityAvailability)
+			if err != nil {
+				return malformedResult("IRI de disponibilidade inválido %q: %v", rawAvailability, err)
+			}
+			a.availabilityIDs[id] = availabilityID
+		}
+		if rawTerm, ok := bindingValue(row, "term"); ok {
+			termID, err := parseEntityIRI(rawTerm, entityAcademicTerm)
+			if err != nil {
+				return malformedResult("IRI de período inválido %q: %v", rawTerm, err)
+			}
+			a.availabilityTerms[id] = termID
+		}
+		if rawAvailabilityTheme, ok := bindingValue(row, "availabilityTheme"); ok {
+			themeID, err := parseEntityIRI(rawAvailabilityTheme, entityTccTheme)
+			if err != nil {
+				return malformedResult("IRI de tema da disponibilidade inválido %q: %v", rawAvailabilityTheme, err)
+			}
+			if a.seenAvailabilityThemes[id] == nil {
+				a.seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
+			}
+			a.seenAvailabilityThemes[id][themeID] = struct{}{}
+		}
+		if rawMaxStudents, ok := bindingValue(row, "maxStudents"); ok && professor.Available != nil {
+			maxStudents, err := strconv.Atoi(strings.TrimSpace(rawMaxStudents))
+			if err != nil {
+				return malformedResult("maxStudents inválido %q", rawMaxStudents)
+			}
+			professor.MaxStudents = &maxStudents
+		}
+	}
+	return nil
+}
+
+func (a *detailsAccumulator) applyPublications(data []byte) error {
+	rows, err := decodeSPARQLResults(data)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		rawProfessor, ok := bindingValue(row, "professor")
+		if !ok {
+			return malformedResult("binding ?professor ausente nos detalhes")
+		}
+		id, err := parseEntityIRI(rawProfessor, entityProfessor)
+		if err != nil {
+			return malformedResult("IRI de professor inválido %q: %v", rawProfessor, err)
+		}
+		professor := a.ensure(id)
 		if rawPublication, ok := bindingValue(row, "publication"); ok {
 			publicationID, err := parseEntityIRI(rawPublication, entityPublication)
 			if err != nil {
-				return nil, malformedResult("IRI de publicação inválido %q: %v", rawPublication, err)
+				return malformedResult("IRI de publicação inválido %q: %v", rawPublication, err)
 			}
-			if _, duplicate := seenPublications[id][publicationID]; !duplicate {
-				seenPublications[id][publicationID] = struct{}{}
-
+			if _, duplicate := a.seenPublications[id][publicationID]; !duplicate {
+				a.seenPublications[id][publicationID] = struct{}{}
 				publication := domain.Publication{ID: publicationID}
 				publication.Title, _ = bindingValue(row, "publicationTitle")
 				publication.Details, _ = bindingValue(row, "publicationDetails")
@@ -245,7 +402,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 				if rawYear, ok := bindingValue(row, "publicationYear"); ok {
 					year, err := strconv.Atoi(strings.TrimSpace(rawYear))
 					if err != nil {
-						return nil, malformedResult("ano de publicação inválido %q", rawYear)
+						return malformedResult("ano de publicação inválido %q", rawYear)
 					}
 					publication.Year = &year
 				}
@@ -255,60 +412,15 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 				professor.Publications = append(professor.Publications, publication)
 			}
 		}
-
-		if rawAvailable, ok := bindingValue(row, "available"); ok {
-			available, err := strconv.ParseBool(strings.TrimSpace(rawAvailable))
-			if err != nil {
-				return nil, malformedResult("disponibilidade inválida %q", rawAvailable)
-			}
-			professor.Available = &available
-		}
-
-		if rawAvailability, ok := bindingValue(row, "availability"); ok {
-			availabilityID, err := parseEntityIRI(rawAvailability, entityAvailability)
-			if err != nil {
-				return nil, malformedResult("IRI de disponibilidade inválido %q: %v", rawAvailability, err)
-			}
-			availabilityIDs[id] = availabilityID
-		}
-
-		if rawTerm, ok := bindingValue(row, "term"); ok {
-			termID, err := parseEntityIRI(rawTerm, entityAcademicTerm)
-			if err != nil {
-				return nil, malformedResult("IRI de período inválido %q: %v", rawTerm, err)
-			}
-			availabilityTerms[id] = termID
-		}
-
-		if rawAvailabilityTheme, ok := bindingValue(row, "availabilityTheme"); ok {
-			themeID, err := parseEntityIRI(rawAvailabilityTheme, entityTccTheme)
-			if err != nil {
-				return nil, malformedResult("IRI de tema da disponibilidade inválido %q: %v", rawAvailabilityTheme, err)
-			}
-			if seenAvailabilityThemes[id] == nil {
-				seenAvailabilityThemes[id] = make(map[uuid.UUID]struct{})
-			}
-			seenAvailabilityThemes[id][themeID] = struct{}{}
-		}
-
-		if rawMaxStudents, ok := bindingValue(row, "maxStudents"); ok && professor.Available != nil {
-			maxStudents, err := strconv.Atoi(strings.TrimSpace(rawMaxStudents))
-			if err != nil {
-				return nil, malformedResult("maxStudents inválido %q", rawMaxStudents)
-			}
-			professor.MaxStudents = &maxStudents
-		}
-
-		if lattesURL, ok := bindingValue(row, "lattesURL"); ok && professor.LattesURL == "" {
-			professor.LattesURL = lattesURL
-		}
 	}
+	return nil
+}
 
+func (a *detailsAccumulator) build(order []pageRow) []domain.Professor {
 	items := make([]domain.Professor, 0, len(order))
 	for _, expected := range order {
-		professor, ok := professors[expected.ID]
+		professor, ok := a.professors[expected.ID]
 		if !ok {
-
 			items = append(items, domain.Professor{
 				ID:             expected.ID,
 				Name:           expected.Name,
@@ -332,13 +444,13 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			} else {
 				availability.Status = domain.AvailabilityStatusUnavailable
 			}
-			if availabilityID, ok := availabilityIDs[expected.ID]; ok {
+			if availabilityID, ok := a.availabilityIDs[expected.ID]; ok {
 				availability.ID = availabilityID
 			}
-			if termID, ok := availabilityTerms[expected.ID]; ok {
+			if termID, ok := a.availabilityTerms[expected.ID]; ok {
 				availability.AcademicTermID = termID
 			}
-			for themeID := range seenAvailabilityThemes[expected.ID] {
+			for themeID := range a.seenAvailabilityThemes[expected.ID] {
 				availability.ThemeIDs = append(availability.ThemeIDs, themeID)
 			}
 			sort.Slice(availability.ThemeIDs, func(i, j int) bool {
@@ -346,10 +458,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			})
 			professor.Availability = availability
 		}
-		// Só expõe os temas vinculados ao availability do período de
-		// exibição (?availabilityTheme); temas fora do registro atual não
-		// aparecem nem no /list nem no /graph.
-		linked := seenAvailabilityThemes[expected.ID]
+		linked := a.seenAvailabilityThemes[expected.ID]
 		if linked == nil {
 			linked = map[uuid.UUID]struct{}{}
 		}
@@ -360,8 +469,6 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 			}
 		}
 		professor.Themes = filtered
-		// A ordem das linhas SPARQL não é estável; ordena por título com o ID
-		// como desempate para a resposta ser determinística.
 		sort.Slice(professor.Publications, func(i, j int) bool {
 			if professor.Publications[i].Title != professor.Publications[j].Title {
 				return professor.Publications[i].Title < professor.Publications[j].Title
@@ -370,7 +477,7 @@ func decodeDetails(data []byte, order []pageRow) ([]domain.Professor, error) {
 		})
 		items = append(items, *professor)
 	}
-	return items, nil
+	return items
 }
 
 func latestTerm(terms []termRow) termRow {

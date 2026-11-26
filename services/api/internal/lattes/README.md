@@ -31,7 +31,10 @@ fila no RabbitMQ alimentada pelo outbox transacional (Conduit/CDC).
    estruturado, o texto da citação vira `title` e `details`). O resultado e os
    eventos de grafo (`KnowledgeAreaUpserted`,
    `ProfessorLattesCurriculumUpserted` e `ProfessorPublicationsUpserted`) são
-   gravados na mesma transação.
+   gravados na mesma transação. O evento de publicações carrega só as 5
+   categorias bibliográficas do grafo (trabalhos completos em anais,
+   artigos completos em periódicos, artigos aceitos, capítulos e livros);
+   as demais ficam só no banco.
 5. Falhas permanentes (payload inválido, identidade não encontrada/ambígua,
    currículo não encontrado, erro de parsing) descartam a mensagem para a DLQ
    (`cdc.dlx` → `bussola.lattes.search.*.dlq`). Falhas transitórias (CNPq

@@ -200,6 +200,51 @@ func TestPostgresSaveCurriculumReplacesPublications(t *testing.T) {
 	}
 }
 
+func TestPostgresSaveCurriculumFiltersNonGraphPublicationsFromOutbox(t *testing.T) {
+	pool := testPool(t)
+	truncateLattes(t, pool)
+
+	store := newLattesTestStore(pool)
+	professorID := uuid.Must(uuid.NewV7())
+
+	content := json.RawMessage(`{
+		"research_areas": [],
+		"publications": [
+			{
+				"category": "Artigos completos publicados em periódicos",
+				"title": "Artigo elegível",
+				"details": "AUTORA, ANA. Revista A, v. 1, p. 1-10, 2019.",
+				"text": "AUTORA, ANA . Artigo elegível. Revista A, v. 1, p. 1-10, 2019.",
+				"year": "2019"
+			},
+			{
+				"category": "Resumos expandidos publicados em anais de congressos",
+				"title": "Resumo inelegível",
+				"details": "AUTORA, ANA. Anais, 2020.",
+				"text": "AUTORA, ANA . Resumo inelegível. Anais, 2020.",
+				"year": "2020"
+			}
+		]
+	}`)
+	if err := store.SaveCurriculum(context.Background(), professorID, content); err != nil {
+		t.Fatalf("SaveCurriculum: %v", err)
+	}
+
+	// O banco mantém todas as categorias; o outbox só carrega as elegíveis.
+	rows := loadPersistedPublications(t, pool, professorID)
+	if len(rows) != 2 {
+		t.Fatalf("publicações persistidas = %d; esperava 2", len(rows))
+	}
+	data := decodePublicationsData(t, latestPublicationsEvent(t, pool))
+	if len(data.Publications) != 1 {
+		t.Fatalf("publicações no evento = %d; esperava 1 (só a elegível)", len(data.Publications))
+	}
+	if data.Publications[0].Category != "Artigos completos publicados em periódicos" ||
+		data.Publications[0].Title != "Artigo elegível" {
+		t.Fatalf("publicação do evento inesperada: %+v", data.Publications[0])
+	}
+}
+
 func TestPostgresSaveCurriculumPublicationsFailureRollsBack(t *testing.T) {
 	pool := testPool(t)
 	truncateLattes(t, pool)

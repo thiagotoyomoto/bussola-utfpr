@@ -94,7 +94,8 @@ mesmo parser do `SaveCurriculum` e normaliza `lattes.professor_publication`
 fallback `title` = texto da citação e `details` = texto da citação. Em seguida
 o agregado `professor_publication` é republicado como um
 `ProfessorPublicationsUpserted` por professor, com a lista completa (inclusive
-vazia), para o tradutor materializar os nós `urn:bussola:publication:<uuid>`
+vazia) **das 5 categorias bibliográficas do grafo**, para o tradutor
+materializar os nós `urn:bussola:publication:<uuid>`
 tipados como `bibo:Document` e ligados por `brcris:hasPublication`. Rodar o
 comando de novo é idempotente: o replace mantém a contagem de linhas e o
 tradutor aplica `DELETE WHERE` + INSERT por professor.
@@ -117,7 +118,8 @@ go run ./cmd/graph-writer --backfill --backfill-graph urn:bussola:search
 O comando compara contagens por tipo (`--backfill-verify=true`, default) e
 falha se o grafo divergir do Postgres. `--backfill-verify=false` existe apenas
 para o caso de `/query` indisponível com `/update` respondendo. A verificação
-inclui `professor_publication`: `lattes.professor_publication` (Postgres) ×
+inclui `professor_publication`: `lattes.professor_publication` filtrado às 5
+categorias do grafo (Postgres) ×
 nós `bibo:Document` ligados por `brcris:hasPublication` (grafo).
 
 Para conferir as publicações materializadas no grafo alvo:

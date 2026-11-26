@@ -364,8 +364,8 @@ A disponibilidade usa `bussola:AdvisingAvailability`,
 detalhes trazem `?availability` (IRI do registro), `?term` (período de
 exibição) e `?availabilityTheme` (temas via `dcterms:subject` do registro).
 
-Estratégia de consulta (até quatro idas ao Fuseki, precedidas de uma
-consulta BM25 quando há `publication.title`):
+Estratégia de consulta (período + total + página + 5 detalhes divididos,
+precedidas de uma consulta BM25 quando há `publication.title`):
 
 1. com `publication.title`, uma consulta ao Postgres resolve o texto em
    professores ordenados por BM25 (`lattes.professor_publication`, índice
@@ -377,8 +377,12 @@ consulta BM25 quando há `publication.title`):
 3. total de professores distintos;
 4. IRIs da página, ordenados por nome ou por `?publicationRank ?sortName`
    quando o filtro textual está ativo;
-5. detalhes da página via `VALUES ?professor`, agrupados em Go, incluindo as
-   publicações do professor (`brcris:hasPublication`).
+5. detalhes da página em 5 consultas `VALUES ?professor` separadas
+   (core, áreas, temas, disponibilidade, publicações), agrupadas em Go.
+   A divisão elimina o produto cartesiano da consulta única (áreas × temas ×
+   publicações), que com ~100 publicações por professor gerava ~6 MB para
+   1 professor e ~18 MB para 5, estourando o limite de 10 MiB e devolvendo
+   503. Publicações são fatiadas em lotes de 20 professores.
 
 A query de `available=false` usa `FILTER NOT EXISTS` para o registro
 verdadeiro, incluindo professores sem registro. O adapter não faz retry e

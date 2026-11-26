@@ -82,6 +82,18 @@ const publicationDetailsBlock = `OPTIONAL {
     OPTIONAL { ?publication dcterms:modified ?publicationModified . }
 }`
 
+// detailsPublicationsBlock é a versão enxuta para a consulta dividida: sem
+// dcterms:modified (não selecionado) para reduzir o trabalho do Fuseki.
+const detailsPublicationsBlock = `OPTIONAL {
+    ?professor brcris:hasPublication ?publication .
+    ?publication a bibo:Document .
+    OPTIONAL { ?publication rdfs:label ?publicationTitle . }
+    OPTIONAL { ?publication skos:definition ?publicationDetails . }
+    OPTIONAL { ?publication bussola:category ?publicationCategory . }
+    OPTIONAL { ?publication bussola:year ?publicationYear . }
+    OPTIONAL { ?publication bibo:doi ?publicationDOI . }
+}`
+
 // knowledgeAreaDetailsBlock lista as áreas do professor. Com filtro de
 // knowledge_area, restringe às áreas selecionadas e suas descendentes
 // (?area skos:broader* ?selectedArea, a mesma semântica do filtro): áreas de
@@ -188,10 +200,11 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 	)
 }
 
-// DetailsQuery busca os detalhes da página. A VALUES ?professor restringe
-// todos os blocos OPTIONAL aos professores da página — que, com o filtro
-// publication.title ativo, são exatamente os docentes ranqueados pelo BM25 —
-// sem depender de uma segunda lista de IDs.
+// DetailsQuery busca os detalhes da página em uma única consulta.
+// Deprecated: mantida para compatibilidade dos testes de estrutura. O
+// SearchProfessors usa as consultas divididas abaixo para evitar o produto
+// cartesiano (áreas × temas × publicações) que estourava o limite de 10 MiB
+// com page_size >= 3. Ver DetailsCoreQuery e demais.
 func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UUID, selectedAreas []uuid.UUID) string {
 	var builder strings.Builder
 	builder.WriteString(detailsSelect)
@@ -218,6 +231,76 @@ func (b *QueryBuilder) DetailsQuery(professors []uuid.UUID, displayTerm *uuid.UU
 	}
 	blocks = append(blocks, publicationDetailsBlock, lattesDetailsBlock)
 
+	for i, block := range blocks {
+		if i > 0 {
+			builder.WriteString("\n")
+		}
+		builder.WriteString(indentBlock(block, "        "))
+		builder.WriteString("\n")
+	}
+	builder.WriteString("    }\n}")
+	return queryPrefixes + "\n\n" + builder.String()
+}
+
+// Consultas de detalhes divididas: cada uma retorna apenas um aspecto dos
+// professores da página, eliminando o produto cartesiano da DetailsQuery
+// única (que com ~100 publicações por professor gerava ~6 MB para 1
+// professor e ~18 MB para 5, estourando maxResponseBytes e devolvendo 503).
+// Todas restringem via VALUES ?professor aos IDs da página.
+func (b *QueryBuilder) DetailsCoreQuery(professors []uuid.UUID) string {
+	return b.detailsSplitQuery(
+		"SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?lattesURL",
+		professors,
+		[]string{professorDetailsBlock, organizationDetailsBlock, lattesDetailsBlock},
+	)
+}
+
+func (b *QueryBuilder) DetailsAreasQuery(professors []uuid.UUID, selectedAreas []uuid.UUID) string {
+	return b.detailsSplitQuery(
+		"SELECT DISTINCT ?professor ?area ?areaName ?areaPath",
+		professors,
+		[]string{knowledgeAreaDetailsBlock(selectedAreas)},
+	)
+}
+
+func (b *QueryBuilder) DetailsThemesQuery(professors []uuid.UUID) string {
+	return b.detailsSplitQuery(
+		"SELECT DISTINCT ?professor ?theme ?themeTitle ?themeDescription ?themeActive",
+		professors,
+		[]string{themeDetailsBlock},
+	)
+}
+
+func (b *QueryBuilder) DetailsAvailabilityQuery(professors []uuid.UUID, displayTerm uuid.UUID) string {
+	return b.detailsSplitQuery(
+		"SELECT DISTINCT ?professor ?availability ?term ?available ?maxStudents ?availabilityTheme",
+		professors,
+		[]string{availabilityDetailsBlock(displayTerm)},
+	)
+}
+
+func (b *QueryBuilder) DetailsPublicationsQuery(professors []uuid.UUID) string {
+	return b.detailsSplitQuery(
+		"SELECT DISTINCT ?professor ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI",
+		professors,
+		[]string{detailsPublicationsBlock},
+	)
+}
+
+func (b *QueryBuilder) detailsSplitQuery(header string, professors []uuid.UUID, blocks []string) string {
+	var builder strings.Builder
+	builder.WriteString(header)
+	builder.WriteString("\nWHERE {\n")
+	builder.WriteString("    GRAPH <")
+	builder.WriteString(b.graph)
+	builder.WriteString("> {\n")
+	builder.WriteString("        VALUES ?professor {\n")
+	for _, professor := range professors {
+		builder.WriteString("            <")
+		builder.WriteString(entityIRI(entityProfessor, professor))
+		builder.WriteString(">\n")
+	}
+	builder.WriteString("        }\n\n")
 	for i, block := range blocks {
 		if i > 0 {
 			builder.WriteString("\n")

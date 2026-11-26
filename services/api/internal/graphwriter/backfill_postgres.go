@@ -449,6 +449,11 @@ func (s *BackfillStore) PublicationEvents(ctx context.Context) ([]graph_events.E
 		if !id.Valid {
 			continue
 		}
+		// Só as categorias bibliográficas elegíveis vão para o grafo; o
+		// restante continua no banco sem gerar nós.
+		if !graph_events.IsGraphPublicationCategory(category.String) {
+			continue
+		}
 		publicationID, err := uuid.Parse(id.String)
 		if err != nil {
 			return nil, fmt.Errorf("professor_publication com id inválido %q: %w", id.String, err)
@@ -574,7 +579,15 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		            FROM lattes.professor_lattes_curriculum_knowledge_areas link
 		           WHERE link.professor_lattes_curriculum_id = curriculum.id
 		      )),
-		    (SELECT count(*) FROM lattes.professor_publication)`).Scan(
+		    (SELECT count(*)
+	       FROM lattes.professor_publication
+	      WHERE category IN (
+	          'Trabalhos completos publicados em anais de congressos',
+	          'Artigos completos publicados em periódicos',
+	          'Artigos aceitos para publicação',
+	          'Capítulos de livros publicados',
+	          'Livros publicados/organizados ou edições'
+	      ))`).Scan(
 		&counts.Organizations,
 		&counts.OrganizationalUnits,
 		&counts.AcademicTerms,

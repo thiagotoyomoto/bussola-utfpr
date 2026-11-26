@@ -277,6 +277,65 @@ func TestQueryStructure(t *testing.T) {
 			},
 		},
 		{
+			name:  "detalhes divididos sem produto cartesiano",
+			query: builder.DetailsPublicationsQuery([]uuid.UUID{professorA, professorB}),
+			contains: []string{
+				"SELECT DISTINCT ?professor ?publication ?publicationTitle",
+				"VALUES ?professor",
+				profAIRI,
+				profBIRI,
+				"?professor brcris:hasPublication ?publication",
+			},
+			absent: []string{
+				"?organizationName",
+				"?areaName",
+				"?themeTitle",
+				"?availability",
+				"VALUES ?term",
+				"VALUES ?selectedArea",
+				"dcterms:modified ?publicationModified",
+			},
+		},
+		{
+			name:  "detalhes core sem publicações",
+			query: builder.DetailsCoreQuery([]uuid.UUID{professorA}),
+			contains: []string{
+				"SELECT DISTINCT ?professor ?name ?organization",
+				"VALUES ?professor",
+				profAIRI,
+				"?organization rdfs:label ?organizationName",
+			},
+			absent: []string{
+				"?publicationTitle",
+				"?areaName",
+				"?themeTitle",
+				"VALUES ?term",
+			},
+		},
+		{
+			name:  "detalhes de áreas com filtro",
+			query: builder.DetailsAreasQuery([]uuid.UUID{professorA}, []uuid.UUID{areaA, areaB}),
+			contains: []string{
+				"SELECT DISTINCT ?professor ?area ?areaName ?areaPath",
+				"VALUES ?selectedArea",
+				areaAIRI,
+				areaBIRI,
+				"?area skos:broader* ?selectedArea",
+			},
+			absent: []string{"?publicationTitle", "?organizationName"},
+		},
+		{
+			name:  "detalhes de disponibilidade com período",
+			query: builder.DetailsAvailabilityQuery([]uuid.UUID{professorA}, term),
+			contains: []string{
+				"SELECT DISTINCT ?professor ?availability ?term ?available",
+				"VALUES ?term",
+				termIRI,
+				"bussola:maxStudents ?maxStudents",
+			},
+			absent: []string{"?publicationTitle", "?organizationName"},
+		},
+		{
 			name: "descrição das entidades do filtro",
 			query: builder.FilterDescribeQuery(domain.Filters{
 				KnowledgeAreas:      []uuid.UUID{areaA, areaB},
