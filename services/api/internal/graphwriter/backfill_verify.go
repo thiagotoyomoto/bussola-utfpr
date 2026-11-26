@@ -56,6 +56,7 @@ type BackfillComparison struct {
 	Themes              BackfillCount
 	KnowledgeAreas      BackfillCount
 	LattesCurriculums   BackfillCount
+	Publications        BackfillCount
 }
 
 func (c BackfillComparison) OK() bool {
@@ -66,7 +67,8 @@ func (c BackfillComparison) OK() bool {
 		c.Availabilities.OK() &&
 		c.Themes.OK() &&
 		c.KnowledgeAreas.OK() &&
-		c.LattesCurriculums.OK()
+		c.LattesCurriculums.OK() &&
+		c.Publications.OK()
 }
 
 func (c BackfillComparison) Differences() []string {
@@ -82,6 +84,7 @@ func (c BackfillComparison) Differences() []string {
 		{"tcc_theme", c.Themes},
 		{"knowledge_area", c.KnowledgeAreas},
 		{"professor_lattes_curriculum", c.LattesCurriculums},
+		{"professor_publication", c.Publications},
 	}
 	differences := make([]string, 0)
 	for _, check := range checks {
@@ -152,6 +155,11 @@ func (v *BackfillVerifier) Verify(
 		{"tcc_theme", "?s a " + bussolaTccTheme + " .", &graphCounts.Themes},
 		{"knowledge_area", "?s a " + bussolaKnowledgeArea + " .", &graphCounts.KnowledgeAreas},
 		{"professor_lattes_curriculum", "?s " + bussolaHasKnowledgeArea + " ?area .", &graphCounts.LattesCurriculums},
+		{
+			"professor_publication",
+			"?s a " + biboDocument + " . ?professor " + brcrisHasPublication + " ?s .",
+			&graphCounts.Publications,
+		},
 	}
 	for _, query := range queries {
 		count, err := v.count(ctx, graph, query.pattern)
@@ -170,6 +178,7 @@ func (v *BackfillVerifier) Verify(
 		Themes:              BackfillCount{Postgres: postgres.Themes, Graph: graphCounts.Themes},
 		KnowledgeAreas:      BackfillCount{Postgres: postgres.KnowledgeAreas, Graph: graphCounts.KnowledgeAreas},
 		LattesCurriculums:   BackfillCount{Postgres: postgres.LattesCurriculums, Graph: graphCounts.LattesCurriculums},
+		Publications:        BackfillCount{Postgres: postgres.Publications, Graph: graphCounts.Publications},
 	}, nil
 }
 

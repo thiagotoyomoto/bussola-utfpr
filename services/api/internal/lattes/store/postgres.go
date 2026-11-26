@@ -157,6 +157,10 @@ func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, co
 	if err != nil {
 		return fmt.Errorf("lattes: %w", err)
 	}
+	publications, err := parseCurriculumPublications(content)
+	if err != nil {
+		return fmt.Errorf("lattes: %w", err)
+	}
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -185,6 +189,11 @@ func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, co
 	persistedAreas, err := replaceKnowledgeAreas(ctx, tx, curriculumID, areas, s.newID)
 	if err != nil {
 		return fmt.Errorf("lattes: atualizar áreas do currículo: %w", err)
+	}
+
+	persistedPublications, err := replacePublications(ctx, tx, professorID, publications, s.newID)
+	if err != nil {
+		return fmt.Errorf("lattes: atualizar publicações do professor: %w", err)
 	}
 
 	occurredAt := eventTime(curriculumCreatedAt, curriculumUpdatedAt)
@@ -221,6 +230,25 @@ func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, co
 		return fmt.Errorf("lattes: create curriculum event: %w", err)
 	}
 	if err := s.publishEvent(ctx, tx, event); err != nil {
+		return err
+	}
+
+	// Um único evento por professor com a lista completa (inclusive vazia):
+	// o tradutor do grafo precisa da lista para apagar os nós antigos no
+	// replace.
+	publicationsEvent, err := graph_events.NewProfessorPublicationsEvent(
+		graph_events.ProfessorPublicationsUpserted,
+		graph_events.ProfessorPublicationsData{
+			ProfessorID:  professorID,
+			Publications: persistedPublications,
+			UpdatedAt:    occurredAt,
+		},
+		occurredAt,
+	)
+	if err != nil {
+		return fmt.Errorf("lattes: create publications event: %w", err)
+	}
+	if err := s.publishEvent(ctx, tx, publicationsEvent); err != nil {
 		return err
 	}
 

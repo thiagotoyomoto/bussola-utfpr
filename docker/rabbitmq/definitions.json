@@ -44,6 +44,7 @@
     { "name": "bussola.graph-writer.registry.tcc_theme", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.registry.course", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
+    { "name": "bussola.graph-writer.lattes.professor_publication", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.registry.lattes.knowledge_area", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.lattes.search.identity", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
     { "name": "bussola.lattes.search.curriculum", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-dead-letter-exchange": "cdc.dlx" } },
@@ -56,6 +57,7 @@
     { "name": "bussola.graph-writer.registry.tcc_theme.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.registry.course.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.graph-writer.lattes.professor_lattes_curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "bussola.graph-writer.lattes.professor_publication.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.registry.lattes.knowledge_area.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.lattes.search.identity.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
     { "name": "bussola.lattes.search.curriculum.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
@@ -136,6 +138,14 @@
     {
       "source": "cdc",
       "vhost": "/",
+      "destination": "bussola.graph-writer.lattes.professor_publication",
+      "destination_type": "queue",
+      "routing_key": "bussola.lattes.professor_publication",
+      "arguments": {}
+    },
+    {
+      "source": "cdc",
+      "vhost": "/",
       "destination": "bussola.registry.lattes.knowledge_area",
       "destination_type": "queue",
       "routing_key": "bussola.lattes.knowledge_area",
@@ -211,6 +221,14 @@
       "destination": "bussola.graph-writer.lattes.professor_lattes_curriculum.dlq",
       "destination_type": "queue",
       "routing_key": "bussola.lattes.professor_lattes_curriculum",
+      "arguments": {}
+    },
+    {
+      "source": "cdc.dlx",
+      "vhost": "/",
+      "destination": "bussola.graph-writer.lattes.professor_publication.dlq",
+      "destination_type": "queue",
+      "routing_key": "bussola.lattes.professor_publication",
       "arguments": {}
     },
     {

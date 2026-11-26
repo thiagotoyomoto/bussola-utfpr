@@ -28,7 +28,8 @@ func backfillIntegrationPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("ping Postgres: %v", err)
 	}
 	if _, err := pool.Exec(context.Background(), `
-		TRUNCATE lattes.professor_lattes_curriculum_knowledge_areas,
+		TRUNCATE lattes.professor_publication,
+		         lattes.professor_lattes_curriculum_knowledge_areas,
 		         lattes.lattes_knowledge_areas,
 		         lattes.professor_lattes_curriculum,
 		         lattes.professor_lattes_identity,
@@ -56,6 +57,7 @@ type backfillFixture struct {
 	curriculum   uuid.UUID
 	parentArea   uuid.UUID
 	childArea    uuid.UUID
+	publication  uuid.UUID
 }
 
 func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
@@ -72,6 +74,7 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		curriculum:   uuid.Must(uuid.NewV7()),
 		parentArea:   uuid.Must(uuid.NewV7()),
 		childArea:    uuid.Must(uuid.NewV7()),
+		publication:  uuid.Must(uuid.NewV7()),
 	}
 
 	ctx := context.Background()
@@ -104,6 +107,12 @@ func insertBackfillFixture(t *testing.T, pool *pgxpool.Pool) backfillFixture {
 		{`INSERT INTO lattes.professor_lattes_curriculum (id, professor_id, content)
 		  VALUES ($1, $2, '{"research_areas":[]}'::jsonb)`,
 			[]any{fixture.curriculum, fixture.professor}},
+		{`INSERT INTO lattes.professor_publication
+		    (id, professor_id, position, category, title, details, year, doi)
+		  VALUES ($1, $2, 0, 'Artigos completos publicados em periódicos',
+		          'Subclasses of Circular-Arc Bigraphs', 'ENTCS, 2019.', 2019,
+		          'http://dx.doi.org/10.1016/j.entcs.2019.08.044')`,
+			[]any{fixture.publication, fixture.professor}},
 		{`INSERT INTO lattes.lattes_knowledge_areas (id, name, name_normalized, level, path)
 		  VALUES ($1, 'Ciência da Computação', 'ciencia-da-computacao', 1, 'ciencia-da-computacao')`,
 			[]any{fixture.parentArea}},
@@ -230,6 +239,20 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		t.Fatalf("áreas = %+v", curriculumData.Areas)
 	}
 
+	publications, err := source.PublicationEvents(ctx)
+	if err != nil {
+		t.Fatalf("PublicationEvents: %v", err)
+	}
+	if len(publications) != 1 {
+		t.Fatalf("publications = %d", len(publications))
+	}
+	publicationsData := decodeBackfillData[graph_events.ProfessorPublicationsData](t, publications[0])
+	if publicationsData.ProfessorID != fixture.professor ||
+		len(publicationsData.Publications) != 1 ||
+		publicationsData.Publications[0].ID != fixture.publication {
+		t.Fatalf("publicações = %+v", publicationsData)
+	}
+
 	counts, err := source.Counts(ctx)
 	if err != nil {
 		t.Fatalf("Counts: %v", err)
@@ -243,6 +266,7 @@ func TestBackfillPostgresLoadsSourcesInOrder(t *testing.T) {
 		Themes:              1,
 		KnowledgeAreas:      2,
 		LattesCurriculums:   1,
+		Publications:        1,
 	}
 	if counts != want {
 		t.Fatalf("counts = %+v; esperava %+v", counts, want)

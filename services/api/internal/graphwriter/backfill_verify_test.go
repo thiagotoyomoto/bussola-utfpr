@@ -32,6 +32,7 @@ func allOneCounts() BackfillCounts {
 		Themes:              1,
 		KnowledgeAreas:      1,
 		LattesCurriculums:   1,
+		Publications:        1,
 	}
 }
 
@@ -88,7 +89,7 @@ func TestDeriveQueryURL(t *testing.T) {
 }
 
 func TestBackfillVerifierVerify(t *testing.T) {
-	values := []int64{1, 1, 1, 1, 1, 1, 1, 1}
+	values := []int64{1, 1, 1, 1, 1, 1, 1, 1, 1}
 	var queries []string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -134,13 +135,13 @@ func TestBackfillVerifierVerify(t *testing.T) {
 	if !comparison.OK() {
 		t.Fatalf("comparação deveria ser OK: %+v", comparison.Differences())
 	}
-	if len(queries) != 8 {
-		t.Fatalf("consultas = %d; esperava 8", len(queries))
+	if len(queries) != 9 {
+		t.Fatalf("consultas = %d; esperava 9", len(queries))
 	}
 }
 
 func TestBackfillVerifierReportsDifferences(t *testing.T) {
-	values := []int64{1, 1, 1, 2, 1, 1, 1, 1}
+	values := []int64{1, 1, 1, 2, 1, 1, 1, 1, 1}
 	index := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()

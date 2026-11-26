@@ -50,6 +50,132 @@ func TestCurriculumParserRejectsEmptyHTML(t *testing.T) {
 	}
 }
 
+func TestCurriculumParserExtractsPublicationTitleAndDetails(t *testing.T) {
+	publications := parseFixturePublications(t, "32795")
+	if len(publications) != 6 {
+		t.Fatalf("publications = %d, quer 6", len(publications))
+	}
+
+	// Categorias exatas observadas no HTML público do Lattes; alimentam o
+	// mapeamento categoria -> subclasse BIBO das próximas tasks.
+	article := publications[0]
+	assertPublicationField(t, article, "category", "Artigos completos publicados em periódicos")
+	assertPublicationField(t, article, "title", "Subclasses of Circular-Arc Bigraphs: Helly, Normal and Proper")
+	assertPublicationField(t, article, "details", "GROSHAUS, MARINA ; GUEDES, ANDRÉ L.P. ; KOLBERG, FABRICIO SCHIAVON. ELECTRONIC NOTES IN THEORETICAL COMPUTER SCIENCE , v. 346, p. 497-509, 2019.")
+	assertPublicationField(t, article, "year", "2019")
+	assertPublicationField(t, article, "doi", "http://dx.doi.org/10.1016/j.entcs.2019.08.044")
+
+	chapter := publications[1]
+	assertPublicationField(t, chapter, "category", "Capítulos de livros publicados")
+	assertPublicationField(t, chapter, "title", "On the Helly Subclasses of Interval Bigraphs and Circular Arc Bigraphs")
+	assertPublicationField(t, chapter, "details", "Groshaus, M. ; Guedes, A. L. P. ; KOLBERG, F. S. Lecture Notes in Computer Science. 1ed.: Springer International Publishing, 2020, v. 12118, p. 637-648.")
+	assertPublicationField(t, chapter, "year", "2020")
+	if doi, ok := chapter["doi"]; ok {
+		t.Fatalf("publicação sem DOI no HTML veio com doi = %v", doi)
+	}
+}
+
+func TestCurriculumParserExtractsBookAndFiltersTechnicalPublications(t *testing.T) {
+	publications := parseFixturePublications(t, "publications")
+	if len(publications) != 3 {
+		t.Fatalf("publications = %d, quer 3 (a produção técnica deve ser filtrada)", len(publications))
+	}
+
+	wantCategories := []string{
+		"Artigos completos publicados em periódicos",
+		"Livros publicados/organizados ou edições",
+		"Capítulos de livros publicados",
+	}
+	for index, want := range wantCategories {
+		assertPublicationField(t, publications[index], "category", want)
+	}
+
+	article := publications[0]
+	assertPublicationField(t, article, "title", "Um título de artigo com dois pontos: estudo de caso")
+	assertPublicationField(t, article, "details", "SILVA, ANA ; SOUZA, BRUNO. REVISTA BRASILEIRA DE TESTES , v. 10, p. 1-10, 2023.")
+	assertPublicationField(t, article, "year", "2023")
+	assertPublicationField(t, article, "doi", "https://doi.org/10.1000/xyz123")
+
+	book := publications[1]
+	assertPublicationField(t, book, "title", "O ensino de criptografia na Educação Básica: articulações entre a matemática e a computação.")
+	assertPublicationField(t, book, "details", "BIM, SÍLVIA AMÉLIA (Org.) ; BERARDI, Rita Cristina Galarraga (Org.). 1. ed. Curitiba: , 2022. 64p")
+	assertPublicationField(t, book, "year", "2022")
+	if doi, ok := book["doi"]; ok {
+		t.Fatalf("livro sem DOI no HTML veio com doi = %v", doi)
+	}
+
+	chapter := publications[2]
+	assertPublicationField(t, chapter, "title", "Dados: o mais valioso recurso no mundo atual?")
+	assertPublicationField(t, chapter, "details", "Berardi, R. C. G. In: FLORES, A. J. (Org.). Perspectivas do discurso jurídico. 1ed.: SBC, 2025, v. , p. 239-268.")
+
+	for _, publication := range publications {
+		if category, _ := publication["category"].(string); category == "Programas de computador sem registro" {
+			t.Fatalf("categoria técnica %q não deveria estar em publications", category)
+		}
+	}
+}
+
+func TestCurriculumParserReturnsEmptyPublicationsWithoutSection(t *testing.T) {
+	publications := parsePublicationsHTML(t, "<html><body><div>sem produções científicas</div></body></html>")
+	if publications == nil {
+		t.Fatal("publications = nil, quer lista vazia")
+	}
+	if len(publications) != 0 {
+		t.Fatalf("publications = %v, quer lista vazia", publications)
+	}
+}
+
+func TestCurriculumParserPublicationTitleFallback(t *testing.T) {
+	publications := parsePublicationsHTML(t, `<html><body>
+		<div class="title-wrapper"><a name="ProducoesCientificas"></a>
+			<div class="data-cell">
+				<div class="cita-artigos"><b>Artigos completos publicados em periódicos</b></div>
+				<div class="layout-cell layout-cell-11"><span class="transform">Texto sem separador de autores</span></div>
+			</div>
+		</div>
+	</body></html>`)
+	if len(publications) != 1 {
+		t.Fatalf("publications = %v, quer 1 registro", publications)
+	}
+	assertPublicationField(t, publications[0], "title", "Texto sem separador de autores")
+	assertPublicationField(t, publications[0], "details", "")
+}
+
+func parseFixturePublications(t *testing.T, fixture string) []map[string]any {
+	t.Helper()
+	html, err := os.ReadFile(filepath.Join("testdata", fixture+".html"))
+	if err != nil {
+		t.Fatalf("ler fixture HTML: %v", err)
+	}
+	return parsePublicationsHTML(t, string(html))
+}
+
+func parsePublicationsHTML(t *testing.T, html string) []map[string]any {
+	t.Helper()
+	raw, err := NewCurriculumParser().Parse(html)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	var parsed struct {
+		Publications []map[string]any `json:"publications"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("decodificar publications: %v", err)
+	}
+	return parsed.Publications
+}
+
+func assertPublicationField(t *testing.T, publication map[string]any, key, want string) {
+	t.Helper()
+	got, ok := publication[key].(string)
+	if !ok {
+		t.Fatalf("campo %q ausente ou não textual em %v", key, publication)
+	}
+	if got != want {
+		t.Fatalf("campo %q = %q, quer %q", key, got, want)
+	}
+}
+
 func TestCurriculumParserAcceptsHTMLWithoutName(t *testing.T) {
 	if _, err := NewCurriculumParser().Parse("<html><body>sem nome</body></html>"); err != nil {
 		t.Fatalf("Parse() error = %v, quer sucesso mesmo sem nome", err)

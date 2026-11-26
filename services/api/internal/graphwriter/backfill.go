@@ -25,6 +25,7 @@ type BackfillSource interface {
 	ThemeEvents(ctx context.Context) ([]graph_events.Event, error)
 	CourseEvents(ctx context.Context) ([]graph_events.Event, error)
 	LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error)
+	PublicationEvents(ctx context.Context) ([]graph_events.Event, error)
 }
 
 type BackfillStats struct {
@@ -87,6 +88,7 @@ func (b *Backfill) Run(ctx context.Context) (BackfillStats, error) {
 		{"tcc_theme", b.source.ThemeEvents},
 		{"course", b.source.CourseEvents},
 		{"professor_lattes_curriculum", b.source.LattesCurriculumEvents},
+		{"professor_publication", b.source.PublicationEvents},
 	}
 
 	for _, step := range steps {

@@ -31,6 +31,7 @@ const (
 	AggregateProfessorLattesIdentity   AggregateType = "professor_lattes_identity"
 	AggregateProfessorLattesCurriculum AggregateType = "professor_lattes_curriculum"
 	AggregateKnowledgeArea             AggregateType = "knowledge_area"
+	AggregateProfessorPublication      AggregateType = "professor_publication"
 )
 
 // EventType: <Aggregate><Created|Updated|Deleted|Upserted>; Lattes usa Upserted.
@@ -69,6 +70,8 @@ const (
 	ProfessorLattesCurriculumUpserted EventType = "ProfessorLattesCurriculumUpserted"
 
 	KnowledgeAreaUpserted EventType = "KnowledgeAreaUpserted"
+
+	ProfessorPublicationsUpserted EventType = "ProfessorPublicationsUpserted"
 )
 
 var allowedEventTypes = map[AggregateType]map[EventType]struct{}{
@@ -116,6 +119,9 @@ var allowedEventTypes = map[AggregateType]map[EventType]struct{}{
 	},
 	AggregateKnowledgeArea: {
 		KnowledgeAreaUpserted: {},
+	},
+	AggregateProfessorPublication: {
+		ProfessorPublicationsUpserted: {},
 	},
 }
 
@@ -230,6 +236,27 @@ type ProfessorLattesCurriculumData struct {
 	UpdatedAt    time.Time           `json:"updated_at"`
 }
 
+// ProfessorPublicationData descreve uma publicação normalizada do currículo
+// Lattes. Year e DOI são opcionais (nulos quando o parser não os localiza).
+type ProfessorPublicationData struct {
+	ID       uuid.UUID `json:"id"`
+	Position int       `json:"position"`
+	Category string    `json:"category"`
+	Title    string    `json:"title"`
+	Details  string    `json:"details"`
+	Year     *int      `json:"year,omitempty"`
+	DOI      *string   `json:"doi,omitempty"`
+}
+
+// ProfessorPublicationsData carrega a lista completa de publicações de um
+// professor: o replace no grafo (DELETE + INSERT) exige a lista inteira para
+// remover os nós antigos que não vieram no novo scrape.
+type ProfessorPublicationsData struct {
+	ProfessorID  uuid.UUID                  `json:"professor_id"`
+	Publications []ProfessorPublicationData `json:"publications"`
+	UpdatedAt    time.Time                  `json:"updated_at"`
+}
+
 type Aggregate struct {
 	Type AggregateType `json:"type"`
 	ID   uuid.UUID     `json:"id"`
@@ -302,6 +329,10 @@ func NewProfessorLattesCurriculumEvent(eventType EventType, data ProfessorLattes
 
 func NewKnowledgeAreaEvent(eventType EventType, data KnowledgeAreaData, occurredAt time.Time) (Event, error) {
 	return newEvent(AggregateKnowledgeArea, data.ID, eventType, data, occurredAt)
+}
+
+func NewProfessorPublicationsEvent(eventType EventType, data ProfessorPublicationsData, occurredAt time.Time) (Event, error) {
+	return newEvent(AggregateProfessorPublication, data.ProfessorID, eventType, data, occurredAt)
 }
 
 func newEvent(aggregateType AggregateType, aggregateID uuid.UUID, eventType EventType, data any, occurredAt time.Time) (Event, error) {
@@ -530,6 +561,19 @@ func validateData(data any) error {
 			}
 		}
 		return nil
+	case ProfessorPublicationsData:
+		if value.ProfessorID == uuid.Nil {
+			return fmt.Errorf("graph_events: professor_id obrigatório nas publicações")
+		}
+		if err := validateUpdatedAt(value.UpdatedAt); err != nil {
+			return err
+		}
+		for index, publication := range value.Publications {
+			if err := validatePublication(publication); err != nil {
+				return fmt.Errorf("graph_events: publicação %d: %w", index, err)
+			}
+		}
+		return nil
 	default:
 		return fmt.Errorf("graph_events: data de tipo %T não suportado", data)
 	}
@@ -584,6 +628,28 @@ func validateKnowledgeArea(area KnowledgeAreaData) error {
 	}
 	if area.Level > 1 && area.ParentID == nil {
 		return fmt.Errorf("área de nível %d exige parent_id", area.Level)
+	}
+	return nil
+}
+
+func validatePublication(publication ProfessorPublicationData) error {
+	if publication.ID == uuid.Nil {
+		return fmt.Errorf("id obrigatório")
+	}
+	if publication.Position < 0 {
+		return fmt.Errorf("position inválida: %d", publication.Position)
+	}
+	if strings.TrimSpace(publication.Category) == "" {
+		return fmt.Errorf("category obrigatório")
+	}
+	if strings.TrimSpace(publication.Title) == "" {
+		return fmt.Errorf("title obrigatório")
+	}
+	if publication.Details == "" {
+		return fmt.Errorf("details obrigatório")
+	}
+	if publication.Year != nil && (*publication.Year < 1900 || *publication.Year > 2100) {
+		return fmt.Errorf("year inválido: %d", *publication.Year)
 	}
 	return nil
 }

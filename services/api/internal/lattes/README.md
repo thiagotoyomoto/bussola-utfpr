@@ -25,8 +25,13 @@ fila no RabbitMQ alimentada pelo outbox transacional (Conduit/CDC).
 4. Ao concluir um currículo, as áreas de `research_areas` são normalizadas e
    gravadas em `lattes.lattes_knowledge_areas`, reaproveitando as que já existem pela
    chave (pai, nome normalizado), e o currículo é vinculado a todos os nós do
-   caminho em `lattes.professor_lattes_curriculum_knowledge_areas`. O resultado e
-   os eventos de grafo são gravados na mesma transação.
+   caminho em `lattes.professor_lattes_curriculum_knowledge_areas`. As
+   publicações de `publications` são normalizadas em
+   `lattes.professor_publication` (replace por professor; sem `title`
+   estruturado, o texto da citação vira `title` e `details`). O resultado e os
+   eventos de grafo (`KnowledgeAreaUpserted`,
+   `ProfessorLattesCurriculumUpserted` e `ProfessorPublicationsUpserted`) são
+   gravados na mesma transação.
 5. Falhas permanentes (payload inválido, identidade não encontrada/ambígua,
    currículo não encontrado, erro de parsing) descartam a mensagem para a DLQ
    (`cdc.dlx` → `bussola.lattes.search.*.dlq`). Falhas transitórias (CNPq
@@ -68,6 +73,11 @@ permite extrair o módulo para um microsserviço próprio.
   (`lattes_10_id`, `lattes_16_id`, `lattes_url`).
 - `lattes.professor_lattes_curriculum`: currículo completo extraído em `content JSONB`,
   uma linha por professor (upsert).
+- `lattes.professor_publication`: publicações normalizadas do currículo
+  (`category`, `title`, `details`, `year`, `doi`, `position`), uma lista por
+  professor substituída a cada `SaveCurriculum` (migração `0008`). O `details`
+  recebe o restante da citação; no fallback do parser antigo, `title` e
+  `details` recebem o texto completo da citação.
 - `lattes.lattes_knowledge_areas`: catálogo hierárquico normalizado das áreas
   informadas nos currículos (`name`, `name_normalized`, `parent_id`, `level`,
   `path`).
@@ -81,6 +91,15 @@ permite extrair o módulo para um microsserviço próprio.
   key `bussola.lattes.<aggregate_type>`. O módulo nunca escreve em
   `public.outbox`.
 
+### Backfill de publicações
+
+Currículos gravados antes da migração `0008` não têm linhas em
+`lattes.professor_publication`. `go run ./cmd/graph-writer --backfill`
+reextrai as publicações do JSONB `content` com o mesmo parser do
+`SaveCurriculum` (fallback `title` = texto da citação) e substitui as linhas
+por professor; a operação é idempotente. Detalhes operacionais no
+[README do graph-writer](../../cmd/graph-writer/README.md).
+
 Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
 migrations no boot):
 
@@ -92,7 +111,8 @@ migrations no boot):
   schema do módulo):
   baseline standalone do módulo (`0001` schema + tabelas com
   `CREATE TABLE IF NOT EXISTS lattes.*`, incluindo `lattes.outbox`;
-  `0007_drop_lattes_request` remove a antiga fila). No
+  `0007_drop_lattes_request` remove a antiga fila;
+  `0008_create_professor_publication` cria `lattes.professor_publication`). No
   monólito é idempotente (no-op após a 0029/0039); em um futuro microsserviço cria
   tudo do zero.
 - O `just api migrate up` aplica os quatro chains na ordem obrigatória

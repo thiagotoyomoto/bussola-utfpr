@@ -31,7 +31,7 @@ Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/bussola.*) ──A
 |---|---|---|
 | `DATABASE_URL` | montada de `DATABASE_DEFAULT_*` | conexão com o Postgres (backfill, reconcile e scheduler; o consumo contínuo usa o RabbitMQ) |
 | `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | conexão AMQP (compose usa o usuário `graph-writer`, só leitura nas filas `bussola.*`) |
-| `GRAPH_WRITER_QUEUES` | `bussola.graph-writer.registry.organization,bussola.graph-writer.registry.organizational_unit,bussola.graph-writer.registry.organizational_unit_type,bussola.graph-writer.registry.academic_term,bussola.graph-writer.registry.professor,bussola.graph-writer.registry.professor_availability,bussola.graph-writer.registry.tcc_theme,bussola.graph-writer.registry.course,bussola.graph-writer.lattes.professor_lattes_curriculum` | filas consumidas (uma por módulo/agregado; a fila é `bussola.graph-writer.<módulo>.<agregado>` com binding na routing key `bussola.<módulo>.<agregado>`) |
+| `GRAPH_WRITER_QUEUES` | `bussola.graph-writer.registry.organization,bussola.graph-writer.registry.organizational_unit,bussola.graph-writer.registry.organizational_unit_type,bussola.graph-writer.registry.academic_term,bussola.graph-writer.registry.professor,bussola.graph-writer.registry.professor_availability,bussola.graph-writer.registry.tcc_theme,bussola.graph-writer.registry.course,bussola.graph-writer.lattes.professor_lattes_curriculum,bussola.graph-writer.lattes.professor_publication` | filas consumidas (uma por módulo/agregado; a fila é `bussola.graph-writer.<módulo>.<agregado>` com binding na routing key `bussola.<módulo>.<agregado>`) |
 | `GRAPH_WRITER_PREFETCH` | `1` | mensagens não confirmadas por vez; 1 preserva a ordem estrita (global e por agregado) |
 | `GRAPH_WRITER_MAX_ATTEMPTS` | `10` | falhas transitórias consecutivas toleradas antes de descartar para a DLQ |
 | `FUSEKI_UPDATE_URL` | `http://localhost:3030/bussola/update` | endpoint de escrita; a URL de `/query` é derivada |
@@ -87,6 +87,18 @@ O backfill hidrata um grafo a partir das tabelas ativas do Postgres. Ele não
 grava no `outbox` e não propaga remoções lógicas; depois do cutover,
 quem cuida disso é o consumidor + reconciliação.
 
+Antes de aplicar o grafo, o backfill também percorre
+`lattes.professor_lattes_curriculum.content`, reextrai as publicações com o
+mesmo parser do `SaveCurriculum` e normaliza `lattes.professor_publication`
+(replace por professor). Currículos antigos sem `title` estruturado usam o
+fallback `title` = texto da citação e `details` = texto da citação. Em seguida
+o agregado `professor_publication` é republicado como um
+`ProfessorPublicationsUpserted` por professor, com a lista completa (inclusive
+vazia), para o tradutor materializar os nós `urn:bussola:publication:<uuid>`
+tipados como `bibo:Document` e ligados por `brcris:hasPublication`. Rodar o
+comando de novo é idempotente: o replace mantém a contagem de linhas e o
+tradutor aplica `DELETE WHERE` + INSERT por professor.
+
 ```bash
 cd services/api
 
@@ -104,7 +116,23 @@ go run ./cmd/graph-writer --backfill --backfill-graph urn:bussola:search
 
 O comando compara contagens por tipo (`--backfill-verify=true`, default) e
 falha se o grafo divergir do Postgres. `--backfill-verify=false` existe apenas
-para o caso de `/query` indisponível com `/update` respondendo.
+para o caso de `/query` indisponível com `/update` respondendo. A verificação
+inclui `professor_publication`: `lattes.professor_publication` (Postgres) ×
+nós `bibo:Document` ligados por `brcris:hasPublication` (grafo).
+
+Para conferir as publicações materializadas no grafo alvo:
+
+```sparql
+PREFIX bibo:   <http://purl.org/ontology/bibo/>
+PREFIX brcris: <https://brcris.ibict.br/ontology/>
+
+SELECT (COUNT(DISTINCT ?pub) AS ?count) WHERE {
+  GRAPH <urn:bussola:test-search> {
+    ?professor brcris:hasPublication ?pub .
+    ?pub a bibo:Document .
+  }
+}
+```
 
 Ao terminar a validação, apague o grafo temporário para não deixar dados de
 teste no dataset:
@@ -307,6 +335,9 @@ PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
 PREFIX vivo:    <http://vivoweb.org/ontology/core#>
 PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX bibo:    <http://purl.org/ontology/bibo/>
+PREFIX brcris:  <https://brcris.ibict.br/ontology/>
+PREFIX rdfs:    <http://www.w3.org/2000/01/rdf-schema#>
 
 SELECT * WHERE {
   GRAPH <urn:bussola:search> {
@@ -324,9 +355,17 @@ SELECT * WHERE {
                              bussola:maxStudents ?max }
     OPTIONAL { ?p dcterms:subject ?theme .
                ?theme a bussola:TccTheme ; bussola:isActive ?active }
+    OPTIONAL { ?p brcris:hasPublication ?publication .
+               ?publication a bibo:Document ; rdfs:label ?publicationLabel }
   }
 } LIMIT 10
 ```
+
+As publicações vêm do agregado `professor_publication`: cada item vira um nó
+`urn:bussola:publication:<uuid>` (`bibo:Document`, com subclasse BIBO quando a
+categoria é mapeada), ligado ao professor por `brcris:hasPublication` e com
+`rdfs:label` = título, `skos:definition` = detalhes, `bussola:category`,
+`bussola:year` e `bibo:doi` quando presentes.
 
 3. Valide `GET /search/v1` com os filtros:
 

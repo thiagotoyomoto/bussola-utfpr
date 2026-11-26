@@ -61,6 +61,11 @@ var (
 	productionCountPattern = regexp.MustCompile(`\d+`)
 	orcidPattern           = regexp.MustCompile(`https?://orcid\.org/\S+`)
 	orcidIDPattern         = regexp.MustCompile(`[0-9Xx]{4}-[0-9Xx]{4}-[0-9Xx]{4}-[0-9Xx]{4}`)
+	// O Lattes separa a lista de autores do título da publicação com " . " e o
+	// título do veículo com ". ". A hipótese do plano (título dentro de <b>) não
+	// se confirmou: o <b> marca o nome do próprio docente na lista de autores.
+	authorSeparatorPattern = regexp.MustCompile(`\s+\.\s+`)
+	titleEndPattern        = regexp.MustCompile(`\.\s`)
 )
 
 func extractCurriculum(document *goquery.Document) map[string]any {
@@ -365,9 +370,13 @@ func parseTransformRecords(section *goquery.Selection, statusFromInstitution, ca
 
 	records := make([]map[string]any, 0)
 	section.Find("span.transform").Each(func(_ int, transform *goquery.Selection) {
+		text := cleanText(transform)
+		title, details := publicationTitleAndDetails(transform, text)
 		record := map[string]any{
 			"category": "",
-			"text":     cleanText(transform),
+			"title":    title,
+			"details":  details,
+			"text":     text,
 		}
 		if categoryFromInstitution {
 			record["category"] = cleanText(previousMatching(section, transform, "div.inst_back"))
@@ -381,7 +390,7 @@ func parseTransformRecords(section *goquery.Selection, statusFromInstitution, ca
 		year := transform.Find("[data-tipo-ordenacao='ano']").First()
 		if year.Length() > 0 {
 			record["year"] = cleanText(year)
-		} else if years := yearPattern.FindAllString(record["text"].(string), -1); len(years) > 0 {
+		} else if years := yearPattern.FindAllString(text, -1); len(years) > 0 {
 			record["year"] = years[len(years)-1]
 		}
 
@@ -395,6 +404,62 @@ func parseTransformRecords(section *goquery.Selection, statusFromInstitution, ca
 		records = append(records, record)
 	})
 	return records
+}
+
+// publicationTitleAndDetails separa a citação do Lattes em título e restante.
+// O formato observado no HTML público é "AUTORES . TÍTULO. VEÍCULO ..."; o
+// segmento em negrito (<b>) marca o nome do próprio docente entre os autores,
+// não o título. Quando o separador de autores não é localizado, mantém-se o
+// fallback combinado com as tasks seguintes: title = texto completo, details = "".
+func publicationTitleAndDetails(transform *goquery.Selection, fallback string) (string, string) {
+	citation := publicationCitation(transform)
+	if citation == "" {
+		citation = fallback
+	}
+
+	authors := authorSeparatorPattern.FindStringIndex(citation)
+	if authors == nil {
+		return fallback, ""
+	}
+
+	remainder := citation[authors[1]:]
+	titleEnd := len(remainder)
+	if end := titleEndPattern.FindStringIndex(remainder); end != nil {
+		titleEnd = end[1]
+	}
+
+	title := strings.TrimSpace(remainder[:titleEnd])
+	title = strings.TrimSpace(strings.TrimSuffix(title, "."))
+	if title == "" {
+		return fallback, ""
+	}
+
+	details := joinCitationParts(citation[:authors[0]], remainder[titleEnd:])
+	return title, details
+}
+
+func joinCitationParts(authors, rest string) string {
+	authors = strings.TrimSpace(authors)
+	rest = strings.TrimSpace(rest)
+	var details string
+	switch {
+	case authors == "":
+		details = rest
+	case rest == "":
+		details = authors
+	case strings.HasSuffix(authors, "."):
+		details = authors + " " + rest
+	default:
+		details = authors + ". " + rest
+	}
+	details = strings.Join(strings.Fields(details), " ")
+	return strings.TrimSuffix(details, " .")
+}
+
+func publicationCitation(transform *goquery.Selection) string {
+	clone := transform.Clone()
+	clone.Find("span.informacao-artigo, span.citado, img").Remove()
+	return cleanText(clone)
 }
 
 func parseIdentification(section *goquery.Selection) map[string]any {

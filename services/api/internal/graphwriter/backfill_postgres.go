@@ -390,6 +390,109 @@ func (s *BackfillStore) LattesCurriculumEvents(ctx context.Context) ([]graph_eve
 	return events, nil
 }
 
+// PublicationEvents lê uma linha por professor (currículo LEFT JOIN
+// publicações) e devolve um ProfessorPublicationsUpserted por professor,
+// inclusive com a lista vazia — o tradutor precisa do evento para apagar nós
+// antigos de quem não tem mais publicações no currículo.
+func (s *BackfillStore) PublicationEvents(ctx context.Context) ([]graph_events.Event, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT curr.professor_id, curr.created_at, curr.updated_at,
+		       pub.id::text, pub.position::bigint, pub.category, pub.title,
+		       pub.details, pub.year::bigint, pub.doi
+		  FROM lattes.professor_lattes_curriculum curr
+		  LEFT JOIN lattes.professor_publication pub
+		         ON pub.professor_id = curr.professor_id
+		 ORDER BY curr.professor_id, curr.created_at, curr.id,
+		          pub.position, pub.id`)
+	if err != nil {
+		return nil, fmt.Errorf("consultar professor_publication: %w", err)
+	}
+	defer rows.Close()
+
+	type publicationGroup struct {
+		professorID  uuid.UUID
+		updatedAt    time.Time
+		publications []graph_events.ProfessorPublicationData
+	}
+
+	groups := make([]publicationGroup, 0)
+	var current *publicationGroup
+	for rows.Next() {
+		var (
+			professorID uuid.UUID
+			createdAt   time.Time
+			updatedAt   sql.NullTime
+			id          sql.NullString
+			position    sql.NullInt64
+			category    sql.NullString
+			title       sql.NullString
+			details     sql.NullString
+			year        sql.NullInt64
+			doi         sql.NullString
+		)
+		if err := rows.Scan(
+			&professorID, &createdAt, &updatedAt,
+			&id, &position, &category, &title, &details, &year, &doi,
+		); err != nil {
+			return nil, fmt.Errorf("ler professor_publication: %w", err)
+		}
+		if current == nil || current.professorID != professorID {
+			groups = append(groups, publicationGroup{
+				professorID:  professorID,
+				updatedAt:    backfillTime(createdAt, updatedAt),
+				publications: make([]graph_events.ProfessorPublicationData, 0),
+			})
+			current = &groups[len(groups)-1]
+		}
+
+		// Currículo sem publicações: a linha existe só por causa do LEFT JOIN.
+		if !id.Valid {
+			continue
+		}
+		publicationID, err := uuid.Parse(id.String)
+		if err != nil {
+			return nil, fmt.Errorf("professor_publication com id inválido %q: %w", id.String, err)
+		}
+		publication := graph_events.ProfessorPublicationData{
+			ID:       publicationID,
+			Position: int(position.Int64),
+			Category: category.String,
+			Title:    title.String,
+			Details:  details.String,
+		}
+		if year.Valid {
+			value := int(year.Int64)
+			publication.Year = &value
+		}
+		if doi.Valid {
+			value := doi.String
+			publication.DOI = &value
+		}
+		current.publications = append(current.publications, publication)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterar professor_publication: %w", err)
+	}
+
+	events := make([]graph_events.Event, 0, len(groups))
+	for _, group := range groups {
+		event, err := graph_events.NewProfessorPublicationsEvent(
+			graph_events.ProfessorPublicationsUpserted,
+			graph_events.ProfessorPublicationsData{
+				ProfessorID:  group.professorID,
+				Publications: group.publications,
+				UpdatedAt:    group.updatedAt,
+			},
+			group.updatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	return events, nil
+}
+
 func (s *BackfillStore) knowledgeAreasByCurriculum(
 	ctx context.Context,
 ) (map[uuid.UUID][]graph_events.KnowledgeAreaData, error) {
@@ -448,6 +551,7 @@ type BackfillCounts struct {
 	Courses             int64
 	KnowledgeAreas      int64
 	LattesCurriculums   int64
+	Publications        int64
 }
 
 func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
@@ -469,7 +573,8 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		          SELECT 1
 		            FROM lattes.professor_lattes_curriculum_knowledge_areas link
 		           WHERE link.professor_lattes_curriculum_id = curriculum.id
-		      ))`).Scan(
+		      )),
+		    (SELECT count(*) FROM lattes.professor_publication)`).Scan(
 		&counts.Organizations,
 		&counts.OrganizationalUnits,
 		&counts.AcademicTerms,
@@ -479,6 +584,7 @@ func (s *BackfillStore) Counts(ctx context.Context) (BackfillCounts, error) {
 		&counts.Courses,
 		&counts.KnowledgeAreas,
 		&counts.LattesCurriculums,
+		&counts.Publications,
 	)
 	if err != nil {
 		return BackfillCounts{}, fmt.Errorf("contar tabelas de origem: %w", err)

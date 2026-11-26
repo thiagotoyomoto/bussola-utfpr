@@ -25,6 +25,9 @@ var (
 	translatorAreaID         = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-111111111111")
 	translatorParentAreaID   = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-222222222222")
 	translatorCurriculumID   = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
+	translatorArticleID      = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333301")
+	translatorBookID         = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333302")
+	translatorChapterID      = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333303")
 )
 
 func organizationCreatedEvent(t *testing.T) graph_events.Event {
@@ -92,6 +95,10 @@ func requireNotContains(t *testing.T, update string, values ...string) {
 
 func professorIRI() string {
 	return "<urn:bussola:professor:" + translatorProfessorID.String() + ">"
+}
+
+func publicationIRI(id uuid.UUID) string {
+	return "<urn:bussola:publication:" + id.String() + ">"
 }
 
 func TestSPARQLTranslatorOrganizationUpsertIsIdempotent(t *testing.T) {
@@ -375,6 +382,125 @@ func TestSPARQLTranslatorLattesCurriculumMapping(t *testing.T) {
 	)
 
 	requireNotContains(t, update, "DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+professorIRI()+" ?p ?o .")
+}
+
+func TestSPARQLTranslatorPublicationsMapping(t *testing.T) {
+	year := 2024
+	doi := "https://doi.org/10.1016/j.entcs.2024.01.001"
+	event := mustEvent(graph_events.NewProfessorPublicationsEvent(
+		graph_events.ProfessorPublicationsUpserted,
+		graph_events.ProfessorPublicationsData{
+			ProfessorID: translatorProfessorID,
+			Publications: []graph_events.ProfessorPublicationData{
+				{
+					ID:       translatorArticleID,
+					Position: 0,
+					Category: "Artigos completos publicados em periódicos",
+					Title:    "Subclasses of Circular-Arc Bigraphs",
+					Details:  "KOLBERG, FABRICIO SCHIAVON. ELECTRONIC NOTES IN THEORETICAL COMPUTER SCIENCE, v. 346, p. 497-509, 2024.",
+					Year:     &year,
+					DOI:      &doi,
+				},
+				{
+					ID:       translatorBookID,
+					Position: 1,
+					Category: "Livros publicados/organizados ou edições",
+					Title:    "Introdução à Teoria dos Grafos",
+					Details:  "Editora UTFPR, 2023.",
+				},
+			},
+			UpdatedAt: translatorTestTime,
+		},
+		translatorTestTime,
+	))
+	articleIRI := publicationIRI(translatorArticleID)
+	bookIRI := publicationIRI(translatorBookID)
+	update := translateEvent(t, event)
+
+	requireContains(t, update,
+		"DELETE WHERE {\n    GRAPH <"+translatorTestGraph+"> {\n        "+
+			professorIRI()+" "+brcrisHasPublication+" ?pub .\n        "+
+			"?pub "+rdfType+" "+biboDocument+" .\n        ?pub ?p ?o .",
+		triple(articleIRI, rdfType, biboDocument),
+		triple(articleIRI, rdfType, biboArticle),
+		triple(articleIRI, rdfsLabel, languageLiteral("Subclasses of Circular-Arc Bigraphs", "pt-BR")),
+		triple(articleIRI, skosDefinition, literal("KOLBERG, FABRICIO SCHIAVON. ELECTRONIC NOTES IN THEORETICAL COMPUTER SCIENCE, v. 346, p. 497-509, 2024.")),
+		triple(articleIRI, bussolaCategory, literal("Artigos completos publicados em periódicos")),
+		triple(articleIRI, bussolaYear, integerLiteral(2024)),
+		triple(articleIRI, biboDOI, literal(doi)),
+		triple(articleIRI, dctermsModified, `"2026-11-08T12:34:56Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`),
+		triple(bookIRI, rdfType, biboDocument),
+		triple(bookIRI, rdfType, biboBook),
+		triple(bookIRI, rdfsLabel, languageLiteral("Introdução à Teoria dos Grafos", "pt-BR")),
+		triple(bookIRI, bussolaCategory, literal("Livros publicados/organizados ou edições")),
+		triple(professorIRI(), brcrisHasPublication, articleIRI),
+		triple(professorIRI(), brcrisHasPublication, bookIRI),
+	)
+
+	// A publicação sem ano/DOI não emite os triplas opcionais.
+	requireNotContains(t, update,
+		bookIRI+" "+bussolaYear,
+		bookIRI+" "+biboDOI,
+	)
+	// O DELETE nunca é global por tipo: exige a ligação do professor.
+	requireNotContains(t, update, "?prof ", "?pub a ")
+
+	deleteIndex := strings.Index(update, "DELETE WHERE")
+	firstInsertIndex := strings.Index(update, "INSERT DATA")
+	if deleteIndex < 0 || firstInsertIndex < 0 || deleteIndex > firstInsertIndex {
+		t.Fatalf("DELETE deveria vir antes do INSERT (delete=%d, insert=%d):\n%s", deleteIndex, firstInsertIndex, update)
+	}
+	if strings.Count(update, "DELETE WHERE") != 1 {
+		t.Fatalf("DELETE WHERE = %d; esperava 1:\n%s", strings.Count(update, "DELETE WHERE"), update)
+	}
+	if strings.Count(update, "INSERT DATA") != 2 {
+		t.Fatalf("INSERT DATA = %d; esperava 2:\n%s", strings.Count(update, "INSERT DATA"), update)
+	}
+}
+
+func TestSPARQLTranslatorPublicationsFallbackAndChapter(t *testing.T) {
+	event := mustEvent(graph_events.NewProfessorPublicationsEvent(
+		graph_events.ProfessorPublicationsUpserted,
+		graph_events.ProfessorPublicationsData{
+			ProfessorID: translatorProfessorID,
+			Publications: []graph_events.ProfessorPublicationData{
+				{
+					ID:       translatorChapterID,
+					Position: 0,
+					Category: "Capítulos de livros publicados",
+					Title:    "Grafos e Algoritmos",
+					Details:  "In: Livro de Computação. Curitiba: UTFPR, 2022.",
+				},
+				{
+					ID:       translatorBookID,
+					Position: 1,
+					Category: "Categoria sem subclasse BIBO",
+					Title:    "Produção técnica",
+					Details:  "Detalhes da produção.",
+				},
+			},
+			UpdatedAt: translatorTestTime,
+		},
+		translatorTestTime,
+	))
+	chapterIRI := publicationIRI(translatorChapterID)
+	fallbackIRI := publicationIRI(translatorBookID)
+	update := translateEvent(t, event)
+
+	requireContains(t, update,
+		triple(chapterIRI, rdfType, biboDocument),
+		triple(chapterIRI, rdfType, biboChapter),
+		triple(chapterIRI, bussolaCategory, literal("Capítulos de livros publicados")),
+		triple(fallbackIRI, rdfType, biboDocument),
+		triple(fallbackIRI, bussolaCategory, literal("Categoria sem subclasse BIBO")),
+	)
+	requireNotContains(t, update,
+		triple(fallbackIRI, rdfType, biboArticle),
+		triple(fallbackIRI, rdfType, biboBook),
+		triple(fallbackIRI, rdfType, biboChapter),
+		chapterIRI+" "+bussolaYear,
+		chapterIRI+" "+biboDOI,
+	)
 }
 
 func TestSPARQLTranslatorTccThemeMapping(t *testing.T) {
