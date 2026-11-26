@@ -23,7 +23,8 @@ const (
 	backfillStepTheme        = "tcc_theme"
 	backfillStepCourse       = "course"
 	backfillStepCurriculum   = "professor_lattes_curriculum"
-	backfillAllStepsExpected = 8
+	backfillStepPublication  = "professor_publication"
+	backfillAllStepsExpected = 9
 )
 
 var backfillCourseID = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-cccccccccccc")
@@ -45,6 +46,7 @@ func newFakeBackfillSource() *fakeBackfillSource {
 			backfillStepTheme:        {backfillThemeEvent()},
 			backfillStepCourse:       {backfillCourseEvent()},
 			backfillStepCurriculum:   {backfillCurriculumEvent()},
+			backfillStepPublication:  {backfillPublicationEvent()},
 		},
 		errs: make(map[string]error),
 	}
@@ -91,6 +93,10 @@ func (f *fakeBackfillSource) CourseEvents(ctx context.Context) ([]graph_events.E
 
 func (f *fakeBackfillSource) LattesCurriculumEvents(ctx context.Context) ([]graph_events.Event, error) {
 	return f.load(backfillStepCurriculum, ctx)
+}
+
+func (f *fakeBackfillSource) PublicationEvents(ctx context.Context) ([]graph_events.Event, error) {
+	return f.load(backfillStepPublication, ctx)
 }
 
 type fakeBackfillTranslator struct {
@@ -239,6 +245,30 @@ func backfillCurriculumEvent() graph_events.Event {
 	))
 }
 
+func backfillPublicationEvent() graph_events.Event {
+	year := 2024
+	doi := "http://dx.doi.org/10.1016/j.entcs.2019.08.044"
+	return mustEvent(graph_events.NewProfessorPublicationsEvent(
+		graph_events.ProfessorPublicationsUpserted,
+		graph_events.ProfessorPublicationsData{
+			ProfessorID: translatorProfessorID,
+			Publications: []graph_events.ProfessorPublicationData{
+				{
+					ID:       translatorArticleID,
+					Position: 0,
+					Category: "Artigos completos publicados em periódicos",
+					Title:    "Subclasses of Circular-Arc Bigraphs",
+					Details:  "GROSHAUS, MARINA ; KOLBERG, FABRICIO SCHIAVON. ENTCS, 2019.",
+					Year:     &year,
+					DOI:      &doi,
+				},
+			},
+			UpdatedAt: translatorTestTime,
+		},
+		translatorTestTime,
+	))
+}
+
 func newTestBackfill(t *testing.T, source BackfillSource, translator Translator, graph graphUpdater) *Backfill {
 	t.Helper()
 	backfill, err := NewBackfill(
@@ -268,6 +298,7 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 		string(graph_events.TccThemeCreated),
 		string(graph_events.CourseCreated),
 		string(graph_events.ProfessorLattesCurriculumUpserted),
+		string(graph_events.ProfessorPublicationsUpserted),
 	}
 	if len(graph.updates) != len(wantOrder) {
 		t.Fatalf("updates = %d; esperava %d (%v)", len(graph.updates), len(wantOrder), graph.updates)
@@ -292,6 +323,7 @@ func TestBackfillRunAppliesGroupsInDependencyOrder(t *testing.T) {
 		graph_events.AggregateTccTheme,
 		graph_events.AggregateCourse,
 		graph_events.AggregateProfessorLattesCurriculum,
+		graph_events.AggregateProfessorPublication,
 	} {
 		if stats.ByAggregate[aggregate] != 1 {
 			t.Fatalf("ByAggregate[%s] = %d", aggregate, stats.ByAggregate[aggregate])

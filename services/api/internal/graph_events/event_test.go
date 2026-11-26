@@ -23,6 +23,7 @@ var (
 	testCurriculumID   = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-777777777777")
 	testAreaID         = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-111111111111")
 	testParentAreaID   = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-222222222222")
+	testPublicationID  = uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
 
 	testOccurredAt = time.Date(2026, time.November, 8, 12, 0, 0, 0, time.UTC)
 	testUpdatedAt  = time.Date(2026, time.November, 8, 11, 30, 0, 0, time.UTC)
@@ -355,6 +356,51 @@ func TestGoldenEnvelopePerAggregate(t *testing.T) {
   }
 }`,
 		},
+		{
+			name: "professor_publications",
+			event: must(NewProfessorPublicationsEvent(ProfessorPublicationsUpserted, ProfessorPublicationsData{
+				ProfessorID: testProfessorID,
+				Publications: []ProfessorPublicationData{
+					{
+						ID:       testPublicationID,
+						Position: 0,
+						Category: "Artigos completos publicados em periódicos",
+						Title:    "Subclasses of Circular-Arc Bigraphs: Helly, Normal and Proper",
+						Details:  "GROSHAUS, MARINA ; GUEDES, ANDRÉ L.P. ; KOLBERG, FABRICIO SCHIAVON. ELECTRONIC NOTES IN THEORETICAL COMPUTER SCIENCE , v. 346, p. 497-509, 2019.",
+						Year:     intPointer(2019),
+						DOI:      stringPointer("http://dx.doi.org/10.1016/j.entcs.2019.08.044"),
+					},
+				},
+				UpdatedAt: testUpdatedAt,
+			}, testOccurredAt)),
+			want: `
+{
+  "event_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+  "event_version": "v1",
+  "event_type": "ProfessorPublicationsUpserted",
+  "occurred_at": "2026-11-08T12:00:00Z",
+  "producer": "bussola-api",
+  "aggregate": {
+    "type": "professor_publication",
+    "id": "018f4f2a-3c1b-7d2e-9a4f-555555555555"
+  },
+  "data": {
+    "professor_id": "018f4f2a-3c1b-7d2e-9a4f-555555555555",
+    "publications": [
+      {
+        "id": "018f4f2a-3c1b-7d2e-9a4f-333333333333",
+        "position": 0,
+        "category": "Artigos completos publicados em periódicos",
+        "title": "Subclasses of Circular-Arc Bigraphs: Helly, Normal and Proper",
+        "details": "GROSHAUS, MARINA ; GUEDES, ANDRÉ L.P. ; KOLBERG, FABRICIO SCHIAVON. ELECTRONIC NOTES IN THEORETICAL COMPUTER SCIENCE , v. 346, p. 497-509, 2019.",
+        "year": 2019,
+        "doi": "http://dx.doi.org/10.1016/j.entcs.2019.08.044"
+      }
+    ],
+    "updated_at": "2026-11-08T11:30:00Z"
+  }
+}`,
+		},
 	}
 
 	for _, test := range tests {
@@ -636,6 +682,14 @@ func TestConstructorsRejectInvalidInput(t *testing.T) {
 			}
 		})
 	}
+}
+
+func intPointer(value int) *int {
+	return &value
+}
+
+func stringPointer(value string) *string {
+	return &value
 }
 
 func mutateEnvelope(t *testing.T, event Event, mutate func(*Envelope)) Event {

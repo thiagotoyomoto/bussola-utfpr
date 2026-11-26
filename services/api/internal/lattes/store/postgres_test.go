@@ -215,23 +215,46 @@ func TestPostgresSaveCurriculumPublishesGraphEvent(t *testing.T) {
 	}
 
 	events := loadOutboxEvents(t, pool)
-	if len(events) != 7 {
-		t.Fatalf("outbox = %d; esperava 7 (6 KnowledgeAreaUpserted + 1 ProfessorLattesCurriculumUpserted)", len(events))
+	if len(events) != 8 {
+		t.Fatalf("outbox = %d; esperava 8 (6 KnowledgeAreaUpserted + 1 ProfessorLattesCurriculumUpserted + 1 ProfessorPublicationsUpserted)", len(events))
 	}
 
-	var curriculumEvents, areaEvents []storedOutboxEvent
+	var curriculumEvents, areaEvents, publicationEvents []storedOutboxEvent
 	for _, e := range events {
 		switch e.eventType {
 		case string(graph_events.ProfessorLattesCurriculumUpserted):
 			curriculumEvents = append(curriculumEvents, e)
 		case string(graph_events.KnowledgeAreaUpserted):
 			areaEvents = append(areaEvents, e)
+		case string(graph_events.ProfessorPublicationsUpserted):
+			publicationEvents = append(publicationEvents, e)
 		default:
 			t.Fatalf("event_type inesperado no outbox: %q", e.eventType)
 		}
 	}
 	if len(curriculumEvents) != 1 {
 		t.Fatalf("eventos de currículo = %d; esperava 1", len(curriculumEvents))
+	}
+	if len(publicationEvents) != 1 {
+		t.Fatalf("eventos de publicações = %d; esperava 1 (lista vazia)", len(publicationEvents))
+	}
+	if publicationEvents[0].aggregateType != string(graph_events.AggregateProfessorPublication) {
+		t.Fatalf("aggregate type do evento de publicações = %q; esperava %q",
+			publicationEvents[0].aggregateType, graph_events.AggregateProfessorPublication)
+	}
+	publicationsEnvelope := decodeEnvelope(t, publicationEvents[0].payload)
+	if publicationsEnvelope.Aggregate.Type != graph_events.AggregateProfessorPublication ||
+		publicationsEnvelope.Aggregate.ID != professorID {
+		t.Fatalf("aggregate do evento de publicações = %+v; esperava professor_publication/%s",
+			publicationsEnvelope.Aggregate, professorID)
+	}
+	publicationsData := decodeData[graph_events.ProfessorPublicationsData](t, publicationsEnvelope)
+	if publicationsData.ProfessorID != professorID {
+		t.Fatalf("professor_id do evento de publicações = %s; esperava %s",
+			publicationsData.ProfessorID, professorID)
+	}
+	if len(publicationsData.Publications) != 0 {
+		t.Fatalf("publicações no evento = %d; esperava 0", len(publicationsData.Publications))
 	}
 	if len(areaEvents) != 6 {
 		t.Fatalf("eventos de área = %d; esperava 6 (4 + 2 nós)", len(areaEvents))
@@ -394,6 +417,9 @@ func TestPostgresSaveCurriculumPublishFailureRollsBackWrite(t *testing.T) {
 	}
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.lattes_knowledge_areas`); got != 0 {
 		t.Fatalf("áreas após rollback = %d; esperava 0", got)
+	}
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_publication`); got != 0 {
+		t.Fatalf("publicações após rollback = %d; esperava 0", got)
 	}
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.outbox`); got != 0 {
 		t.Fatalf("outbox após rollback = %d; esperava 0", got)

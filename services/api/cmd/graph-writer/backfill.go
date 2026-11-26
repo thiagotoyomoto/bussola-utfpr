@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"br.edu.utfpr.bussola/api/internal/graphwriter"
+	lattesstore "br.edu.utfpr.bussola/api/internal/lattes/store"
 )
 
 type backfillOptions struct {
@@ -33,6 +34,19 @@ func runBackfill(
 			opts.Graph, graphwriter.BackfillTestGraph,
 		)
 	}
+
+	// Currículos gravados antes da normalização das publicações: reextrai as
+	// publicações do JSONB `content` com o mesmo parser do SaveCurriculum e
+	// substitui as linhas por professor. É idempotente (replace), então rodar
+	// o backfill mais de uma vez mantém a contagem estável.
+	persisted, err := lattesstore.NewPostgres(pool, nil).BackfillPublications(ctx)
+	if err != nil {
+		return err
+	}
+	log.Printf(
+		"graph-writer: backfill professor_publication: %d currículo(s), %d publicação(ões) normalizada(s)",
+		persisted.Curricula, persisted.Publications,
+	)
 
 	source := graphwriter.NewBackfillStore(pool)
 	runner, err := graphwriter.NewBackfill(
@@ -104,6 +118,7 @@ func logBackfillComparison(comparison graphwriter.BackfillComparison) {
 		{"tcc_theme", comparison.Themes},
 		{"knowledge_area", comparison.KnowledgeAreas},
 		{"professor_lattes_curriculum", comparison.LattesCurriculums},
+		{"professor_publication", comparison.Publications},
 	}
 	for _, check := range checks {
 		log.Printf(

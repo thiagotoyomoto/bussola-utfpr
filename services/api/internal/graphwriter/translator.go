@@ -33,6 +33,7 @@ const (
 	entityAvailability       = "availability"
 	entityTccTheme           = "tcc-theme"
 	entityCourse             = "course"
+	entityPublication        = "publication"
 )
 
 const (
@@ -80,11 +81,30 @@ const (
 	bussolaIsActive             = "<https://bussola.utfpr.edu.br/ontology/isActive>"
 	brcrisDegreeLevel           = "<https://brcris.ibict.br/ontology/degreeLevel>"
 	bussolaCourseOf             = "<https://bussola.utfpr.edu.br/ontology/courseOf>"
+	bussolaCategory             = "<https://bussola.utfpr.edu.br/ontology/category>"
+	bussolaYear                 = "<https://bussola.utfpr.edu.br/ontology/year>"
+	brcrisHasPublication        = "<https://brcris.ibict.br/ontology/hasPublication>"
+
+	// No modelo semântico BrCris a publicação é um bibo:Document; as subclasses
+	// abaixo refinam a tipagem conforme a categoria do Lattes.
+	biboDocument = "<http://purl.org/ontology/bibo/Document>"
+	biboArticle  = "<http://purl.org/ontology/bibo/Article>"
+	biboBook     = "<http://purl.org/ontology/bibo/Book>"
+	biboChapter  = "<http://purl.org/ontology/bibo/Chapter>"
+	biboDOI      = "<http://purl.org/ontology/bibo/doi>"
 
 	xsdDateTime = "<http://www.w3.org/2001/XMLSchema#dateTime>"
 	xsdInteger  = "<http://www.w3.org/2001/XMLSchema#integer>"
 	xsdBoolean  = "<http://www.w3.org/2001/XMLSchema#boolean>"
 )
+
+// publicationTypeByCategory mapeia as categorias do Lattes (strings exatas do
+// HTML) para subclasses BIBO. Categorias não mapeadas usam bibo:Document puro.
+var publicationTypeByCategory = map[string]string{
+	"Artigos completos publicados em periódicos": biboArticle,
+	"Livros publicados/organizados ou edições":   biboBook,
+	"Capítulos de livros publicados":             biboChapter,
+}
 
 func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (string, error) {
 	if err := validateGraphIRI(graph); err != nil {
@@ -163,6 +183,13 @@ func (SPARQLTranslator) Translate(event graph_events.Event, graph string) (strin
 			return "", err
 		}
 		return translateProfessorLattesCurriculum(graph, data)
+
+	case graph_events.AggregateProfessorPublication:
+		data, err := decodeData[graph_events.ProfessorPublicationsData](envelope.Data)
+		if err != nil {
+			return "", err
+		}
+		return translateProfessorPublications(graph, data)
 
 	default:
 		return "", fmt.Errorf("graph-writer: agregado %q sem tradutor SPARQL", aggregateType)
@@ -495,6 +522,61 @@ func translateProfessorLattesCurriculum(graph string, data graph_events.Professo
 	}
 	triples = append(triples, triple(professor, dctermsModified, modified))
 	builder.insert(triples)
+	return builder.String(), nil
+}
+
+func translateProfessorPublications(graph string, data graph_events.ProfessorPublicationsData) (string, error) {
+	if data.ProfessorID == uuid.Nil {
+		return "", fmt.Errorf("graph-writer: professor_publication sem professor_id")
+	}
+
+	modified, err := dateTimeLiteral(data.UpdatedAt)
+	if err != nil {
+		return "", fmt.Errorf("graph-writer: professor_publication %s: %w", data.ProfessorID, err)
+	}
+
+	professor := entityIRI(entityProfessor, data.ProfessorID)
+	builder := newUpdateBuilder(graph)
+
+	// Remove as publicações do professor e a própria ligação, sem tocar em
+	// outros bibo:Document do grafo (escopo por brcris:hasPublication).
+	builder.deletePattern(professor + " " + brcrisHasPublication + " ?pub .\n" +
+		"        ?pub " + rdfType + " " + biboDocument + " .\n" +
+		"        ?pub ?p ?o .")
+
+	seen := make(map[uuid.UUID]struct{}, len(data.Publications))
+	for _, publication := range data.Publications {
+		if publication.ID == uuid.Nil {
+			return "", fmt.Errorf("graph-writer: professor_publication %s com publicação sem id", data.ProfessorID)
+		}
+		if _, duplicate := seen[publication.ID]; duplicate {
+			continue
+		}
+		seen[publication.ID] = struct{}{}
+
+		pubIRI := entityIRI(entityPublication, publication.ID)
+		pubTriples := []string{
+			triple(pubIRI, rdfType, biboDocument),
+			triple(pubIRI, rdfsLabel, languageLiteral(publication.Title, "pt-BR")),
+			triple(pubIRI, skosDefinition, literal(publication.Details)),
+			triple(pubIRI, bussolaCategory, literal(publication.Category)),
+		}
+		if publicationType, ok := publicationTypeByCategory[publication.Category]; ok {
+			pubTriples = append(pubTriples, triple(pubIRI, rdfType, publicationType))
+		}
+		if publication.Year != nil {
+			pubTriples = append(pubTriples, triple(pubIRI, bussolaYear, integerLiteral(*publication.Year)))
+		}
+		if publication.DOI != nil {
+			pubTriples = append(pubTriples, triple(pubIRI, biboDOI, literal(*publication.DOI)))
+		}
+		pubTriples = append(pubTriples,
+			triple(pubIRI, dctermsModified, modified),
+			triple(professor, brcrisHasPublication, pubIRI),
+		)
+		builder.insert(pubTriples)
+	}
+
 	return builder.String(), nil
 }
 
