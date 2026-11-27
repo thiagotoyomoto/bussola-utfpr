@@ -150,6 +150,9 @@ export function toApiReagraphEdges(nodes: GraphNode[], edges: GraphEdge[]): ApiR
 /** Rótulo da aresta que liga um docente às suas publicações (`professor -> publication`). */
 export const PUBLICATION_EDGE_LABEL = 'hasPublication'
 
+/** Rótulo da aresta que liga um docente aos temas que orienta (`professor -> tcc_theme`). */
+export const THEME_EDGE_LABEL = 'subject'
+
 /**
  * Mapeia cada publicação aos docentes ligados a ela via `hasPublication`.
  * Direção no back-end: `source` = docente, `target` = publicação.
@@ -174,6 +177,36 @@ export function professorIdsWithPublications(edges: GraphEdge[]): Set<string> {
   const out = new Set<string>()
   for (const edge of edges ?? []) {
     if (!edge || edge.label !== PUBLICATION_EDGE_LABEL) continue
+    if (typeof edge.source !== 'string') continue
+    out.add(edge.source)
+  }
+  return out
+}
+
+/**
+ * Mapeia cada tema aos docentes ligados a ele via `subject`.
+ * Direção no back-end: `source` = docente, `target` = tema.
+ */
+export function professorsByTheme(edges: GraphEdge[]): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const edge of edges ?? []) {
+    if (!edge || edge.label !== THEME_EDGE_LABEL) continue
+    if (typeof edge.source !== 'string' || typeof edge.target !== 'string') continue
+    const list = map.get(edge.target)
+    if (list) {
+      if (!list.includes(edge.source)) list.push(edge.source)
+    } else {
+      map.set(edge.target, [edge.source])
+    }
+  }
+  return map
+}
+
+/** Docentes que possuem ao menos um tema (origem de aresta `subject`). */
+export function professorIdsWithThemes(edges: GraphEdge[]): Set<string> {
+  const out = new Set<string>()
+  for (const edge of edges ?? []) {
+    if (!edge || edge.label !== THEME_EDGE_LABEL) continue
     if (typeof edge.source !== 'string') continue
     out.add(edge.source)
   }

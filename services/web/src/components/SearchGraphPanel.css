@@ -335,6 +335,59 @@
   opacity: 0.5;
 }
 
+.professor-expand-menu {
+  background: #fff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.professor-expand-menu__header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.professor-expand-menu__badge {
+  background: #f1eaff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.125rem 0.5rem;
+}
+
+.professor-expand-menu__hint {
+  color: #4a4054;
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.professor-expand-menu__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.professor-expand-menu__close {
+  background: #fff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 0.375rem 0.75rem;
+}
+
+.professor-expand-menu__close:hover {
+  background: #f1eaff;
+}
+
 .api-search-details {
   background: #fff;
   border: 0.0625rem solid #321e4b;

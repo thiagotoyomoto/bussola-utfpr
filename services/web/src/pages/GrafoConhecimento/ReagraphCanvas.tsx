@@ -42,10 +42,10 @@ type ReagraphCanvasProps = Omit<GraphCanvasProps, 'theme'> & {
 function ReagraphCanvas({ initialTargetX, onGraphReady, ...props }: ReagraphCanvasProps) {
   const graphRef = useRef<GraphCanvasRef>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const fittedOnce = useRef(false)
 
   useEffect(() => {
     let frame = 0
-    let lastSize = ''
     let active = true
 
     const fitGraph = async (attempt = 0) => {
@@ -61,6 +61,13 @@ function ReagraphCanvas({ initialTargetX, onGraphReady, ...props }: ReagraphCanv
       }
 
       if (!controls) return
+      // Ajusta só uma vez, no mount. Expansões, seleção e resizes do
+      // container (ex.: abrir/fechar o menu) não devem resetar o zoom.
+      if (fittedOnce.current) {
+        onGraphReady(graph)
+        return
+      }
+      fittedOnce.current = true
       await graph.fitNodesInView(undefined, { animated: false })
       const activeControls = graphRef.current?.getControls()
       if (!active || graphRef.current !== graph || !activeControls) return
@@ -70,24 +77,11 @@ function ReagraphCanvas({ initialTargetX, onGraphReady, ...props }: ReagraphCanv
       activeControls.dollyTo(activeControls.distance * 1.2, false)
     }
 
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      const size = `${width}:${height}`
-      if (size === lastSize) return
-
-      lastSize = size
-      window.cancelAnimationFrame(frame)
-      frame = window.requestAnimationFrame(() => {
-        void fitGraph()
-      })
-    })
-
-    if (containerRef.current) observer.observe(containerRef.current)
+    void fitGraph()
 
     return () => {
       active = false
       window.cancelAnimationFrame(frame)
-      observer.disconnect()
       onGraphReady(null)
     }
   }, [initialTargetX, onGraphReady])

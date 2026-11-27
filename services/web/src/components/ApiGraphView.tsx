@@ -1,23 +1,27 @@
-import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Maximize, ZoomIn, ZoomOut } from 'lucide-react'
 import type { GraphCanvasRef, InternalGraphNode } from 'reagraph'
 import type { GraphEdge, GraphNode, GraphNodeType } from '../lib/types'
 import {
   API_NODE_COLORS,
   API_NODE_LABELS_PT,
+  THEME_EDGE_LABEL,
+  PUBLICATION_EDGE_LABEL,
   professorIdsWithPublications,
+  professorIdsWithThemes,
   professorsByPublication,
+  professorsByTheme,
   toApiReagraphEdges,
   toApiReagraphNodes,
 } from '../lib/apiGraph'
 
 /**
- * Tipos com botão de filtro em "Nós". `publication` fica de fora de
- * propósito: publicações começam ocultas e são expandidas/recolhidas
- * clicando no docente.
+ * Tipos com botão de filtro em "Nós". `publication` e `tcc_theme` ficam de fora
+ * de propósito: começam ocultos e são expandidos/recolhidos por docente
+ * via menu de seleção (clique no docente).
  */
 const ALL_NODE_TYPES = (Object.keys(API_NODE_COLORS) as Array<GraphNodeType>).filter(
-  (type) => type !== 'publication',
+  (type) => type !== 'publication' && type !== 'tcc_theme',
 )
 
 const ReagraphCanvas = lazy(() => import('../pages/GrafoConhecimento/ReagraphCanvas'))
@@ -36,15 +40,21 @@ export default function ApiGraphView({
 
   const [disabledTypes, setDisabledTypes] = useState<Set<GraphNodeType>>(() => new Set())
 
-  /** Docentes com publicações expandidas (clique no nó). Começa vazio: sem publicações. */
-  const [expandedProfessors, setExpandedProfessors] = useState<Set<string>>(() => new Set())
+  /** Docente clicado/selecionado no grafo. Nulo = nenhum selecionado. */
+  const [selectedProfessorId, setSelectedProfessorId] = useState<string | null>(null)
+  /** Temas expandidos por docente (`subject`). Começa vazio: temas ocultos. */
+  const [expandedThemes, setExpandedThemes] = useState<Set<string>>(() => new Set())
+  /** Publicações expandidas por docente (`hasPublication`). Começa vazio: ocultas. */
+  const [expandedPublications, setExpandedPublications] = useState<Set<string>>(() => new Set())
 
-  // Nova busca => recolhe tudo de novo (ajuste em fase de render, mesmo
-  // padrão de `useSearchGraph`: evita `setState` síncrono dentro de efeito).
+  // Nova busca => limpa seleção e recolhe tudo de novo (ajuste em fase de
+  // render, mesmo padrão de `useSearchGraph`: evita `setState` síncrono dentro de efeito).
   const [prevGraphInput, setPrevGraphInput] = useState({ nodes, edges })
   if (prevGraphInput.nodes !== nodes || prevGraphInput.edges !== edges) {
     setPrevGraphInput({ nodes, edges })
-    setExpandedProfessors(new Set())
+    setSelectedProfessorId(null)
+    setExpandedThemes(new Set())
+    setExpandedPublications(new Set())
   }
 
   const toggleNodeType = useCallback((type: GraphNodeType) => {
@@ -60,10 +70,12 @@ export default function ApiGraphView({
   }, [])
 
   const publicationProfessors = useMemo(() => professorsByPublication(safeEdges), [safeEdges])
+  const themeProfessors = useMemo(() => professorsByTheme(safeEdges), [safeEdges])
   const withPublications = useMemo(() => professorIdsWithPublications(safeEdges), [safeEdges])
+  const withThemes = useMemo(() => professorIdsWithThemes(safeEdges), [safeEdges])
 
-  const toggleProfessorPublications = useCallback((professorId: string) => {
-    setExpandedProfessors((previous) => {
+  const toggleProfessorThemes = useCallback((professorId: string) => {
+    setExpandedThemes((previous) => {
       const next = new Set(previous)
       if (next.has(professorId)) {
         next.delete(professorId)
@@ -74,31 +86,58 @@ export default function ApiGraphView({
     })
   }, [])
 
-  const handleNodeClick = useCallback(
-    (node: InternalGraphNode) => {
-      const kind = node?.data?.kind
-      const id = node?.data?.nodeId ?? node?.id
-      if (kind !== 'professor' || typeof id !== 'string') return
-      if (!withPublications.has(id)) return
-      toggleProfessorPublications(id)
-    },
-    [withPublications, toggleProfessorPublications],
-  )
+  const toggleProfessorPublications = useCallback((professorId: string) => {
+    setExpandedPublications((previous) => {
+      const next = new Set(previous)
+      if (next.has(professorId)) {
+        next.delete(professorId)
+      } else {
+        next.add(professorId)
+      }
+      return next
+    })
+  }, [])
+
+  const handleNodeClick = useCallback((node: InternalGraphNode) => {
+    const kind = node?.data?.kind
+    const id = node?.data?.nodeId ?? node?.id
+    if (kind !== 'professor' || typeof id !== 'string') return
+    setSelectedProfessorId((previous) => (previous === id ? null : id))
+  }, [])
+
+  const handleCanvasClick = useCallback(() => {
+    setSelectedProfessorId(null)
+  }, [])
+
+  const handleCloseMenu = useCallback(() => {
+    setSelectedProfessorId(null)
+  }, [])
 
   const baseVisibleNodes = useMemo(
     () => safeNodes.filter((node) => !disabledTypes.has(node.type)),
     [safeNodes, disabledTypes],
   )
   const baseVisibleIds = useMemo(() => new Set(baseVisibleNodes.map((node) => node.id)), [baseVisibleNodes])
-  // Publicações só aparecem quando ao menos um docente ligado a elas está expandido (e visível).
+  // Temas e publicações só aparecem quando ao menos um docente ligado a eles
+  // está expandido para aquele tipo (e visível).
   const visibleNodes = useMemo(
     () =>
       baseVisibleNodes.filter((node) => {
-        if (node.type !== 'publication') return true
-        const linked = publicationProfessors.get(node.id) ?? []
-        return linked.some((professorId) => expandedProfessors.has(professorId) && baseVisibleIds.has(professorId))
+        if (node.type === 'publication') {
+          const linked = publicationProfessors.get(node.id) ?? []
+          return linked.some(
+            (professorId) => expandedPublications.has(professorId) && baseVisibleIds.has(professorId),
+          )
+        }
+        if (node.type === 'tcc_theme') {
+          const linked = themeProfessors.get(node.id) ?? []
+          return linked.some(
+            (professorId) => expandedThemes.has(professorId) && baseVisibleIds.has(professorId),
+          )
+        }
+        return true
       }),
-    [baseVisibleNodes, baseVisibleIds, publicationProfessors, expandedProfessors],
+    [baseVisibleNodes, baseVisibleIds, publicationProfessors, themeProfessors, expandedPublications, expandedThemes],
   )
   const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes])
   const visibleEdges = useMemo(
@@ -111,10 +150,55 @@ export default function ApiGraphView({
     () => toApiReagraphEdges(visibleNodes, visibleEdges),
     [visibleNodes, visibleEdges],
   )
-  const graphKey = useMemo(
-    () => [...reagraphNodes.map((n) => n.id), ...reagraphEdges.map((e) => e.id)].join('|'),
-    [reagraphNodes, reagraphEdges],
+  // Sem `key` no canvas: remontar a cada expansão recolapsava a câmera e
+  // resetava o zoom. O layout atualiza in place via `useGraph`; a câmera é
+  // preservada em seleção/expansão. Só recentraliza em nova busca.
+  const prevSafeRef = useRef({ nodes: safeNodes, edges: safeEdges })
+  useEffect(() => {
+    if (prevSafeRef.current.nodes !== safeNodes || prevSafeRef.current.edges !== safeEdges) {
+      prevSafeRef.current = { nodes: safeNodes, edges: safeEdges }
+      graphRef.current?.fitNodesInView(undefined, { animated: false })
+    }
+  }, [safeNodes, safeEdges])
+  const selections = useMemo(
+    () => (selectedProfessorId ? [selectedProfessorId] : []),
+    [selectedProfessorId],
   )
+
+  // Nós expandidos (temas/publicações) + suas arestas ficam em `actives` para
+  // não herdarem o `inactiveOpacity` (cinza) quando há seleção. Sem isso eles
+  // aparecem apagados, como se já estivessem no grafo antes da seleção.
+  const actives = useMemo(() => {
+    const ids: string[] = []
+    for (const node of visibleNodes) {
+      if (node.type === 'tcc_theme' || node.type === 'publication') ids.push(node.id)
+    }
+    for (const edge of visibleEdges) {
+      if (edge.label === THEME_EDGE_LABEL || edge.label === PUBLICATION_EDGE_LABEL) {
+        ids.push(edge.id || `${edge.source}-${edge.target}`)
+      }
+    }
+    return ids
+  }, [visibleNodes, visibleEdges])
+
+  const selectedProfessor = useMemo(
+    () => safeNodes.find((node) => node.id === selectedProfessorId) ?? null,
+    [safeNodes, selectedProfessorId],
+  )
+  const selectedCounts = useMemo(() => {
+    if (!selectedProfessorId) return { themes: 0, publications: 0 }
+    let themes = 0
+    let publications = 0
+    for (const edge of safeEdges) {
+      if (edge.source !== selectedProfessorId) continue
+      if (edge.label === THEME_EDGE_LABEL) themes += 1
+      else if (edge.label === PUBLICATION_EDGE_LABEL) publications += 1
+    }
+    return { themes, publications }
+  }, [safeEdges, selectedProfessorId])
+
+  const isThemeExpanded = selectedProfessorId ? expandedThemes.has(selectedProfessorId) : false
+  const isPublicationExpanded = selectedProfessorId ? expandedPublications.has(selectedProfessorId) : false
 
   // Identidade estável: `layoutOverrides` inline recriaria o objeto a cada
   // render e o `useGraph` do Reagraph refaria o layout, desfazendo o arraste.
@@ -173,10 +257,63 @@ export default function ApiGraphView({
           </div>
         </div>
 
-        {withPublications.size > 0 && (
+        {(withThemes.size > 0 || withPublications.size > 0) && (
           <p className="api-search-hint">
-            Clique em um docente para expandir ou recolher suas publicações.
+            Clique em um docente para selecioná-lo e escolher o que expandir: temas e/ou publicações.
           </p>
+        )}
+
+        {selectedProfessor && selectedProfessorId && (
+          <section className="professor-expand-menu" aria-label={`Opções de expansão para ${selectedProfessor.label}`}>
+            <div className="professor-expand-menu__header">
+              <strong>{selectedProfessor.label}</strong>
+              <span className="professor-expand-menu__badge">Selecionado</span>
+            </div>
+            <p className="professor-expand-menu__hint">Escolha o que expandir:</p>
+            <div className="professor-expand-menu__actions" role="group" aria-label="Expandir temas ou publicações">
+              <button
+                type="button"
+                className={`api-graph-node-filter${isThemeExpanded ? '' : ' api-graph-node-filter--off'}`}
+                aria-pressed={isThemeExpanded}
+                disabled={!withThemes.has(selectedProfessorId) && !isThemeExpanded}
+                title={
+                  withThemes.has(selectedProfessorId)
+                    ? `${isThemeExpanded ? 'Recolher' : 'Expandir'} temas (${selectedCounts.themes})`
+                    : 'Este docente não possui temas no resultado'
+                }
+                onClick={() => toggleProfessorThemes(selectedProfessorId)}
+              >
+                <span
+                  className="api-graph-legend__swatch"
+                  style={{ backgroundColor: API_NODE_COLORS.tcc_theme }}
+                  aria-hidden="true"
+                />
+                Temas ({selectedCounts.themes})
+              </button>
+              <button
+                type="button"
+                className={`api-graph-node-filter${isPublicationExpanded ? '' : ' api-graph-node-filter--off'}`}
+                aria-pressed={isPublicationExpanded}
+                disabled={!withPublications.has(selectedProfessorId) && !isPublicationExpanded}
+                title={
+                  withPublications.has(selectedProfessorId)
+                    ? `${isPublicationExpanded ? 'Recolher' : 'Expandir'} publicações (${selectedCounts.publications})`
+                    : 'Este docente não possui publicações no resultado'
+                }
+                onClick={() => toggleProfessorPublications(selectedProfessorId)}
+              >
+                <span
+                  className="api-graph-legend__swatch"
+                  style={{ backgroundColor: API_NODE_COLORS.publication }}
+                  aria-hidden="true"
+                />
+                Publicações ({selectedCounts.publications})
+              </button>
+              <button type="button" className="professor-expand-menu__close" onClick={handleCloseMenu}>
+                Fechar
+              </button>
+            </div>
+          </section>
         )}
 
         {visibleNodes.length === 0 ? (
@@ -230,7 +367,8 @@ export default function ApiGraphView({
             <p className="visually-hidden" role="status">
               Layout concêntrico 2D: organização ao centro, seguida por unidades
               organizacionais, docentes, áreas de conhecimento e temas de TCC nos raios externos.
-              Publicações começam ocultas; clique em um docente para expandir ou recolher as dele.
+              Temas e publicações começam ocultos; clique em um docente para selecioná-lo e
+              escolher o que expandir.
             </p>
             <Suspense
               fallback={
@@ -240,7 +378,6 @@ export default function ApiGraphView({
               }
             >
               <ReagraphCanvas
-                key={graphKey}
                 nodes={reagraphNodes}
                 edges={reagraphEdges}
                 layoutType="concentric2d"
@@ -254,7 +391,10 @@ export default function ApiGraphView({
                 edgeArrowPosition="end"
                 initialTargetX={0}
                 glOptions={glOptions}
+                selections={selections}
+                actives={actives}
                 onNodeClick={handleNodeClick}
+                onCanvasClick={handleCanvasClick}
                 onGraphReady={handleGraphReady}
               />
             </Suspense>
