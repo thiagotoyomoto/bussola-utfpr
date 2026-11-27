@@ -1,6 +1,6 @@
-import { Suspense, lazy, useCallback, useMemo, useRef } from 'react'
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
 import type { GraphCanvasRef } from 'reagraph'
-import type { GraphEdge, GraphNode } from '../lib/types'
+import type { GraphEdge, GraphNode, GraphNodeType } from '../lib/types'
 import {
   API_NODE_COLORS,
   API_NODE_LABELS_PT,
@@ -8,6 +8,8 @@ import {
   toApiReagraphEdges,
   toApiReagraphNodes,
 } from '../lib/apiGraph'
+
+const ALL_NODE_TYPES = Object.keys(API_NODE_COLORS) as Array<GraphNodeType>
 
 const ReagraphCanvas = lazy(() => import('../pages/GrafoConhecimento/ReagraphCanvas'))
 
@@ -23,17 +25,44 @@ export default function ApiGraphView({
   const safeNodes = useMemo(() => (Array.isArray(nodes) ? nodes : []), [nodes])
   const safeEdges = useMemo(() => (Array.isArray(edges) ? edges : []), [edges])
 
-  const reagraphNodes = useMemo(() => toApiReagraphNodes(safeNodes), [safeNodes])
-  const reagraphEdges = useMemo(() => toApiReagraphEdges(safeNodes, safeEdges), [safeNodes, safeEdges])
+  const [disabledTypes, setDisabledTypes] = useState<Set<GraphNodeType>>(() => new Set())
+
+  const toggleNodeType = useCallback((type: GraphNodeType) => {
+    setDisabledTypes((previous) => {
+      const next = new Set(previous)
+      if (next.has(type)) {
+        next.delete(type)
+      } else {
+        next.add(type)
+      }
+      return next
+    })
+  }, [])
+
+  const visibleNodes = useMemo(
+    () => safeNodes.filter((node) => !disabledTypes.has(node.type)),
+    [safeNodes, disabledTypes],
+  )
+  const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes])
+  const visibleEdges = useMemo(
+    () => safeEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)),
+    [safeEdges, visibleNodeIds],
+  )
+
+  const reagraphNodes = useMemo(() => toApiReagraphNodes(visibleNodes), [visibleNodes])
+  const reagraphEdges = useMemo(
+    () => toApiReagraphEdges(visibleNodes, visibleEdges),
+    [visibleNodes, visibleEdges],
+  )
   const graphKey = useMemo(
     () => [...reagraphNodes.map((n) => n.id), ...reagraphEdges.map((e) => e.id)].join('|'),
     [reagraphNodes, reagraphEdges],
   )
 
   const edgeLabelsInUse = useMemo(() => {
-    const labels = new Set(safeEdges.map((edge) => edge.label).filter(Boolean))
+    const labels = new Set(visibleEdges.map((edge) => edge.label).filter(Boolean))
     return [...labels].sort()
-  }, [safeEdges])
+  }, [visibleEdges])
 
   // Identidade estável: `layoutOverrides` inline recriaria o objeto a cada
   // render e o `useGraph` do Reagraph refaria o layout, desfazendo o arraste.
@@ -63,63 +92,86 @@ export default function ApiGraphView({
           </button>
         </div>
 
-        <div
-          className="graph-canvas"
-          role="group"
-          aria-label={`Grafo da API com ${safeNodes.length} nós e ${safeEdges.length} arestas`}
-        >
-          <p className="visually-hidden" role="status">
-            Layout concêntrico 2D: organização ao centro, seguida por unidades
-            organizacionais, docentes, áreas de conhecimento e temas de TCC nos raios externos.
-          </p>
-          <Suspense
-            fallback={
-              <p className="graph-loading" role="status">
-                Carregando visualização interativa...
-              </p>
-            }
+        <div className="api-graph-node-filters-block">
+          <h2 id="api-graph-nodes-title" className="api-graph-legend__title">
+            Nós
+          </h2>
+          <div
+            className="api-graph-node-filters"
+            role="group"
+            aria-labelledby="api-graph-nodes-title"
           >
-            <ReagraphCanvas
-              key={graphKey}
-              nodes={reagraphNodes}
-              edges={reagraphEdges}
-              layoutType="concentric2d"
-              layoutOverrides={layoutOverrides}
-              labelType="all"
-              edgeLabelPosition="inline"
-              minDistance={200}
-              animated={false}
-              draggable
-              edgeInterpolation="linear"
-              edgeArrowPosition="end"
-              initialTargetX={0}
-              onGraphReady={handleGraphReady}
-            />
-          </Suspense>
+            {ALL_NODE_TYPES.map((type) => {
+              const enabled = !disabledTypes.has(type)
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  className={`api-graph-node-filter${enabled ? '' : ' api-graph-node-filter--off'}`}
+                  aria-pressed={enabled}
+                  title={enabled ? `Ocultar ${API_NODE_LABELS_PT[type]} do grafo` : `Exibir ${API_NODE_LABELS_PT[type]} no grafo`}
+                  onClick={() => toggleNodeType(type)}
+                >
+                  <span
+                    className="api-graph-legend__swatch"
+                    style={{ backgroundColor: API_NODE_COLORS[type] }}
+                    aria-hidden="true"
+                  />
+                  {API_NODE_LABELS_PT[type]}
+                </button>
+              )
+            })}
+          </div>
         </div>
+
+        {visibleNodes.length === 0 ? (
+          <p className="graph-empty-state" role="status">
+            Nenhum tipo de nó habilitado. Ative ao menos um tipo acima para exibir o grafo.
+          </p>
+        ) : (
+          <div
+            className="graph-canvas"
+            role="group"
+            aria-label={`Grafo da API com ${visibleNodes.length} nós e ${visibleEdges.length} arestas`}
+          >
+            <p className="visually-hidden" role="status">
+              Layout concêntrico 2D: organização ao centro, seguida por unidades
+              organizacionais, docentes, áreas de conhecimento e temas de TCC nos raios externos.
+            </p>
+            <Suspense
+              fallback={
+                <p className="graph-loading" role="status">
+                  Carregando visualização interativa...
+                </p>
+              }
+            >
+              <ReagraphCanvas
+                key={graphKey}
+                nodes={reagraphNodes}
+                edges={reagraphEdges}
+                layoutType="concentric2d"
+                layoutOverrides={layoutOverrides}
+                labelType="all"
+                edgeLabelPosition="inline"
+                minDistance={200}
+                animated={false}
+                draggable
+                edgeInterpolation="linear"
+                edgeArrowPosition="end"
+                initialTargetX={0}
+                onGraphReady={handleGraphReady}
+              />
+            </Suspense>
+          </div>
+        )}
       </div>
 
       <aside className="api-graph-legend-block" aria-labelledby="api-graph-legend-title">
         <h2 id="api-graph-legend-title" className="api-graph-legend__title">
           Legenda
         </h2>
-        <div className="api-graph-legend__group">
-          <h3 className="api-graph-legend__subtitle">Nós</h3>
-          <ul className="api-graph-legend" aria-label="Tipos de nó do grafo da API">
-            {(Object.keys(API_NODE_COLORS) as Array<keyof typeof API_NODE_COLORS>).map((type) => (
-              <li key={type}>
-                <span
-                  className="api-graph-legend__swatch"
-                  style={{ backgroundColor: API_NODE_COLORS[type] }}
-                  aria-hidden="true"
-                />
-                {API_NODE_LABELS_PT[type]}
-              </li>
-            ))}
-          </ul>
-        </div>
 
-        {edgeLabelsInUse.length > 0 && (
+        {edgeLabelsInUse.length > 0 ? (
           <div className="api-graph-legend__group">
             <h3 className="api-graph-legend__subtitle">Arestas</h3>
             <ul className="api-graph-legend api-graph-legend--edges" aria-label="Rótulos das arestas em português">
@@ -134,6 +186,8 @@ export default function ApiGraphView({
               })}
             </ul>
           </div>
+        ) : (
+          <p className="api-search-hint">O grafo não possui arestas para exibir.</p>
         )}
       </aside>
     </div>

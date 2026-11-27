@@ -301,6 +301,52 @@
   font-weight: 400;
 }
 
+.api-graph-node-filters-block {
+  background: #fff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.api-graph-node-filters {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.api-graph-node-filter {
+  align-items: center;
+  background: #fff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+}
+
+.api-graph-node-filter:hover {
+  background: #f1eaff;
+}
+
+.api-graph-node-filter--off {
+  background: #f1f0f3;
+  border-style: dashed;
+  opacity: 0.65;
+}
+
+.api-graph-node-filter--off .api-graph-legend__swatch {
+  filter: grayscale(0.6);
+  opacity: 0.5;
+}
+
 .api-search-details {
   background: #fff;
   border: 0.0625rem solid #321e4b;
