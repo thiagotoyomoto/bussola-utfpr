@@ -1,10 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ApiGraphView from './ApiGraphView'
 import KnowledgeAreaTreeSelect from './KnowledgeAreaTreeSelect'
 import MultiSelect from './MultiSelect'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
-import { API_NODE_LABELS_PT } from '../lib/apiGraph'
+import { API_NODE_LABELS_PT, buildProfessorDetails } from '../lib/apiGraph'
 import type { SearchGraphFilters } from '../lib/types'
+import { PAGE_PATHS } from '../routes'
 import { useKnowledgeAreas } from '../hooks/useKnowledgeAreas'
 import { useOrganizations } from '../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../hooks/useOrganizationalUnits'
@@ -121,6 +123,8 @@ export default function SearchGraphPanel() {
   const overLimit = draftUnitIds.length > MAX_REPEATABLE
   const canSearch = draftOrgId !== null && !overLimit
   const professorNodes = useMemo(() => nodes.filter((node) => node.type === 'professor'), [nodes])
+  const professorDetails = useMemo(() => buildProfessorDetails(nodes, edges), [nodes, edges])
+  const navigate = useNavigate()
 
   return (
     <section className="api-search-panel" aria-label="Busca e grafo da API">
@@ -378,21 +382,57 @@ export default function SearchGraphPanel() {
                     </p>
                   ) : (
                     <ul className="api-result-list">
-                      {professorNodes.map((node) => (
-                        <li key={node.id}>
-                          <article className="api-result-card" title={node.id}>
-                            <div className="api-result-card__header">
-                              <span className="api-result-card__type">
-                                {API_NODE_LABELS_PT[node.type] ?? node.type}
-                              </span>
-                            </div>
-                            <h3>{node.label || node.id}</h3>
-                            <p>
-                              <code>{node.id}</code>
-                            </p>
-                          </article>
-                        </li>
-                      ))}
+                      {professorNodes.map((node) => {
+                        const info = professorDetails.get(node.id)
+                        const units = info?.units ?? []
+                        const organizations = info?.organizations ?? []
+                        const themes = info?.themes ?? []
+                        const availability = info?.availability ?? null
+                        const placement = [...units, ...organizations].join(' · ')
+                        return (
+                          <li key={node.id}>
+                            <article
+                              className={`api-result-card${themes.length > 0 ? ' api-result-card--with-themes' : ''}`}
+                            >
+                              <div className="api-result-card__main">
+                                <div className="api-result-card__header">
+                                  <span className="api-result-card__type">
+                                    {API_NODE_LABELS_PT[node.type] ?? node.type}
+                                  </span>
+                                  <span
+                                    className={`api-result-card__availability api-result-card__availability--${availability ?? 'unknown'}`}
+                                  >
+                                    {availability === 'available'
+                                      ? 'Disponível para TCC'
+                                      : availability === 'unavailable'
+                                        ? 'Indisponível para TCC'
+                                        : 'Disponibilidade não informada'}
+                                  </span>
+                                </div>
+                                <h3>{node.label || node.id}</h3>
+                                {placement && <p className="api-result-card__meta">{placement}</p>}
+                                <button
+                                  type="button"
+                                  className="teacher-profile-link"
+                                  onClick={() => navigate(PAGE_PATHS['perfil-docente'])}
+                                >
+                                  Ver perfil
+                                </button>
+                              </div>
+                              {themes.length > 0 && (
+                                <div className="api-result-card__themes">
+                                  <h4>Temas de TCC</h4>
+                                  <ul>
+                                    {themes.map((theme) => (
+                                      <li key={theme.id}>{theme.label}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </article>
+                          </li>
+                        )
+                      })}
                     </ul>
                   )}
                 </section>

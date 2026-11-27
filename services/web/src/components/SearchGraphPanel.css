@@ -429,10 +429,29 @@
   padding: 1rem 1.25rem;
 }
 
+@media (min-width: 48rem) {
+  .api-result-card--with-themes {
+    gap: 1rem;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.api-result-card__main {
+  align-content: start;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.api-result-card__main .teacher-profile-link {
+  justify-self: start;
+}
+
 .api-result-card__header {
   align-items: center;
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   justify-content: space-between;
 }
 
@@ -446,6 +465,69 @@
   font-weight: 700;
   padding: 0.25rem 0.625rem;
   text-transform: uppercase;
+}
+
+.api-result-card__availability {
+  border: 0.0625rem solid currentColor;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.625rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.api-result-card__availability--available {
+  background: #e7f4e4;
+  color: #174b20;
+}
+
+.api-result-card__availability--unavailable {
+  background: #fce8e6;
+  color: #76211c;
+}
+
+.api-result-card__availability--unknown {
+  background: #fff3bd;
+  color: #5b4600;
+}
+
+.api-result-card__meta {
+  color: #4a4054;
+  font-size: 0.875rem;
+}
+
+.api-result-card__themes {
+  align-self: start;
+  border: 0.0625rem solid #ded5e9;
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+.api-result-card__themes h4 {
+  color: #321e4b;
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.api-result-card__themes ul {
+  display: grid;
+  gap: 0.375rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.api-result-card__themes li {
+  background: #f1eaff;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  padding: 0.375rem 0.625rem;
 }
 
 .api-result-card h3 {

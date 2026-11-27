@@ -179,3 +179,93 @@ export function professorIdsWithPublications(edges: GraphEdge[]): Set<string> {
   }
   return out
 }
+
+export interface ProfessorCardData {
+  units: string[]
+  organizations: string[]
+  themes: Array<{ id: string; label: string }>
+  availability: 'available' | 'unavailable' | null
+}
+
+/**
+ * Deriva os dados do card do docente a partir dos nós/arestas do grafo:
+ * lotação (`facultyMemberIn` -> unidade -> `organizationalUnitOf` -> organização),
+ * temas (`subject`) e disponibilidade (`hasAvailability`, rótulo `available`/`unavailable`).
+ */
+export function buildProfessorDetails(nodes: GraphNode[], edges: GraphEdge[]): Map<string, ProfessorCardData> {
+  const labelById = new Map<string, string>()
+  for (const node of nodes ?? []) labelById.set(node.id, node.label || node.id)
+
+  const unitIdsByProfessor = new Map<string, string[]>()
+  const orgIdByUnitId = new Map<string, string>()
+  const themeIdsByProfessor = new Map<string, string[]>()
+  const availabilityIdByProfessor = new Map<string, string>()
+
+  const pushUnique = (map: Map<string, string[]>, key: string, value: string) => {
+    const list = map.get(key)
+    if (list) {
+      if (!list.includes(value)) list.push(value)
+    } else {
+      map.set(key, [value])
+    }
+  }
+
+  for (const edge of edges ?? []) {
+    if (!edge || typeof edge.source !== 'string' || typeof edge.target !== 'string') continue
+    switch (edge.label) {
+      case 'facultyMemberIn':
+        pushUnique(unitIdsByProfessor, edge.source, edge.target)
+        break
+      case 'organizationalUnitOf':
+        if (!orgIdByUnitId.has(edge.source)) orgIdByUnitId.set(edge.source, edge.target)
+        break
+      case 'subject':
+        pushUnique(themeIdsByProfessor, edge.source, edge.target)
+        break
+      case 'hasAvailability':
+        if (!availabilityIdByProfessor.has(edge.source)) availabilityIdByProfessor.set(edge.source, edge.target)
+        break
+      default:
+        break
+    }
+  }
+
+  const details = new Map<string, ProfessorCardData>()
+  const collect = (professorId: string): ProfessorCardData => {
+    let data = details.get(professorId)
+    if (!data) {
+      data = { units: [], organizations: [], themes: [], availability: null }
+      details.set(professorId, data)
+    }
+    return data
+  }
+  const labelOf = (id: string) => labelById.get(id) ?? id
+
+  for (const [professorId, unitIds] of unitIdsByProfessor) {
+    const data = collect(professorId)
+    for (const unitId of unitIds) {
+      const unitLabel = labelOf(unitId)
+      if (!data.units.includes(unitLabel)) data.units.push(unitLabel)
+      const orgId = orgIdByUnitId.get(unitId)
+      if (orgId) {
+        const orgLabel = labelOf(orgId)
+        if (!data.organizations.includes(orgLabel)) data.organizations.push(orgLabel)
+      }
+    }
+  }
+  for (const [professorId, themeIds] of themeIdsByProfessor) {
+    const data = collect(professorId)
+    for (const themeId of themeIds) {
+      if (!data.themes.some((theme) => theme.id === themeId)) {
+        data.themes.push({ id: themeId, label: labelOf(themeId) })
+      }
+    }
+  }
+  for (const [professorId, availabilityId] of availabilityIdByProfessor) {
+    const status = labelById.get(availabilityId)
+    if (status === 'available' || status === 'unavailable') {
+      collect(professorId).availability = status
+    }
+  }
+  return details
+}
