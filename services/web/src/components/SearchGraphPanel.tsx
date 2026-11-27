@@ -274,9 +274,6 @@ export default function SearchGraphPanel() {
             value={draftProfessorName}
             onChange={(event) => setDraftProfessorName(event.target.value)}
           />
-          <p className="api-search-hint">
-            Filtra no servidor (nome do docente, sem acento/case sensitive).
-          </p>
         </div>
 
         <div className="api-search-field api-search-field--inline">
@@ -291,9 +288,6 @@ export default function SearchGraphPanel() {
             value={draftThemeTitle}
             onChange={(event) => setDraftThemeTitle(event.target.value)}
           />
-          <p className="api-search-hint">
-            Filtra no servidor (docentes com tema correspondente).
-          </p>
         </div>
 
         <div className="api-search-field api-search-field--inline">
@@ -308,9 +302,6 @@ export default function SearchGraphPanel() {
             value={draftPublicationTitle}
             onChange={(event) => setDraftPublicationTitle(event.target.value)}
           />
-          <p className="api-search-hint">
-            Filtra no servidor (docentes com publicação correspondente).
-          </p>
         </div>
 
         <div className="api-search-actions">
