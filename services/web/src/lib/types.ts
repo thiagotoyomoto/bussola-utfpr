@@ -117,4 +117,8 @@ export interface SearchGraphFilters {
   available: boolean | null
   /** Título da publicação (texto livre). Vazio = sem filtro. Enviado como `publication.title`. */
   publicationTitle: string
+  /** Nome do docente (texto livre). Vazio = sem filtro. Enviado como `professor.name`. */
+  professorName: string
+  /** Nome do tema (texto livre). Vazio = sem filtro. Enviado como `theme.name`. */
+  themeTitle: string
 }

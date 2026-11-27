@@ -16,6 +16,8 @@ const EMPTY_FILTERS: SearchGraphFilters = {
   organizationalUnitIds: [],
   available: null,
   publicationTitle: '',
+  professorName: '',
+  themeTitle: '',
 }
 
 const PAGE_SIZE = 100
@@ -84,14 +86,14 @@ export default function SearchGraphPanel() {
     }
     // Trocar filtro reseta para a página 1. O token garante que todo clique
     // em Buscar dispara uma requisição, mesmo sem mudança nos filtros.
-    // `draftProfessorName` e `draftThemeTitle` ainda não filtram: o endpoint
-    // não tem suporte, então ficam só como inputs (sem efeito na busca).
     setAppliedFilters({
       knowledgeAreaIds: [...draftKnowledgeIds],
       organizationIds: draftOrgId ? [draftOrgId] : [],
       organizationalUnitIds: [...draftUnitIds],
       available: draftAvailable,
       publicationTitle: draftPublicationTitle.trim(),
+      professorName: draftProfessorName.trim(),
+      themeTitle: draftThemeTitle.trim(),
     })
     setPage(1)
     setReloadToken((token) => token + 1)
@@ -273,7 +275,7 @@ export default function SearchGraphPanel() {
             onChange={(event) => setDraftProfessorName(event.target.value)}
           />
           <p className="api-search-hint">
-            Em breve: ainda sem suporte no endpoint, não filtra os resultados.
+            Filtra no servidor (nome do docente, sem acento/case sensitive).
           </p>
         </div>
 
@@ -290,7 +292,7 @@ export default function SearchGraphPanel() {
             onChange={(event) => setDraftThemeTitle(event.target.value)}
           />
           <p className="api-search-hint">
-            Em breve: ainda sem suporte no endpoint, não filtra os resultados.
+            Filtra no servidor (docentes com tema correspondente).
           </p>
         </div>
 

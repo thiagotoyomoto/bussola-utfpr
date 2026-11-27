@@ -154,11 +154,12 @@ export interface SearchGraphQuery {
  * Constrói a query de `/search/v1/graph` com `URLSearchParams.append()`
  * para chaves repetidas (`knowledge_area`, `organization`, `organizational_unit`).
  *
- * O filtro textual `publication.title` usa `set()` (não repetível, como
- * `available`): repetir no endpoint retorna 400. Já é suportado pelo
- * back-end (BM25 no Postgres + restrição no grafo).
+ * Os filtros textuais (`publication.title`, `professor.name`, `theme.name`)
+ * usam `set()` (não repetíveis, como `available`): repetir no endpoint
+ * retorna 400. `publication.title` e `theme.name` usam BM25 no Postgres;
+ * `professor.name` é full text básico no grafo (case insensitive, sem acento).
  *
- * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&publication.title=dados&page=1&page_size=20`
+ * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&publication.title=dados&professor.name=maria&theme.name=busca&page=1&page_size=20`
  */
 export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQuery): string {
   const params = new URLSearchParams()
@@ -168,6 +169,10 @@ export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQu
   if (filters.available !== null) params.append('available', String(filters.available))
   const publicationTitle = filters.publicationTitle.trim()
   if (publicationTitle) params.set('publication.title', publicationTitle)
+  const professorName = filters.professorName.trim()
+  if (professorName) params.set('professor.name', professorName)
+  const themeTitle = filters.themeTitle.trim()
+  if (themeTitle) params.set('theme.name', themeTitle)
   params.append('page', String(page))
   params.append('page_size', String(pageSize))
   return params.toString()
