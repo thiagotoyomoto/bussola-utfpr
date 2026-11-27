@@ -13,3 +13,9 @@ type Graph interface {
 type PublicationTitleStore interface {
 	MatchProfessors(ctx context.Context, title string) ([]PublicationTitleMatch, error)
 }
+
+// ThemeNameStore resolve o filtro textual theme.name nos professores
+// ranqueados por relevância BM25 sobre o título dos temas de TCC.
+type ThemeNameStore interface {
+	MatchProfessors(ctx context.Context, name string) ([]ThemeNameMatch, error)
+}

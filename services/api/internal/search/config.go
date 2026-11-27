@@ -25,6 +25,9 @@ const (
 
 	defaultPublicationTitleTimeout    = 3 * time.Second
 	defaultPublicationTitleMaxMatches = 200
+
+	defaultThemeNameTimeout    = 3 * time.Second
+	defaultThemeNameMaxMatches = 200
 )
 
 type Config struct {
@@ -42,6 +45,12 @@ type Config struct {
 	PublicationTitleTimeout    time.Duration `env:"SEARCH_PUBLICATION_TITLE_TIMEOUT"`
 	PublicationTitleMaxMatches int           `env:"SEARCH_PUBLICATION_TITLE_MAX_MATCHES"`
 
+	// ThemeNameTimeout limita a consulta BM25 de theme.name no Postgres e
+	// ThemeNameMaxMatches limita quantos professores entram no VALUES do
+	// SPARQL (mesma semântica do filtro de publicação).
+	ThemeNameTimeout    time.Duration `env:"SEARCH_THEME_NAME_TIMEOUT"`
+	ThemeNameMaxMatches int           `env:"SEARCH_THEME_NAME_MAX_MATCHES"`
+
 	AcademicTerm *uuid.UUID
 }
 
@@ -55,6 +64,8 @@ func DefaultConfig() Config {
 		PageSizeMax:                defaultPageSizeMax,
 		PublicationTitleTimeout:    defaultPublicationTitleTimeout,
 		PublicationTitleMaxMatches: defaultPublicationTitleMaxMatches,
+		ThemeNameTimeout:           defaultThemeNameTimeout,
+		ThemeNameMaxMatches:        defaultThemeNameMaxMatches,
 	}
 }
 
@@ -69,6 +80,9 @@ var envSchema = z.Struct(z.Shape{
 	"PublicationTitleTimeout": z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).
 		GTE(time.Duration(1), z.Message("SEARCH_PUBLICATION_TITLE_TIMEOUT deve ser maior que zero")),
 	"PublicationTitleMaxMatches": z.Int().GTE(1, z.Message("SEARCH_PUBLICATION_TITLE_MAX_MATCHES deve ser maior ou igual a 1")),
+	"ThemeNameTimeout": z.IntLike[time.Duration](z.WithCoercer(durationCoercer)).
+		GTE(time.Duration(1), z.Message("SEARCH_THEME_NAME_TIMEOUT deve ser maior que zero")),
+	"ThemeNameMaxMatches": z.Int().GTE(1, z.Message("SEARCH_THEME_NAME_MAX_MATCHES deve ser maior ou igual a 1")),
 })
 
 func ConfigFromEnv() (Config, error) {
@@ -110,6 +124,12 @@ func (c Config) Validate() error {
 	}
 	if c.PublicationTitleMaxMatches < 1 {
 		return errors.New("SEARCH_PUBLICATION_TITLE_MAX_MATCHES deve ser maior ou igual a 1")
+	}
+	if c.ThemeNameTimeout <= 0 {
+		return errors.New("SEARCH_THEME_NAME_TIMEOUT deve ser maior que zero")
+	}
+	if c.ThemeNameMaxMatches < 1 {
+		return errors.New("SEARCH_THEME_NAME_MAX_MATCHES deve ser maior ou igual a 1")
 	}
 	if err := validateGraphIRI(c.Graph); err != nil {
 		return fmt.Errorf("SEARCH_GRAPH inválido: %w", err)

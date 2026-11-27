@@ -21,6 +21,8 @@ var nonRepeatableParams = []string{
 	"page",
 	"page_size",
 	"publication.title",
+	"professor.name",
+	"theme.name",
 }
 
 type Service interface {
@@ -142,6 +144,8 @@ func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 		Organizations:       append([]string(nil), query["organization"]...),
 		OrganizationalUnits: append([]string(nil), query["organizational_unit"]...),
 		PublicationTitle:    query.Get("publication.title"),
+		ProfessorName:       query.Get("professor.name"),
+		ThemeName:           query.Get("theme.name"),
 		Page:                valueOrDefault(query, "page", "1"),
 		PageSize:            valueOrDefault(query, "page_size", strconv.Itoa(h.defaultPageSize)),
 	}, nil

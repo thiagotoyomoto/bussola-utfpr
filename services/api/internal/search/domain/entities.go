@@ -19,6 +19,21 @@ type Filters struct {
 	// título, ordenados pela relevância BM25 resolvida no Postgres. Vazio com
 	// PublicationTitle preenchido significa que nenhum professor teve match.
 	PublicationProfessors []PublicationTitleMatch
+
+	// ProfessorName é o texto livre do filtro professor.name, já
+	// normalizado (trim). Vazio significa sem filtro. A filtragem é feita
+	// no grafo (sem BM25): full text básico por tokens, case insensitive
+	// e ignorando acentos via nome normalizado.
+	ProfessorName string
+
+	// ThemeName é o texto livre do filtro theme.name, já normalizado
+	// (trim). Vazio significa sem filtro textual.
+	ThemeName string
+
+	// ThemeProfessors restringe a busca aos professores com match no nome
+	// do tema, ordenados pela relevância BM25 resolvida no Postgres. Vazio
+	// com ThemeName preenchido significa que nenhum professor teve match.
+	ThemeProfessors []ThemeNameMatch
 }
 
 // PublicationTitleMatch é um professor que teve match no título de ao menos
@@ -33,6 +48,19 @@ type PublicationTitleMatch struct {
 	Score          float64
 	Rank           int
 	PublicationIDs []uuid.UUID
+}
+
+// ThemeNameMatch é um professor que teve match no nome de ao menos um tema
+// de TCC. Segue o mesmo contrato de PublicationTitleMatch: Score é o BM25
+// negativo (menor = mais relevante), Rank agrupa empates para desempate por
+// nome no grafo e ThemeIDs são os temas com match usados para filtrar o
+// `themes[]` da resposta; vazio mantém o comportamento antigo (sem filtro
+// por tema) para compatibilidade com fakes.
+type ThemeNameMatch struct {
+	ProfessorID uuid.UUID
+	Score       float64
+	Rank        int
+	ThemeIDs    []uuid.UUID
 }
 
 type Page struct {

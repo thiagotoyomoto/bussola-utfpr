@@ -5,10 +5,13 @@ materializada `urn:bussola:search` no Fuseki e expõe `GET /search/v1` via
 subrouters chi (`/search` -> `/v1`) no roteador compartilhado
 (`internal/httpapi`).
 
-O filtro textual `publication.title` é a única exceção: o módulo faz uma
-leitura no Postgres (`lattes.professor_publication`) para ranquear professores
-por BM25 (`pg_textsearch`) e usa os IDs resultantes como restrição no grafo.
-Sem esse parâmetro, a busca continua exclusivamente pelo grafo.
+O filtros textuais `publication.title` e `theme.name` são as exceções: o
+módulo faz leituras no Postgres para ranquear professores por BM25
+(`pg_textsearch` — `lattes.professor_publication` e
+`registry.professor_tcc_themes`, respectivamente) e usa os IDs resultantes
+como restrição no grafo. `professor.name` é filtrado direto no grafo, sem
+BM25 (full text básico por tokens sobre o nome normalizado). Sem
+`publication.title`/`theme.name`, a busca continua exclusivamente pelo grafo.
 
 O módulo segue a arquitetura modular do serviço:
 
@@ -16,9 +19,9 @@ O módulo segue a arquitetura modular do serviço:
 search.go              # composição: Module, New, Mount, Routes (chi)
 config.go              # Config, DefaultConfig, ConfigFromEnv, Validate
 domain/
-  entities.go          # Filters, Professor, Publication, Organization, KnowledgeArea, Page, Result
+  entities.go          # Filters, Professor, Publication, Theme, Organization, KnowledgeArea, Page, Result
   errors.go            # ErrInvalidInput, ErrUnavailable, ErrTimeout
-  ports.go             # Graph e PublicationTitleStore (interfaces de consulta)
+  ports.go             # Graph, PublicationTitleStore e ThemeNameStore (interfaces de consulta)
 app/
   service.go           # validação e orquestração das portas (normalização em internal/graph_events)
 graph/
@@ -28,13 +31,15 @@ graph/
   integration_test.go  # teste opcional contra Fuseki real (TEST_FUSEKI_URL)
 postgres/
   store.go             # leitura BM25 de lattes.professor_publication (filtro publication.title)
+  theme_store.go       # leitura BM25 de registry.professor_tcc_themes (filtro theme.name)
 transport/
   handler.go           # GET /search/v1/list e GET /search/v1/graph
 ```
 
 O módulo não importa `registry` ou `lattes` e não acessa as demais tabelas do
-domínio: lê apenas `lattes.professor_publication`, via pool compartilhado
-injetado em `New`, e mantém a busca de professores no grafo.
+domínio: lê apenas `lattes.professor_publication` (filtro `publication.title`)
+e `registry.professor_tcc_themes` (filtro `theme.name`), via pool
+compartilhado injetado em `New`, e mantém a busca de professores no grafo.
 
 ## Rotas
 
@@ -58,6 +63,8 @@ semântica de filtros/paginação; muda só o formato de `data`.
 | `organization` | UUID | sim | não | Organização raiz; valores repetidos são combinados com **OR** e cada organização inclui todas as unidades descendentes. Máximo de 20 valores. |
 | `organizational_unit` | UUID | sim | não | Unidade organizacional; valores repetidos são combinados com **OR** e cada unidade inclui suas descendentes. Máximo de 20 valores. |
 | `publication.title` | texto | não | não | Texto aberto buscado no título das publicações do professor (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `publications[]` de cada docente traz só as publicações com match; docentes sem nenhuma publicação com match são excluídos. |
+| `professor.name` | texto | não | não | Nome do docente (sem BM25): full text básico por tokens, case insensitive e ignorando acentos (mesma normalização do `bussola:normalizedName`). Máximo de 200 caracteres; espaços nas pontas são ignorados. Cada termo precisa aparecer no nome (`AND` de `CONTAINS` sobre o nome normalizado). Ausente ou vazio não filtra. |
+| `theme.name` | texto | não | não | Texto aberto buscado no título dos temas de TCC (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `themes[]` de cada docente traz só os temas com match; docentes sem nenhum tema com match são excluídos. |
 | `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
 | `page_size` | inteiro | não | não | Itens por página, entre `1` e `SEARCH_PAGE_SIZE_MAX`. Default: `20`. |
 
@@ -76,15 +83,23 @@ Regras de combinação e validação:
   devolve os IDs das publicações com match (`score < 0`) e o serviço filtra o
   `publications[]` do grafo por esses IDs, excluindo docentes que ficarem sem
   nenhuma publicação.
-- Com `publication.title`, a ordenação passa a ser por relevância BM25 e o
-  desempate é o mesmo da ordenação padrão (nome normalizado, depois IRI). A
-  paginação e o `metadata.total` refletem o conjunto já filtrado e ordenado.
+- Com `publication.title` ou `theme.name`, a ordenação passa a ser por
+  relevância BM25 e o desempate é o mesmo da ordenação padrão (nome
+  normalizado, depois IRI). Com os dois ativos, `publication.title` ordena
+  antes de `theme.name`. A paginação e o `metadata.total` refletem o conjunto
+  já filtrado e ordenado. `professor.name` mantém a ordenação padrão (nome
+  normalizado), sem rank BM25.
+- `theme.name` é texto livre (não precisa ser UUID) e é combinado em **AND**
+  com os demais filtros, com a mesma semântica de match/filtragem do
+  `publication.title`, mas sobre `registry.professor_tcc_themes(title)`.
 - Parâmetros não repetíveis (`available`, `page`, `page_size`,
-  `publication.title`) rejeitam repetição com `400`.
+  `publication.title`, `professor.name`, `theme.name`) rejeitam repetição
+  com `400`.
 - Parâmetros desconhecidos são ignorados nesta versão.
 - `page` deve ser `>= 1`; `page_size` deve estar entre `1` e
-  `SEARCH_PAGE_SIZE_MAX`; `publication.title` deve ter no máximo 200
-  caracteres. Valores fora da faixa retornam `400`.
+  `SEARCH_PAGE_SIZE_MAX`; `publication.title`, `professor.name` e
+  `theme.name` devem ter no máximo 200 caracteres. Valores fora da faixa
+  retornam `400`.
 
 ### Resposta `/list` (e `/` alias)
 
@@ -288,6 +303,14 @@ curl --get 'http://localhost:8080/search/v1' \
 # Grafo com nós publication e arestas hasPublication
 curl --get 'http://localhost:8080/search/v1/graph' \
   --data-urlencode 'publication.title=dados abertos'
+
+# Nome do docente (sem BM25, case insensitive, ignora acentos)
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'professor.name=Maria Silva'
+
+# Nome do tema (BM25, ordem por relevância)
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'theme.name=busca semantica'
 ```
 
 ## Configuração
@@ -304,6 +327,8 @@ curl --get 'http://localhost:8080/search/v1/graph' \
 | `SEARCH_ACADEMIC_TERM` | vazio | não |
 | `SEARCH_PUBLICATION_TITLE_TIMEOUT` | `3s` | não |
 | `SEARCH_PUBLICATION_TITLE_MAX_MATCHES` | `200` | não |
+| `SEARCH_THEME_NAME_TIMEOUT` | `3s` | não |
+| `SEARCH_THEME_NAME_MAX_MATCHES` | `200` | não |
 
 `ConfigFromEnv` falha no boot apenas para configuração estruturalmente
 inválida: URL inválida, timeout `<= 0`, paginação fora da faixa, grafo fora do
@@ -320,6 +345,12 @@ usado.
 restrição `VALUES` do SPARQL; se houver mais matches, os mais relevantes são
 mantidos. O índice e a extensão são criados pela migração `0009` do módulo
 `lattes` (ver `docker/postgres/README.md`).
+
+`SEARCH_THEME_NAME_TIMEOUT` e `SEARCH_THEME_NAME_MAX_MATCHES` têm a mesma
+semântica para `theme.name`. O índice BM25 é criado pela migração `0018` do
+módulo `registry` (`professor_tcc_themes_title_bm25_idx`). Sem o índice ou sem
+pool, `theme.name` responde `503`, como `publication.title`; `professor.name`
+não usa o Postgres e continua funcionando.
 
 `FUSEKI_SERVICE_PASSWORD` é reaproveitada do container Fuseki para não manter o
 mesmo segredo em duas variáveis. O `.env.example` traz um valor de exemplo

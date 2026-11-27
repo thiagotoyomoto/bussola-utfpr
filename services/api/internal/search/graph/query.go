@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"br.edu.utfpr.bussola/api/internal/graph_events"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
@@ -186,10 +187,20 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 	}
 
 	order := "ORDER BY ?sortName ?professor"
-	if len(filters.PublicationProfessors) > 0 {
+	if len(filters.PublicationProfessors) > 0 || len(filters.ThemeProfessors) > 0 {
 		// Relevância BM25 primeiro; empates no score compartilham o mesmo
 		// rank e são desempatados por nome, como na ordenação default.
-		order = "ORDER BY ?publicationRank ?sortName ?professor"
+		// Com os dois filtros textuais ativos, a publicação ordena antes
+		// do tema para manter a ordem determinística.
+		parts := []string{"ORDER BY"}
+		if len(filters.PublicationProfessors) > 0 {
+			parts = append(parts, "?publicationRank")
+		}
+		if len(filters.ThemeProfessors) > 0 {
+			parts = append(parts, "?themeRank")
+		}
+		parts = append(parts, "?sortName", "?professor")
+		order = strings.Join(parts, " ")
 	}
 	suffix := fmt.Sprintf("%s\nLIMIT %d\nOFFSET %d", order, limit, offset)
 	return b.filteredQuery(
@@ -459,6 +470,16 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 		blocks = append(blocks, "VALUES ?professor { }")
 	}
 
+	if len(filters.ThemeProfessors) > 0 {
+		blocks = append(blocks, themeProfessorsBlock(filters.ThemeProfessors))
+	} else if filters.ThemeName != "" {
+		blocks = append(blocks, "VALUES ?professor { }")
+	}
+
+	if strings.TrimSpace(filters.ProfessorName) != "" {
+		blocks = append(blocks, professorNameBlock(filters.ProfessorName))
+	}
+
 	if len(filters.KnowledgeAreas) > 0 {
 		var areas strings.Builder
 		areas.WriteString("VALUES ?selectedArea {\n")
@@ -532,6 +553,56 @@ func publicationProfessorsBlock(matches []domain.PublicationTitleMatch) string {
 	}
 	builder.WriteString("}")
 	return builder.String()
+}
+
+// themeProfessorsBlock restringe ?professor aos docentes com match no nome
+// do tema, com o rank BM25 usado pelo ORDER BY. Mesma semântica do bloco de
+// publicações: empates no score compartilham o rank.
+func themeProfessorsBlock(matches []domain.ThemeNameMatch) string {
+	var builder strings.Builder
+	builder.WriteString("VALUES (?professor ?themeRank) {\n")
+	for _, match := range matches {
+		builder.WriteString("    (<")
+		builder.WriteString(entityIRI(entityProfessor, match.ProfessorID))
+		builder.WriteString("> ")
+		builder.WriteString(strconv.Itoa(match.Rank))
+		builder.WriteString(")\n")
+	}
+	builder.WriteString("}")
+	return builder.String()
+}
+
+// professorNameBlock filtra pelo nome do docente sem BM25: full text básico
+// por tokens, case insensitive e ignorando acentos. O input é normalizado
+// com a mesma regra do bussola:normalizedName (minúsculas, sem acentos,
+// espaços colapsados) e cada token precisa aparecer em ?sortName
+// (LCASE de normalizedName com fallback para foaf:name). Tokens AND garantem
+// que "maria silva" encontre "Maria Conceição Silva".
+func professorNameBlock(name string) string {
+	normalized := graph_events.NormalizePersonName(name)
+	tokens := strings.Fields(normalized)
+	if len(tokens) == 0 {
+		return "VALUES ?professor { }"
+	}
+	lines := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		lines = append(lines,
+			`FILTER(CONTAINS(?sortName, "`+sparqlEscape(token)+`"))`,
+		)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// sparqlEscape escapa literais de string SPARQL delimitados por aspas
+// duplas (barra, aspas, quebras de linha e carriage return).
+func sparqlEscape(value string) string {
+	replacer := strings.NewReplacer(
+		`\`, `\\`,
+		`"`, `\"`,
+		"\n", `\n`,
+		"\r", `\r`,
+	)
+	return replacer.Replace(value)
 }
 
 func availableTrueBlock(terms []uuid.UUID) string {

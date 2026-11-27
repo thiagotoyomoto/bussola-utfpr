@@ -21,6 +21,8 @@ const (
 	maxOrganizationalUnits = 20
 
 	maxPublicationTitleLength = 200
+	maxProfessorNameLength    = 200
+	maxThemeNameLength        = 200
 )
 
 type Config struct {
@@ -30,6 +32,10 @@ type Config struct {
 	// PublicationTitles resolve publication.title em professores ranqueados
 	// por BM25. Obrigatório apenas quando o filtro é usado.
 	PublicationTitles domain.PublicationTitleStore
+
+	// ThemeNames resolve theme.name em professores ranqueados por BM25.
+	// Obrigatório apenas quando o filtro é usado.
+	ThemeNames domain.ThemeNameStore
 }
 
 type SearchInput struct {
@@ -38,6 +44,8 @@ type SearchInput struct {
 	Organizations       []string
 	OrganizationalUnits []string
 	PublicationTitle    string
+	ProfessorName       string
+	ThemeName           string
 	Page                string
 	PageSize            string
 }
@@ -45,6 +53,7 @@ type SearchInput struct {
 type Service struct {
 	graph             domain.Graph
 	publicationTitles domain.PublicationTitleStore
+	themeNames        domain.ThemeNameStore
 	pageSizeDefault   int
 	pageSizeMax       int
 }
@@ -66,6 +75,7 @@ func NewService(graph domain.Graph, cfg Config) *Service {
 	return &Service{
 		graph:             graph,
 		publicationTitles: cfg.PublicationTitles,
+		themeNames:        cfg.ThemeNames,
 		pageSizeDefault:   pageSize,
 		pageSizeMax:       max,
 	}
@@ -77,7 +87,7 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 		return domain.Result{}, err
 	}
 
-	filters, empty, err := s.resolvePublicationTitle(ctx, filters)
+	filters, empty, err := s.resolveTextFilters(ctx, filters)
 	if err != nil {
 		return domain.Result{}, err
 	}
@@ -90,6 +100,7 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 		return domain.Result{}, err
 	}
 	result = filterMatchedPublications(filters, result)
+	result = filterMatchedThemes(filters, result)
 	if result.Items == nil {
 		result.Items = []domain.Professor{}
 	}
@@ -102,12 +113,12 @@ func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Re
 		return domain.Result{}, err
 	}
 
-	filters, empty, err := s.resolvePublicationTitle(ctx, filters)
+	filters, empty, err := s.resolveTextFilters(ctx, filters)
 	if err != nil {
 		return domain.Result{}, err
 	}
 	if empty {
-		// Sem professores com match no título, mas os filtros de entidade
+		// Sem professores com match no texto, mas os filtros de entidade
 		// continuam aparecendo no grafo como antes.
 		result := domain.Result{Items: []domain.Professor{}, Total: 0}
 		if hasEntityFilters(filters) {
@@ -125,6 +136,7 @@ func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Re
 		return domain.Result{}, err
 	}
 	result = filterMatchedPublications(filters, result)
+	result = filterMatchedThemes(filters, result)
 	if result.Items == nil {
 		result.Items = []domain.Professor{}
 	}
@@ -198,6 +210,34 @@ func hasEntityFilters(filters domain.Filters) bool {
 		len(filters.OrganizationalUnits) > 0
 }
 
+// resolveTextFilters troca publication.title e theme.name pelos professores
+// ranqueados por BM25. Sem os filtros devolve os filtros originais; com
+// filtro e nenhum match sinaliza empty para a busca retornar vazio sem
+// consultar o grafo. professor.name não precisa de resolução: é filtrado
+// direto no grafo (sem BM25).
+func (s *Service) resolveTextFilters(ctx context.Context, filters domain.Filters) (domain.Filters, bool, error) {
+	var err error
+	var empty bool
+
+	filters, empty, err = s.resolvePublicationTitle(ctx, filters)
+	if err != nil {
+		return domain.Filters{}, false, err
+	}
+	if empty {
+		return filters, true, nil
+	}
+
+	filters, empty, err = s.resolveThemeName(ctx, filters)
+	if err != nil {
+		return domain.Filters{}, false, err
+	}
+	if empty {
+		return filters, true, nil
+	}
+
+	return filters, false, nil
+}
+
 // resolvePublicationTitle troca o texto de publication.title pelos
 // professores ranqueados por BM25. Sem o filtro devolve os filtros originais;
 // com filtro e nenhum match sinaliza empty para a busca retornar vazio sem
@@ -225,14 +265,105 @@ func (s *Service) resolvePublicationTitle(ctx context.Context, filters domain.Fi
 	return filters, false, nil
 }
 
+// resolveThemeName troca o texto de theme.name pelos professores ranqueados
+// por BM25 sobre o título dos temas. Sem o filtro devolve os filtros
+// originais; com filtro e nenhum match sinaliza empty.
+func (s *Service) resolveThemeName(ctx context.Context, filters domain.Filters) (domain.Filters, bool, error) {
+	if filters.ThemeName == "" {
+		return filters, false, nil
+	}
+	if s.themeNames == nil {
+		return domain.Filters{}, false, fmt.Errorf(
+			"%w: filtro theme.name indisponível",
+			domain.ErrUnavailable,
+		)
+	}
+
+	matches, err := s.themeNames.MatchProfessors(ctx, filters.ThemeName)
+	if err != nil {
+		return domain.Filters{}, false, err
+	}
+	if len(matches) == 0 {
+		return filters, true, nil
+	}
+
+	filters.ThemeProfessors = matches
+	return filters, false, nil
+}
+
+// filterMatchedThemes mantém apenas os temas com match BM25 (IDs resolvidos
+// no Postgres). Temas sem match são descartados e professores que ficarem
+// sem nenhum tema são excluídos do resultado. Sem filtro textual devolve o
+// resultado intacto. Quando o store não informa ThemeIDs (fakes antigos),
+// mantém o comportamento anterior sem filtrar. O Total é decrementado pelos
+// professores excluídos na página (melhor esforço para deriva
+// Postgres/grafo; em sincronia nenhum professor é excluído).
+func filterMatchedThemes(filters domain.Filters, result domain.Result) domain.Result {
+	if filters.ThemeName == "" || len(filters.ThemeProfessors) == 0 {
+		return result
+	}
+	allowed := make(map[uuid.UUID]map[uuid.UUID]struct{}, len(filters.ThemeProfessors))
+	hasIDs := false
+	for _, match := range filters.ThemeProfessors {
+		if len(match.ThemeIDs) == 0 {
+			continue
+		}
+		hasIDs = true
+		set := make(map[uuid.UUID]struct{}, len(match.ThemeIDs))
+		for _, id := range match.ThemeIDs {
+			set[id] = struct{}{}
+		}
+		allowed[match.ProfessorID] = set
+	}
+	if !hasIDs {
+		return result
+	}
+	filtered := make([]domain.Professor, 0, len(result.Items))
+	for _, professor := range result.Items {
+		set, ok := allowed[professor.ID]
+		if !ok {
+			continue
+		}
+		kept := make([]domain.Theme, 0, len(professor.Themes))
+		for _, theme := range professor.Themes {
+			if _, ok := set[theme.ID]; ok {
+				kept = append(kept, theme)
+			}
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		professor.Themes = kept
+		filtered = append(filtered, professor)
+	}
+	dropped := len(result.Items) - len(filtered)
+	result.Items = filtered
+	if dropped > 0 && result.Total >= dropped {
+		result.Total -= dropped
+	}
+	return result
+}
+
 func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) {
 	filters := domain.Filters{}
 
-	publicationTitle, err := parsePublicationTitle(input.PublicationTitle)
+	publicationTitle, err := parseTextFilter("publication.title", input.PublicationTitle, maxPublicationTitleLength)
 	if err != nil {
 		return domain.Filters{}, domain.Page{}, err
 	}
 	filters.PublicationTitle = publicationTitle
+
+	professorName, err := parseTextFilter("professor.name", input.ProfessorName, maxProfessorNameLength)
+	if err != nil {
+		return domain.Filters{}, domain.Page{}, err
+	}
+	filters.ProfessorName = professorName
+
+	themeName, err := parseTextFilter("theme.name", input.ThemeName, maxThemeNameLength)
+	if err != nil {
+		return domain.Filters{}, domain.Page{}, err
+	}
+	filters.ThemeName = themeName
 
 	if len(input.KnowledgeAreas) > maxKnowledgeAreas {
 		return domain.Filters{}, domain.Page{}, fmt.Errorf(
@@ -308,14 +439,18 @@ func parseUUID(field, raw string) (uuid.UUID, error) {
 }
 
 func parsePublicationTitle(raw string) (string, error) {
+	return parseTextFilter("publication.title", raw, maxPublicationTitleLength)
+}
+
+func parseTextFilter(field, raw string, max int) (string, error) {
 	title := strings.TrimSpace(raw)
 	if title == "" {
 		return "", nil
 	}
-	if utf8.RuneCountInString(title) > maxPublicationTitleLength {
+	if utf8.RuneCountInString(title) > max {
 		return "", fmt.Errorf(
-			"%w: publication.title aceita no máximo %d caracteres",
-			domain.ErrInvalidInput, maxPublicationTitleLength,
+			"%w: %s aceita no máximo %d caracteres",
+			domain.ErrInvalidInput, field, max,
 		)
 	}
 	return title, nil

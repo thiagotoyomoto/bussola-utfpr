@@ -17,10 +17,11 @@ type Module struct {
 	handler *transport.Handler
 }
 
-// New compõe o módulo. O pool é usado apenas pelo filtro publication.title
-// (consulta BM25); sem o parâmetro a busca continua exclusivamente no grafo.
-// Um pool nil é aceito para manter o módulo utilizável sem Postgres (o filtro
-// responde 503 quando usado).
+// New compõe o módulo. O pool é usado apenas pelos filtros textuais BM25
+// (publication.title e theme.name); sem os parâmetros a busca continua
+// exclusivamente no grafo. Um pool nil é aceito para manter o módulo
+// utilizável sem Postgres (os filtros respondem 503 quando usados).
+// professor.name não usa o Postgres: é filtrado direto no grafo (sem BM25).
 func New(cfg Config, pool *pgxpool.Pool) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("search: configuração inválida: %w", err)
@@ -41,6 +42,7 @@ func New(cfg Config, pool *pgxpool.Pool) (*Module, error) {
 	}
 
 	var publicationTitles domain.PublicationTitleStore
+	var themeNames domain.ThemeNameStore
 	if pool != nil {
 		store, err := searchpostgres.NewPublicationTitleStore(pool, searchpostgres.Config{
 			Timeout:    cfg.PublicationTitleTimeout,
@@ -50,12 +52,22 @@ func New(cfg Config, pool *pgxpool.Pool) (*Module, error) {
 			return nil, fmt.Errorf("search: store de publicações inválido: %w", err)
 		}
 		publicationTitles = store
+
+		themeStore, err := searchpostgres.NewThemeNameStore(pool, searchpostgres.Config{
+			Timeout:    cfg.ThemeNameTimeout,
+			MaxMatches: cfg.ThemeNameMaxMatches,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("search: store de temas inválido: %w", err)
+		}
+		themeNames = themeStore
 	}
 
 	service := app.NewService(fuseki, app.Config{
 		PageSizeDefault:   cfg.PageSizeDefault,
 		PageSizeMax:       cfg.PageSizeMax,
 		PublicationTitles: publicationTitles,
+		ThemeNames:        themeNames,
 	})
 
 	return &Module{
