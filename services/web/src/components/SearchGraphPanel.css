@@ -487,6 +487,15 @@
     gap: 1rem;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
+
+  .api-result-card--with-areas {
+    gap: 1rem;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .api-result-card--with-themes.api-result-card--with-areas {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
+  }
 }
 
 .api-result-card__main {
@@ -561,13 +570,25 @@
   padding: 0.75rem;
 }
 
-.api-result-card__themes h4 {
+.api-result-card__areas {
+  align-self: start;
+  border: 0.0625rem solid #ded5e9;
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+.api-result-card__themes h4,
+.api-result-card__areas h4 {
   color: #321e4b;
   font-size: 0.8125rem;
   margin: 0;
 }
 
-.api-result-card__themes ul {
+.api-result-card__themes ul,
+.api-result-card__areas ul {
   display: grid;
   gap: 0.375rem;
   list-style: none;
@@ -575,7 +596,8 @@
   padding: 0;
 }
 
-.api-result-card__themes li {
+.api-result-card__themes li,
+.api-result-card__areas li {
   background: #f1eaff;
   border-radius: 0.375rem;
   font-size: 0.875rem;

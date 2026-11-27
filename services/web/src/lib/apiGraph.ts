@@ -217,13 +217,15 @@ export interface ProfessorCardData {
   units: string[]
   organizations: string[]
   themes: Array<{ id: string; label: string }>
+  knowledgeAreas: Array<{ id: string; label: string }>
   availability: 'available' | 'unavailable' | null
 }
 
 /**
  * Deriva os dados do card do docente a partir dos nós/arestas do grafo:
  * lotação (`facultyMemberIn` -> unidade -> `organizationalUnitOf` -> organização),
- * temas (`subject`) e disponibilidade (`hasAvailability`, rótulo `available`/`unavailable`).
+ * temas (`subject`), áreas (`hasKnowledgeArea`) e disponibilidade
+ * (`hasAvailability`, rótulo `available`/`unavailable`).
  */
 export function buildProfessorDetails(nodes: GraphNode[], edges: GraphEdge[]): Map<string, ProfessorCardData> {
   const labelById = new Map<string, string>()
@@ -232,6 +234,7 @@ export function buildProfessorDetails(nodes: GraphNode[], edges: GraphEdge[]): M
   const unitIdsByProfessor = new Map<string, string[]>()
   const orgIdByUnitId = new Map<string, string>()
   const themeIdsByProfessor = new Map<string, string[]>()
+  const areaIdsByProfessor = new Map<string, string[]>()
   const availabilityIdByProfessor = new Map<string, string>()
 
   const pushUnique = (map: Map<string, string[]>, key: string, value: string) => {
@@ -255,6 +258,9 @@ export function buildProfessorDetails(nodes: GraphNode[], edges: GraphEdge[]): M
       case 'subject':
         pushUnique(themeIdsByProfessor, edge.source, edge.target)
         break
+      case 'hasKnowledgeArea':
+        pushUnique(areaIdsByProfessor, edge.source, edge.target)
+        break
       case 'hasAvailability':
         if (!availabilityIdByProfessor.has(edge.source)) availabilityIdByProfessor.set(edge.source, edge.target)
         break
@@ -267,7 +273,7 @@ export function buildProfessorDetails(nodes: GraphNode[], edges: GraphEdge[]): M
   const collect = (professorId: string): ProfessorCardData => {
     let data = details.get(professorId)
     if (!data) {
-      data = { units: [], organizations: [], themes: [], availability: null }
+      data = { units: [], organizations: [], themes: [], knowledgeAreas: [], availability: null }
       details.set(professorId, data)
     }
     return data
@@ -291,6 +297,14 @@ export function buildProfessorDetails(nodes: GraphNode[], edges: GraphEdge[]): M
     for (const themeId of themeIds) {
       if (!data.themes.some((theme) => theme.id === themeId)) {
         data.themes.push({ id: themeId, label: labelOf(themeId) })
+      }
+    }
+  }
+  for (const [professorId, areaIds] of areaIdsByProfessor) {
+    const data = collect(professorId)
+    for (const areaId of areaIds) {
+      if (!data.knowledgeAreas.some((area) => area.id === areaId)) {
+        data.knowledgeAreas.push({ id: areaId, label: labelOf(areaId) })
       }
     }
   }

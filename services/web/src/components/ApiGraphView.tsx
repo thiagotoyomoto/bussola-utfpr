@@ -46,6 +46,9 @@ export default function ApiGraphView({
   const [expandedThemes, setExpandedThemes] = useState<Set<string>>(() => new Set())
   /** Publicações expandidas por docente (`hasPublication`). Começa vazio: ocultas. */
   const [expandedPublications, setExpandedPublications] = useState<Set<string>>(() => new Set())
+  /** Rótulos das arestas só a partir de um nível de zoom (evita poluição). */
+  const [showEdgeLabels, setShowEdgeLabels] = useState(false)
+  const initialViewScaleRef = useRef<number | null>(null)
 
   // Nova busca => limpa seleção e recolhe tudo de novo (ajuste em fase de
   // render, mesmo padrão de `useSearchGraph`: evita `setState` síncrono dentro de efeito).
@@ -55,6 +58,7 @@ export default function ApiGraphView({
     setSelectedProfessorId(null)
     setExpandedThemes(new Set())
     setExpandedPublications(new Set())
+    setShowEdgeLabels(false)
   }
 
   const toggleNodeType = useCallback((type: GraphNodeType) => {
@@ -157,7 +161,21 @@ export default function ApiGraphView({
   useEffect(() => {
     if (prevSafeRef.current.nodes !== safeNodes || prevSafeRef.current.edges !== safeEdges) {
       prevSafeRef.current = { nodes: safeNodes, edges: safeEdges }
-      graphRef.current?.fitNodesInView(undefined, { animated: false })
+      initialViewScaleRef.current = null
+      const refit = async () => {
+        await graphRef.current?.fitNodesInView(undefined, { animated: false })
+        const controls = graphRef.current?.getControls() as unknown as {
+          distance: number
+          camera: { zoom?: number }
+        } | null
+        const zoom = controls?.camera?.zoom || 1
+        const viewScale = (controls?.distance ?? 0) / zoom
+        if (viewScale > 0) {
+          initialViewScaleRef.current = viewScale
+          setShowEdgeLabels(false)
+        }
+      }
+      void refit()
     }
   }, [safeNodes, safeEdges])
   const selections = useMemo(
@@ -207,7 +225,48 @@ export default function ApiGraphView({
 
   const handleGraphReady = useCallback((graph: GraphCanvasRef | null) => {
     graphRef.current = graph
+    if (graph) {
+      const controls = graph.getControls() as unknown as {
+        distance: number
+        camera: { zoom?: number }
+      } | null
+      const zoom = controls?.camera?.zoom || 1
+      const viewScale = (controls?.distance ?? 0) / zoom
+      if (viewScale > 0) {
+        initialViewScaleRef.current = viewScale
+        setShowEdgeLabels(false)
+      }
+    } else {
+      initialViewScaleRef.current = null
+    }
   }, [])
+
+  // Rótulos das arestas a partir de um nível de zoom: monitora a câmera e
+  // alterna `labelType` entre `nodes` (sem rótulos de aresta) e `all`.
+  // Histerese (0.85/0.95 do enquadramento inicial) evita pisca-pisca no limite.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const controls = graphRef.current?.getControls() as unknown as {
+        distance: number
+        camera: { zoom?: number }
+      } | null
+      const zoom = controls?.camera?.zoom || 1
+      const distance = controls?.distance ?? 0
+      if (!distance || distance <= 0) return
+      const viewScale = distance / zoom
+      if (initialViewScaleRef.current == null) {
+        initialViewScaleRef.current = viewScale
+        return
+      }
+      const baseline = initialViewScaleRef.current
+      if (!showEdgeLabels && viewScale < baseline * 0.85) {
+        setShowEdgeLabels(true)
+      } else if (showEdgeLabels && viewScale > baseline * 0.95) {
+        setShowEdgeLabels(false)
+      }
+    }, 250)
+    return () => window.clearInterval(id)
+  }, [showEdgeLabels])
 
   const handleExport = useCallback(() => {
     const dataUrl = graphRef.current?.exportCanvas()
@@ -260,6 +319,7 @@ export default function ApiGraphView({
         {(withThemes.size > 0 || withPublications.size > 0) && (
           <p className="api-search-hint">
             Clique em um docente para selecioná-lo e escolher o que expandir: temas e/ou publicações.
+            Aproxime o zoom para ver os rótulos das arestas.
           </p>
         )}
 
@@ -368,7 +428,7 @@ export default function ApiGraphView({
               Layout concêntrico 2D: organização ao centro, seguida por unidades
               organizacionais, docentes, áreas de conhecimento e temas de TCC nos raios externos.
               Temas e publicações começam ocultos; clique em um docente para selecioná-lo e
-              escolher o que expandir.
+              escolher o que expandir. Rótulos das arestas aparecem ao aproximar o zoom.
             </p>
             <Suspense
               fallback={
@@ -382,7 +442,7 @@ export default function ApiGraphView({
                 edges={reagraphEdges}
                 layoutType="concentric2d"
                 layoutOverrides={layoutOverrides}
-                labelType="all"
+                labelType={showEdgeLabels ? 'all' : 'nodes'}
                 edgeLabelPosition="inline"
                 minDistance={200}
                 animated={false}

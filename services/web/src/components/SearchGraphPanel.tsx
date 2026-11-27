@@ -387,12 +387,13 @@ export default function SearchGraphPanel() {
                         const units = info?.units ?? []
                         const organizations = info?.organizations ?? []
                         const themes = info?.themes ?? []
+                        const knowledgeAreas = info?.knowledgeAreas ?? []
                         const availability = info?.availability ?? null
                         const placement = [...units, ...organizations].join(' · ')
                         return (
                           <li key={node.id}>
                             <article
-                              className={`api-result-card${themes.length > 0 ? ' api-result-card--with-themes' : ''}`}
+                              className={`api-result-card${themes.length > 0 ? ' api-result-card--with-themes' : ''}${knowledgeAreas.length > 0 ? ' api-result-card--with-areas' : ''}`}
                             >
                               <div className="api-result-card__main">
                                 <div className="api-result-card__header">
@@ -425,6 +426,16 @@ export default function SearchGraphPanel() {
                                   <ul>
                                     {themes.map((theme) => (
                                       <li key={theme.id}>{theme.label}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {knowledgeAreas.length > 0 && (
+                                <div className="api-result-card__areas">
+                                  <h4>Áreas de conhecimento</h4>
+                                  <ul>
+                                    {knowledgeAreas.map((area) => (
+                                      <li key={area.id}>{area.label}</li>
                                     ))}
                                   </ul>
                                 </div>
