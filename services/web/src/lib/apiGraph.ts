@@ -14,6 +14,7 @@ export const API_NODE_COLORS: Record<GraphNodeType, string> = {
   professor: '#b7791f',
   knowledge_area: '#d8c3f4',
   tcc_theme: '#2e7d6f',
+  publication: '#1d4ed8',
 }
 
 export const API_NODE_LABELS_PT: Record<GraphNodeType, string> = {
@@ -22,6 +23,7 @@ export const API_NODE_LABELS_PT: Record<GraphNodeType, string> = {
   professor: 'Docente',
   knowledge_area: 'Área de conhecimento',
   tcc_theme: 'Tema de TCC',
+  publication: 'Publicação',
 }
 
 export interface EdgeLabelInfo {
@@ -58,6 +60,10 @@ export const EDGE_LABELS_PT: Record<string, EdgeLabelInfo> = {
   subject: {
     name: 'Tema orientado',
     purpose: 'Mostra os temas de TCC que o docente orienta.',
+  },
+  hasPublication: {
+    name: 'Publicação',
+    purpose: 'Mostra as publicações do docente.',
   },
 }
 
@@ -106,7 +112,8 @@ export function toApiReagraphNodes(nodes: GraphNode[]): ApiReagraphNode[] {
 /**
  * Anel do `concentric2d` por tipo de nó (lido via `data.level`):
  * organização no centro (0), unidades no 1º raio, docentes no 2º,
- * áreas de conhecimento no 3º e temas de TCC (ou tipos futuros) no 4º.
+ * áreas de conhecimento no 3º e temas de TCC e publicações
+ * (ou tipos futuros) no 4º.
  */
 export function levelForKind(kind: string): number {
   switch (kind) {
@@ -118,6 +125,8 @@ export function levelForKind(kind: string): number {
       return 2
     case 'knowledge_area':
       return 3
+    case 'publication':
+      return 4
     default:
       return 4
   }
@@ -134,6 +143,39 @@ export function toApiReagraphEdges(nodes: GraphNode[], edges: GraphEdge[]): ApiR
     if (seen.has(id)) continue
     seen.add(id)
     out.push({ id, source: edge.source, target: edge.target, label: edgeLabelInfo(edge.label || '').name })
+  }
+  return out
+}
+
+/** Rótulo da aresta que liga um docente às suas publicações (`professor -> publication`). */
+export const PUBLICATION_EDGE_LABEL = 'hasPublication'
+
+/**
+ * Mapeia cada publicação aos docentes ligados a ela via `hasPublication`.
+ * Direção no back-end: `source` = docente, `target` = publicação.
+ */
+export function professorsByPublication(edges: GraphEdge[]): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const edge of edges ?? []) {
+    if (!edge || edge.label !== PUBLICATION_EDGE_LABEL) continue
+    if (typeof edge.source !== 'string' || typeof edge.target !== 'string') continue
+    const list = map.get(edge.target)
+    if (list) {
+      if (!list.includes(edge.source)) list.push(edge.source)
+    } else {
+      map.set(edge.target, [edge.source])
+    }
+  }
+  return map
+}
+
+/** Docentes que possuem ao menos uma publicação (origem de aresta `hasPublication`). */
+export function professorIdsWithPublications(edges: GraphEdge[]): Set<string> {
+  const out = new Set<string>()
+  for (const edge of edges ?? []) {
+    if (!edge || edge.label !== PUBLICATION_EDGE_LABEL) continue
+    if (typeof edge.source !== 'string') continue
+    out.add(edge.source)
   }
   return out
 }

@@ -1,15 +1,24 @@
 import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
 import { Download, Maximize, ZoomIn, ZoomOut } from 'lucide-react'
-import type { GraphCanvasRef } from 'reagraph'
+import type { GraphCanvasRef, InternalGraphNode } from 'reagraph'
 import type { GraphEdge, GraphNode, GraphNodeType } from '../lib/types'
 import {
   API_NODE_COLORS,
   API_NODE_LABELS_PT,
+  professorIdsWithPublications,
+  professorsByPublication,
   toApiReagraphEdges,
   toApiReagraphNodes,
 } from '../lib/apiGraph'
 
-const ALL_NODE_TYPES = Object.keys(API_NODE_COLORS) as Array<GraphNodeType>
+/**
+ * Tipos com botão de filtro em "Nós". `publication` fica de fora de
+ * propósito: publicações começam ocultas e são expandidas/recolhidas
+ * clicando no docente.
+ */
+const ALL_NODE_TYPES = (Object.keys(API_NODE_COLORS) as Array<GraphNodeType>).filter(
+  (type) => type !== 'publication',
+)
 
 const ReagraphCanvas = lazy(() => import('../pages/GrafoConhecimento/ReagraphCanvas'))
 
@@ -27,6 +36,17 @@ export default function ApiGraphView({
 
   const [disabledTypes, setDisabledTypes] = useState<Set<GraphNodeType>>(() => new Set())
 
+  /** Docentes com publicações expandidas (clique no nó). Começa vazio: sem publicações. */
+  const [expandedProfessors, setExpandedProfessors] = useState<Set<string>>(() => new Set())
+
+  // Nova busca => recolhe tudo de novo (ajuste em fase de render, mesmo
+  // padrão de `useSearchGraph`: evita `setState` síncrono dentro de efeito).
+  const [prevGraphInput, setPrevGraphInput] = useState({ nodes, edges })
+  if (prevGraphInput.nodes !== nodes || prevGraphInput.edges !== edges) {
+    setPrevGraphInput({ nodes, edges })
+    setExpandedProfessors(new Set())
+  }
+
   const toggleNodeType = useCallback((type: GraphNodeType) => {
     setDisabledTypes((previous) => {
       const next = new Set(previous)
@@ -39,9 +59,46 @@ export default function ApiGraphView({
     })
   }, [])
 
-  const visibleNodes = useMemo(
+  const publicationProfessors = useMemo(() => professorsByPublication(safeEdges), [safeEdges])
+  const withPublications = useMemo(() => professorIdsWithPublications(safeEdges), [safeEdges])
+
+  const toggleProfessorPublications = useCallback((professorId: string) => {
+    setExpandedProfessors((previous) => {
+      const next = new Set(previous)
+      if (next.has(professorId)) {
+        next.delete(professorId)
+      } else {
+        next.add(professorId)
+      }
+      return next
+    })
+  }, [])
+
+  const handleNodeClick = useCallback(
+    (node: InternalGraphNode) => {
+      const kind = node?.data?.kind
+      const id = node?.data?.nodeId ?? node?.id
+      if (kind !== 'professor' || typeof id !== 'string') return
+      if (!withPublications.has(id)) return
+      toggleProfessorPublications(id)
+    },
+    [withPublications, toggleProfessorPublications],
+  )
+
+  const baseVisibleNodes = useMemo(
     () => safeNodes.filter((node) => !disabledTypes.has(node.type)),
     [safeNodes, disabledTypes],
+  )
+  const baseVisibleIds = useMemo(() => new Set(baseVisibleNodes.map((node) => node.id)), [baseVisibleNodes])
+  // Publicações só aparecem quando ao menos um docente ligado a elas está expandido (e visível).
+  const visibleNodes = useMemo(
+    () =>
+      baseVisibleNodes.filter((node) => {
+        if (node.type !== 'publication') return true
+        const linked = publicationProfessors.get(node.id) ?? []
+        return linked.some((professorId) => expandedProfessors.has(professorId) && baseVisibleIds.has(professorId))
+      }),
+    [baseVisibleNodes, baseVisibleIds, publicationProfessors, expandedProfessors],
   )
   const visibleNodeIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes])
   const visibleEdges = useMemo(
@@ -116,6 +173,12 @@ export default function ApiGraphView({
           </div>
         </div>
 
+        {withPublications.size > 0 && (
+          <p className="api-search-hint">
+            Clique em um docente para expandir ou recolher suas publicações.
+          </p>
+        )}
+
         {visibleNodes.length === 0 ? (
           <p className="graph-empty-state" role="status">
             Nenhum tipo de nó habilitado. Ative ao menos um tipo acima para exibir o grafo.
@@ -167,6 +230,7 @@ export default function ApiGraphView({
             <p className="visually-hidden" role="status">
               Layout concêntrico 2D: organização ao centro, seguida por unidades
               organizacionais, docentes, áreas de conhecimento e temas de TCC nos raios externos.
+              Publicações começam ocultas; clique em um docente para expandir ou recolher as dele.
             </p>
             <Suspense
               fallback={
@@ -190,6 +254,7 @@ export default function ApiGraphView({
                 edgeArrowPosition="end"
                 initialTargetX={0}
                 glOptions={glOptions}
+                onNodeClick={handleNodeClick}
                 onGraphReady={handleGraphReady}
               />
             </Suspense>

@@ -16,6 +16,7 @@ export type GraphNodeType =
   | 'organization'
   | 'knowledge_area'
   | 'tcc_theme'
+  | 'publication'
 
 export type GraphEdgeLabel =
   | 'facultyMemberIn'
