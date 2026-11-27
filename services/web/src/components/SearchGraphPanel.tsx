@@ -277,7 +277,7 @@ export default function SearchGraphPanel() {
         </div>
 
         <div className="api-search-field api-search-field--inline">
-          <label htmlFor="api-theme-title">Nome do tema</label>
+          <label htmlFor="api-theme-title">Título do tema</label>
           <input
             id="api-theme-title"
             name="theme-title"
