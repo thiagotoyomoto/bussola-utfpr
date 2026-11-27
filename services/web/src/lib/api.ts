@@ -187,6 +187,15 @@ export function buildSearchGraphUrl(query: SearchGraphQuery): string {
   return buildApiUrl(buildSearchGraphPath(query))
 }
 
+export function buildSearchListPath(query: SearchGraphQuery): string {
+  const qs = buildSearchGraphQuery(query)
+  return `/search/v1/list${qs ? `?${qs}` : ''}`
+}
+
+export function buildSearchListUrl(query: SearchGraphQuery): string {
+  return buildApiUrl(buildSearchListPath(query))
+}
+
 export interface KnowledgeAreaListQuery {
   q?: string
   page?: number

@@ -4,13 +4,14 @@ import ApiGraphView from './ApiGraphView'
 import KnowledgeAreaTreeSelect from './KnowledgeAreaTreeSelect'
 import MultiSelect from './MultiSelect'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
-import { API_NODE_LABELS_PT, buildProfessorDetails } from '../lib/apiGraph'
+import { API_NODE_LABELS_PT } from '../lib/apiGraph'
 import type { SearchGraphFilters } from '../lib/types'
 import { PAGE_PATHS } from '../routes'
 import { useKnowledgeAreas } from '../hooks/useKnowledgeAreas'
 import { useOrganizations } from '../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../hooks/useOrganizationalUnits'
 import { useSearchGraph } from '../hooks/useSearchGraph'
+import { useSearchList } from '../hooks/useSearchList'
 
 const EMPTY_FILTERS: SearchGraphFilters = {
   knowledgeAreaIds: [],
@@ -61,6 +62,18 @@ export default function SearchGraphPanel() {
 
   const graphEnabled = appliedFilters.organizationIds.length > 0
   const { nodes, edges, metadata, loading, error } = useSearchGraph({
+    filters: appliedFilters,
+    page,
+    pageSize: appliedPageSize,
+    reloadToken,
+    enabled: graphEnabled,
+  })
+  const {
+    professors: listProfessors,
+    metadata: listMetadata,
+    loading: listLoading,
+    error: listError,
+  } = useSearchList({
     filters: appliedFilters,
     page,
     pageSize: appliedPageSize,
@@ -122,8 +135,6 @@ export default function SearchGraphPanel() {
   const currentPage = metadata.page || page
   const overLimit = draftUnitIds.length > MAX_REPEATABLE
   const canSearch = draftOrgId !== null && !overLimit
-  const professorNodes = useMemo(() => nodes.filter((node) => node.type === 'professor'), [nodes])
-  const professorDetails = useMemo(() => buildProfessorDetails(nodes, edges), [nodes, edges])
   const navigate = useNavigate()
 
   return (
@@ -374,31 +385,53 @@ export default function SearchGraphPanel() {
                 <section className="api-search-result-list" aria-labelledby="api-result-list-title">
                   <div className="api-search-result-list__heading">
                     <h2 id="api-result-list-title">Docentes encontrados</h2>
-                    <span>{professorNodes.length} resultados</span>
+                    <span>{listLoading ? '...' : `${listMetadata.total} resultados`}</span>
                   </div>
-                  {professorNodes.length === 0 ? (
+                  {listLoading ? (
+                    <p role="status" className="api-search-status">
+                      Carregando docentes...
+                    </p>
+                  ) : listError ? (
+                    <div role="alert" className="api-search-error-box">
+                      <p>
+                        <strong>Falha ao carregar a lista de docentes.</strong> {listError.message}
+                      </p>
+                      <button type="button" onClick={() => setReloadToken((token) => token + 1)}>
+                        Tentar novamente
+                      </button>
+                    </div>
+                  ) : listProfessors.length === 0 ? (
                     <p className="graph-empty-state">
                       Nenhum docente retornado para os filtros atuais.
                     </p>
                   ) : (
                     <ul className="api-result-list">
-                      {professorNodes.map((node) => {
-                        const info = professorDetails.get(node.id)
-                        const units = info?.units ?? []
-                        const organizations = info?.organizations ?? []
-                        const themes = info?.themes ?? []
-                        const knowledgeAreas = info?.knowledgeAreas ?? []
-                        const availability = info?.availability ?? null
-                        const placement = [...units, ...organizations].join(' · ')
+                      {listProfessors.map((professor) => {
+                        const themes = professor.themes ?? []
+                        const knowledgeAreas = professor.knowledge_areas ?? []
+                        const availability =
+                          professor.available === true
+                            ? 'available'
+                            : professor.available === false
+                              ? 'unavailable'
+                              : null
+                        const placement = (professor.organizations ?? [])
+                          .map((org) =>
+                            org.name && org.institution_name && org.name !== org.institution_name
+                              ? `${org.name} · ${org.institution_name}`
+                              : org.name || org.institution_name || '',
+                          )
+                          .filter(Boolean)
+                          .join(' · ')
                         return (
-                          <li key={node.id}>
+                          <li key={professor.id}>
                             <article
                               className={`api-result-card${themes.length > 0 ? ' api-result-card--with-themes' : ''}${knowledgeAreas.length > 0 ? ' api-result-card--with-areas' : ''}`}
                             >
                               <div className="api-result-card__main">
                                 <div className="api-result-card__header">
                                   <span className="api-result-card__type">
-                                    {API_NODE_LABELS_PT[node.type] ?? node.type}
+                                    {API_NODE_LABELS_PT.professor}
                                   </span>
                                   <span
                                     className={`api-result-card__availability api-result-card__availability--${availability ?? 'unknown'}`}
@@ -410,7 +443,7 @@ export default function SearchGraphPanel() {
                                         : 'Disponibilidade não informada'}
                                   </span>
                                 </div>
-                                <h3>{node.label || node.id}</h3>
+                                <h3>{professor.name || professor.id}</h3>
                                 {placement && <p className="api-result-card__meta">{placement}</p>}
                                 <button
                                   type="button"
@@ -425,7 +458,7 @@ export default function SearchGraphPanel() {
                                   <h4>Temas de TCC</h4>
                                   <ul>
                                     {themes.map((theme) => (
-                                      <li key={theme.id}>{theme.label}</li>
+                                      <li key={theme.id}>{theme.title}</li>
                                     ))}
                                   </ul>
                                 </div>
@@ -435,7 +468,7 @@ export default function SearchGraphPanel() {
                                   <h4>Áreas de conhecimento</h4>
                                   <ul>
                                     {knowledgeAreas.map((area) => (
-                                      <li key={area.id}>{area.label}</li>
+                                      <li key={area.id}>{area.name}</li>
                                     ))}
                                   </ul>
                                 </div>

@@ -55,6 +55,61 @@ export interface SearchGraphResponse {
   data: SearchGraphData
 }
 
+export interface SearchListOrganization {
+  id: string
+  name: string
+  institution_id: string
+  institution_name: string
+}
+
+export interface SearchListKnowledgeArea {
+  id: string
+  name: string
+  path: string
+}
+
+export interface SearchListTheme {
+  id: string
+  title: string
+  description: string
+  active: boolean
+}
+
+export interface SearchListPublication {
+  id: string
+  title: string
+  details: string
+  category: string
+  year: number | null
+  doi: string | null
+}
+
+export interface SearchListAvailability {
+  id: string
+  academic_term_id: string
+  status: string
+  available: boolean
+  theme_ids: string[]
+}
+
+export interface SearchListProfessor {
+  id: string
+  name: string
+  organizations: SearchListOrganization[]
+  knowledge_areas: SearchListKnowledgeArea[]
+  themes: SearchListTheme[]
+  publications: SearchListPublication[]
+  available: boolean | null
+  max_students: number | null
+  availability: SearchListAvailability | null
+  lattes_url?: string | null
+}
+
+export interface SearchListResponse {
+  metadata: PageMetadata
+  data: SearchListProfessor[]
+}
+
 export type OrganizationKind =
   | 'university'
   | 'research_center'
