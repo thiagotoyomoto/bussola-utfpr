@@ -33,6 +33,24 @@ const thesisTopics = [
   },
 ]
 
+const publications = [
+  {
+    title: 'Narrativas digitais e engajamento em redes sociais',
+    venue: 'Revista de Metodologia Aplicada',
+    year: '2024',
+  },
+  {
+    title: 'Entrevistas em profundidade na pesquisa qualitativa contemporânea',
+    venue: 'Cadernos de Pesquisa Social',
+    year: '2023',
+  },
+  {
+    title: 'Observação participante em comunidades on-line',
+    venue: 'Anais do Simpósio de Cultura Digital',
+    year: '2022',
+  },
+]
+
 function PerfilDocente({
   profile,
   onNavigate,
@@ -52,6 +70,8 @@ function PerfilDocente({
     )
   }
 
+  const knowledgeAreas = [...new Set(thesisTopics.map((topic) => topic.area))]
+
   return (
     <main className="student-profile" id="main-content" tabIndex={-1}>
       <section className="profile-shell" aria-labelledby="profile-page-title">
@@ -70,8 +90,8 @@ function PerfilDocente({
 
         </header>
 
-        <div className="profile-content">
-          <aside className="faculty-profile-card" aria-labelledby="faculty-name">
+        <div className="profile-content profile-content--stacked">
+          <section className="faculty-profile-card" aria-labelledby="faculty-name">
             <div className="faculty-identity">
               <span className="faculty-avatar" aria-hidden="true">AB</span>
               <div>
@@ -80,85 +100,25 @@ function PerfilDocente({
               </div>
             </div>
 
-            <p className="faculty-degree">Doutora em Metodologia de Pesquisa Aplicada</p>
+            <p className="faculty-availability">
+              <span
+                className={`faculty-availability__dot${availableForTcc ? ' is-available' : ''}`}
+                aria-hidden="true"
+              />
+              Disponível para orientação de TCC: {availableForTcc ? 'Sim' : 'Não'}
+            </p>
+          </section>
 
-            <section className="availability-callout" aria-label="Disponibilidade para orientação">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z" />
-                <path d="m9 14 2 2 4-4" />
-              </svg>
-              <div>
-                <h3>Disponível para orientação de TCC: {availableForTcc ? 'Sim' : 'Não'}</h3>
-                <p>Estado de disponibilidade informado pela docente.</p>
-              </div>
-            </section>
+          <section className="faculty-areas-card" aria-labelledby="faculty-areas-title">
+            <h2 id="faculty-areas-title">Áreas de conhecimento</h2>
+            <ul className="faculty-areas-list">
+              {knowledgeAreas.map((area) => (
+                <li key={area}>{area}</li>
+              ))}
+            </ul>
+          </section>
 
-            <section className="faculty-research-area" aria-labelledby="faculty-area-title">
-              <h3 id="faculty-area-title">Área de pesquisa</h3>
-              <p>Metodologia de Pesquisa</p>
-            </section>
-
-            <section className="faculty-about" aria-labelledby="faculty-about-title">
-              <h3 id="faculty-about-title">Sobre a orientação</h3>
-              <p>
-                Investiga formas de compreender fenômenos sociais e digitais a partir
-                de abordagens qualitativas. Acompanha projetos da definição do problema
-                à análise e interpretação dos dados.
-              </p>
-            </section>
-
-            <section className="faculty-methods" aria-labelledby="faculty-methods-title">
-              <h3 id="faculty-methods-title">Métodos e especialidades</h3>
-              <ul aria-label="Métodos e especialidades da docente">
-                <li>Métodos qualitativos</li>
-                <li>Análise de discurso</li>
-                <li>Pesquisa-ação</li>
-              </ul>
-            </section>
-
-          </aside>
-
-          <div className="profile-main-content">
-            <section className="affinity-overview" aria-labelledby="affinity-overview-title">
-              <div className="affinity-overview__summary">
-                <span className="affinity-overview__score">
-                  92% <span className="sr-only">de afinidade alta</span>
-                </span>
-                <div>
-                  <h2 id="affinity-overview-title">
-                    {isStudent
-                      ? 'Afinidade alta com os seus interesses'
-                      : 'Afinidade alta com o tema selecionado'}
-                  </h2>
-                  <p>
-                    A correspondência considera 4 critérios da busca: tema, área,
-                    palavras-chave e métodos. É um indicador de alinhamento temático,
-                    não uma probabilidade de aceitação.
-                  </p>
-                </div>
-              </div>
-
-              <dl className="affinity-criteria-grid">
-                <div>
-                  <dt>Tema</dt>
-                  <dd>Discurso em redes sociais</dd>
-                </div>
-                <div>
-                  <dt>Área</dt>
-                  <dd>Metodologia de Pesquisa</dd>
-                </div>
-                <div>
-                  <dt>Palavras-chave</dt>
-                  <dd>Redes sociais e narrativas</dd>
-                </div>
-                <div>
-                  <dt>Métodos</dt>
-                  <dd>Qualitativos e discurso</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section className="thesis-topics-section" aria-labelledby="thesis-topics-title">
+          <section className="thesis-topics-section" aria-labelledby="thesis-topics-title">
               <header className="thesis-topics-heading">
                 <div>
                   <h2 id="thesis-topics-title">Temas de TCC</h2>
@@ -242,7 +202,28 @@ function PerfilDocente({
                 </p>
               )}
             </section>
-          </div>
+
+            <section className="faculty-publications-card" aria-labelledby="publications-title">
+              <header className="thesis-topics-heading">
+                <div>
+                  <h2 id="publications-title">Publicações</h2>
+                  <p>{publications.length} publicações da docente</p>
+                </div>
+              </header>
+
+              <ul className="faculty-publications-list">
+                {publications.map((publication) => (
+                  <li key={publication.title}>
+                    <article className="faculty-publication">
+                      <h3>{publication.title}</h3>
+                      <p>
+                        {publication.venue} · {publication.year}
+                      </p>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            </section>
         </div>
       </section>
     </main>
