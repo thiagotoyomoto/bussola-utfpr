@@ -357,9 +357,6 @@ export default function SearchGraphPanel() {
 
         {!loading && !error && graphEnabled && (
           <>
-            <p className="api-search-status">
-              {metadata.total} resultado{metadata.total === 1 ? '' : 's'}
-            </p>
             {nodes.length === 0 ? (
               <p className="graph-empty-state">
                 Nenhum nó retornado para os filtros atuais. Ajuste os filtros e clique em Buscar.

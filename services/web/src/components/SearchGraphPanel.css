@@ -19,7 +19,6 @@
   display: grid;
   gap: 1.25rem;
   grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
-  margin-top: 1rem;
 }
 
 .api-search-panel__layout > .api-search-filters {
@@ -189,6 +188,10 @@
   min-width: 0;
 }
 
+.api-search-results > :first-child {
+  margin-top: 0;
+}
+
 .api-search-status {
   font-weight: 700;
 }
@@ -208,28 +211,13 @@
   align-items: start;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .api-graph-view__main {
   display: grid;
   gap: 1rem;
   min-width: 0;
-}
-
-@media (min-width: 60.0625rem) {
-  .api-graph-legend-block {
-    max-height: calc(100vh - 2rem);
-    overflow: auto;
-    position: sticky;
-    top: 1rem;
-  }
-}
-
-@media (max-width: 60rem) {
-  .api-graph-view {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .api-graph-legend-block {
