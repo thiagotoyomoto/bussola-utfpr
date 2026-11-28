@@ -1,15 +1,3 @@
-# Conduit + conector RabbitMQ standalone.
-#
-# O conector Postgres e builtin (ja vem no binario). O RabbitMQ vive em
-# conduitio-labs, como plugin standalone: binario separado que o Conduit
-# carrega do diretorio apontado por -connectors.path (ver command no compose).
-# A convencao e binario `conduit-connector-<nome>` referenciado como
-# `standalone:<nome>` na pipeline.
-#
-# Versoes pinadas (out/2026, ambas ativas):
-#   Conduit v0.21.2 | conduit-connector-rabbitmq v0.4.1
-# Checksums: saida de `sha256sum` dos assets do GitHub release.
-# Trocar RABBITMQ_CONNECTOR_VERSION exige atualizar os SHAs abaixo.
 ARG CONDUIT_VERSION=v0.21.2
 ARG RABBITMQ_CONNECTOR_VERSION=v0.4.1
 

@@ -1,9 +1,3 @@
-# Build do front (Vite) + nginx servindo arquivos estáticos.
-# O Traefik NÃO serve arquivos: ele faz proxy / -> web:80.
-# A rota /api nem chega aqui (o Traefik manda direto p/ api:8080).
-#
-# VITE_API_BASE_URL é bakeado no build (Vite): para mesma origem via
-# Traefik, buildar com --build-arg VITE_API_BASE_URL=/api.
 ARG VITE_API_BASE_URL=/api
 
 FROM docker.io/library/node:26-alpine AS build

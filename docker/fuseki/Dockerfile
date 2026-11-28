@@ -1,21 +1,7 @@
-# Fuseki + Jena + ontologias em imagem autocontida.
-#
-# Stage "downloads": baixa e verifica tudo que precisa de rede
-# (tarballs Jena/Fuseki com SHA-512 + ontologias VIVO e dependencias,
-# mesmas URLs de scripts/download_vivo_ontologies.sh). A imagem final
-# nao tem curl/tar/gzip nem depende de data/ontologies existir no
-# host — o build funciona de um clone limpo (CI/VPS).
-#
-# Para trocar versoes, reconstrua (docker compose build fuseki);
-# mantenha FUSEKI_VERSION e JENA_VERSION iguais.
 ARG FUSEKI_VERSION=6.3.0
 ARG JENA_VERSION=6.3.0
-# Ref do repo vivo-ontologies/vivo-ontology (tag/branch/SHA).
 ARG VIVO_REF=master
 
-# ------------------------------------------------------------------
-# Stage 1: downloads (descartado; só os artefatos vão para a final).
-# ------------------------------------------------------------------
 FROM docker.io/library/alpine:3 AS downloads
 ARG FUSEKI_VERSION
 ARG JENA_VERSION
@@ -25,7 +11,6 @@ RUN apk add --no-cache curl tar gzip
 
 WORKDIR /downloads
 
-# Fuseki (servidor SPARQL) com verificacao de checksum SHA-512.
 RUN curl --fail --location --retry 3 --silent --show-error \
         "https://dlcdn.apache.org/jena/binaries/apache-jena-fuseki-${FUSEKI_VERSION}.tar.gz" \
         --output "apache-jena-fuseki-${FUSEKI_VERSION}.tar.gz" \
@@ -36,7 +21,6 @@ RUN curl --fail --location --retry 3 --silent --show-error \
     && mkdir -p /dist/opt \
     && tar --extract --gzip --file "apache-jena-fuseki-${FUSEKI_VERSION}.tar.gz" --directory /dist/opt \
     && mv "/dist/opt/apache-jena-fuseki-${FUSEKI_VERSION}" /dist/opt/fuseki \
-    # Apache Jena (traz o tdb2.tdbloader usado pelo entrypoint).
     && curl --fail --location --retry 3 --silent --show-error \
         "https://dlcdn.apache.org/jena/binaries/apache-jena-${JENA_VERSION}.tar.gz" \
         --output "apache-jena-${JENA_VERSION}.tar.gz" \
@@ -48,8 +32,6 @@ RUN curl --fail --location --retry 3 --silent --show-error \
     && mv "/dist/opt/apache-jena-${JENA_VERSION}" /dist/opt/jena \
     && rm -f apache-jena-*.tar.gz apache-jena-*.sha512
 
-# Ontologias (mesmas URLs de scripts/download_vivo_ontologies.sh) +
-# ontologia BrCris versionada na raiz do repositorio.
 COPY ontology.rdf /repo/ontology.rdf
 RUN mkdir -p /repo/data/ontologies/source /repo/data/ontologies/dependencies \
     && curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
@@ -84,9 +66,6 @@ RUN mkdir -p /repo/data/ontologies/source /repo/data/ontologies/dependencies \
     && rm /repo/ontology.rdf \
     && (cd /repo/data/ontologies && sha256sum source/* dependencies/* > SHA256SUMS)
 
-# ------------------------------------------------------------------
-# Stage 2: imagem final (só JRE + artefatos; sem ferramentas de rede).
-# ------------------------------------------------------------------
 FROM docker.io/eclipse-temurin:21-jre-alpine
 
 ENV FUSEKI_HOME=/opt/fuseki \
@@ -105,11 +84,8 @@ COPY --from=downloads /dist/opt/fuseki /opt/fuseki
 COPY --from=downloads /dist/opt/jena /opt/jena
 COPY --from=downloads --chown=fuseki:fuseki /repo/data/ontologies /opt/ontologies
 COPY --chown=fuseki:fuseki docker/fuseki/entrypoint.sh /usr/local/bin/fuseki-entrypoint
-# Shiro: template com as senhas de admin e de servico (substituidas no start).
 COPY --chown=fuseki:fuseki docker/fuseki/shiro.ini.template /opt/fuseki-shiro.ini.template
 
-# Permissoes + digest do conjunto de ontologias: o entrypoint o compara
-# com o marcador no volume TDB2 para decidir se precisa (re)carregar.
 RUN chmod -R a+rX "${FUSEKI_HOME}" "${JENA_HOME}" \
     && chmod 0755 "${FUSEKI_HOME}/fuseki-server" "${JENA_HOME}/bin/tdb2.tdbloader" \
     && find /opt/ontologies -type f -print0 \
