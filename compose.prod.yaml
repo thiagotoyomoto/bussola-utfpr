@@ -175,7 +175,6 @@ services:
       CONDUIT_API_TOKEN: ${CONDUIT_API_TOKEN:?CONDUIT_API_TOKEN não definido no .env}
     volumes:
       - conduit-data:/data:z
-      - ./docker/conduit/pipelines:/pipelines:ro
     stop_grace_period: 45s
     restart: unless-stopped
     healthcheck:

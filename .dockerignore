@@ -1,6 +1,8 @@
-# Contexto de build do Fuseki (docker/fuseki/Dockerfile).
+# Contexto de build das imagens com contexto na raiz (docker/fuseki/Dockerfile,
+# docker/conduit/Dockerfile).
 # O repositorio inteiro tem centenas de MB (node_modules, .devenv, target),
-# mas a imagem so precisa das ontologias, da ontologia BrCris e dos configs.
+# mas as imagens so precisam das ontologias, da ontologia BrCris, dos configs
+# e das pipelines do Conduit.
 **
 !data/
 !data/ontologies/
@@ -9,3 +11,5 @@
 !docker/
 !docker/fuseki/
 !docker/fuseki/**
+!docker/conduit/
+!docker/conduit/**

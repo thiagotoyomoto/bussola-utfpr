@@ -22,3 +22,5 @@ RUN set -eux; \
 
 FROM conduit.docker.scarf.sh/conduitio/conduit:${CONDUIT_VERSION}
 COPY --from=fetch /connectors /connectors
+# Pipelines embutidas na imagem (autocontida): dispensam bind mount em /pipelines.
+COPY docker/conduit/pipelines /pipelines
