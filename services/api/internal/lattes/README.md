@@ -97,11 +97,11 @@ permite extrair o módulo para um microsserviço próprio.
 ### Backfill de publicações
 
 Currículos gravados antes da migração `0008` não têm linhas em
-`lattes.professor_publication`. `go run ./cmd/graph-writer --backfill`
+`lattes.professor_publication`. `go run ./cmd/api backfill`
 reextrai as publicações do JSONB `content` com o mesmo parser do
 `SaveCurriculum` (fallback `title` = texto da citação) e substitui as linhas
 por professor; a operação é idempotente. Detalhes operacionais no
-[README do graph-writer](../../cmd/graph-writer/README.md).
+[README do graph-writer](../graphwriter/README.md).
 
 Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
 migrations no boot):

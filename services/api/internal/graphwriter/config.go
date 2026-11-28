@@ -25,7 +25,6 @@ const (
 	DefaultFusekiUsername  = "service"
 	DefaultFusekiTimeout   = 10 * time.Second
 	DefaultGraph           = "urn:bussola:search"
-	DefaultHTTPPort        = "8082"
 
 	DefaultReconcileEnabled  = false
 	DefaultReconcileInterval = 24 * time.Hour
@@ -43,6 +42,7 @@ var DefaultConsumerQueues = []string{
 	"bussola.graph-writer.registry.professor",
 	"bussola.graph-writer.registry.professor_availability",
 	"bussola.graph-writer.registry.tcc_theme",
+	"bussola.graph-writer.registry.course",
 	"bussola.graph-writer.lattes.professor_lattes_curriculum",
 	"bussola.graph-writer.lattes.professor_publication",
 }
@@ -61,8 +61,6 @@ type Config struct {
 	Prefetch    int      `env:"GRAPH_WRITER_PREFETCH"`
 	MaxAttempts int      `env:"GRAPH_WRITER_MAX_ATTEMPTS"`
 
-	HTTPPort string `env:"GRAPH_WRITER_HTTP_PORT"`
-
 	ReconcileEnabled  bool          `env:"RECONCILE_ENABLED"`
 	ReconcileInterval time.Duration `env:"RECONCILE_INTERVAL"`
 	ReconcileRepair   bool          `env:"RECONCILE_REPAIR"`
@@ -80,7 +78,6 @@ func DefaultConfig() Config {
 		Queues:            append([]string(nil), DefaultConsumerQueues...),
 		Prefetch:          DefaultPrefetch,
 		MaxAttempts:       DefaultMaxAttempts,
-		HTTPPort:          DefaultHTTPPort,
 		ReconcileEnabled:  DefaultReconcileEnabled,
 		ReconcileInterval: DefaultReconcileInterval,
 		ReconcileRepair:   DefaultReconcileRepair,
@@ -100,7 +97,6 @@ var envSchema = z.Struct(z.Shape{
 	"Queues":            z.Slice(z.String().Trim().Min(1), z.WithCoercer(csvCoercer)).Min(1, z.Message("GRAPH_WRITER_QUEUES deve ter ao menos uma fila")),
 	"Prefetch":          z.Int().GTE(1, z.Message("GRAPH_WRITER_PREFETCH deve ser maior ou igual a 1")),
 	"MaxAttempts":       z.Int().GTE(1, z.Message("GRAPH_WRITER_MAX_ATTEMPTS deve ser maior ou igual a 1")),
-	"HTTPPort":          z.String().Trim().TestFunc(isPort, z.Message("GRAPH_WRITER_HTTP_PORT deve ser uma porta TCP 1-65535")),
 	"ReconcileEnabled":  z.Bool(),
 	"ReconcileInterval": durationSchema("RECONCILE_INTERVAL deve ser maior que zero"),
 	"ReconcileRepair":   z.Bool(),
@@ -154,10 +150,6 @@ func (c Config) Validate() error {
 	}
 	if c.MaxAttempts < 1 {
 		return errors.New("GRAPH_WRITER_MAX_ATTEMPTS deve ser maior ou igual a 1")
-	}
-	port, err := strconv.Atoi(c.HTTPPort)
-	if err != nil || port < 1 || port > 65535 {
-		return fmt.Errorf("GRAPH_WRITER_HTTP_PORT inválida: %q", c.HTTPPort)
 	}
 	if c.ReconcileEnabled {
 		if c.ReconcileInterval <= 0 {

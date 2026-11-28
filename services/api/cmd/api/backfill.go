@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -15,6 +17,58 @@ import (
 type backfillOptions struct {
 	Graph  string
 	Verify bool
+}
+
+func runBackfillCommand(args []string) error {
+	flags := flag.NewFlagSet("api backfill", flag.ContinueOnError)
+	// Compat com a forma antiga (`graph-writer --backfill ...`): ignorada,
+	// o subcomando já seleciona o modo.
+	flags.Bool("backfill", false, "compat: selecionado pelo subcomando backfill")
+	graph := flags.String(
+		"backfill-graph", graphwriter.BackfillTestGraph,
+		"grafo alvo do backfill; use urn:bussola:search somente após validar o grafo de teste",
+	)
+	verify := flags.Bool(
+		"backfill-verify", true,
+		"após o backfill, compara contagens por tipo do Postgres com o grafo",
+	)
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+
+	cfg, err := graphwriter.ConfigFromEnv()
+	if err != nil {
+		return err
+	}
+
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	pingCtx, cancelPing := context.WithTimeout(ctx, 10*time.Second)
+	err = pool.Ping(pingCtx)
+	cancelPing()
+	if err != nil {
+		return err
+	}
+
+	graphClient, err := graphwriter.NewFusekiClient(graphwriter.FusekiConfig{
+		UpdateURL: cfg.FusekiUpdateURL,
+		Username:  cfg.FusekiUsername,
+		Password:  cfg.FusekiPassword,
+		Timeout:   cfg.FusekiTimeout,
+	})
+	if err != nil {
+		return err
+	}
+
+	return runBackfill(ctx, cfg, pool, graphClient, backfillOptions{
+		Graph:  *graph,
+		Verify: *verify,
+	})
 }
 
 func runBackfill(

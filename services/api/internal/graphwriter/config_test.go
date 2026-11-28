@@ -23,7 +23,6 @@ func clearConfigEnv(t *testing.T) {
 		"FUSEKI_SERVICE_PASSWORD",
 		"FUSEKI_UPDATE_TIMEOUT",
 		"SEARCH_GRAPH",
-		"GRAPH_WRITER_HTTP_PORT",
 		"RECONCILE_ENABLED",
 		"RECONCILE_INTERVAL",
 		"RECONCILE_REPAIR",
@@ -43,11 +42,20 @@ func validConfig() Config {
 		FusekiTimeout:   10 * time.Second,
 		Graph:           "urn:bussola:search",
 		RabbitMQURL:     "amqp://graph-writer:secret@rabbitmq:5672/",
-		Queues:          []string{"bussola.graph-writer.registry.organization", "bussola.graph-writer.registry.organizational_unit", "bussola.graph-writer.registry.organizational_unit_type", "bussola.graph-writer.registry.academic_term", "bussola.graph-writer.registry.professor", "bussola.graph-writer.registry.professor_availability", "bussola.graph-writer.registry.tcc_theme", "bussola.graph-writer.lattes.professor_lattes_curriculum", "bussola.graph-writer.lattes.professor_publication"},
+		Queues:          append([]string(nil), DefaultConsumerQueues...),
 		Prefetch:        1,
 		MaxAttempts:     10,
-		HTTPPort:        "8082",
 	}
+}
+
+func TestDefaultConsumerQueuesIncludeCourse(t *testing.T) {
+	const queue = "bussola.graph-writer.registry.course"
+	for _, candidate := range DefaultConsumerQueues {
+		if candidate == queue {
+			return
+		}
+	}
+	t.Fatalf("DefaultConsumerQueues sem %q: %v", queue, DefaultConsumerQueues)
 }
 
 func TestDefaultConsumerQueuesIncludeProfessorPublication(t *testing.T) {
@@ -82,9 +90,6 @@ func TestConfigFromEnvDefaults(t *testing.T) {
 	}
 	if cfg.MaxAttempts != DefaultMaxAttempts {
 		t.Fatalf("max attempts = %d", cfg.MaxAttempts)
-	}
-	if cfg.HTTPPort != DefaultHTTPPort {
-		t.Fatalf("http port = %q", cfg.HTTPPort)
 	}
 }
 
@@ -134,7 +139,6 @@ func TestConfigValidate(t *testing.T) {
 		{name: "sem filas", mutate: func(c *Config) { c.Queues = nil }},
 		{name: "prefetch zero", mutate: func(c *Config) { c.Prefetch = 0 }},
 		{name: "max attempts zero", mutate: func(c *Config) { c.MaxAttempts = 0 }},
-		{name: "porta inválida", mutate: func(c *Config) { c.HTTPPort = "abc" }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

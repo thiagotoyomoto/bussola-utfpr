@@ -1,14 +1,16 @@
 # graph-writer — operação
 
 Consumidor do outbox via RabbitMQ que aplica os eventos de domínio no grafo
-`urn:bussola:search` do Fuseki. Este README é o runbook operacional do serviço:
-consumo AMQP, DLQ, reconciliação, retenção, rotação de senha e lag.
+`urn:bussola:search` do Fuseki. Este README é o runbook operacional do
+consumidor: consumo AMQP, DLQ, reconciliação, retenção, rotação de senha e lag.
 
-O código fica no mesmo módulo da API:
+O consumidor roda dentro do binário único da API (`cmd/api serve`); `backfill`
+e `reconcile` são subcomandos do mesmo binário. O código fica no mesmo módulo
+da API:
 
 ```text
-services/api/cmd/graph-writer/       # binário (consume, --backfill, --reconcile)
-services/api/internal/graphwriter/   # consumidor AMQP, tradutor e reconciliador
+services/api/cmd/api/               # binário único (serve|backfill|reconcile)
+services/api/internal/graphwriter/  # consumidor AMQP, tradutor e reconciliador
 services/api/internal/graph_events/  # envelope v1 dos eventos (contrato)
 ```
 
@@ -39,7 +41,9 @@ Postgres (domínio + outbox) ──CDC──▶ RabbitMQ (cdc/bussola.*) ──A
 | `FUSEKI_SERVICE_PASSWORD` | — | obrigatória quando o usuário está definido |
 | `FUSEKI_UPDATE_TIMEOUT` | `10s` | timeout de escrita/consulta |
 | `SEARCH_GRAPH` | `urn:bussola:search` | grafo alvo do consumidor e default da reconciliação |
-| `GRAPH_WRITER_HTTP_PORT` | `8082` | `/healthz` e `/metrics` |
+
+A observabilidade do consumidor (`/healthz`, `/metrics`) é servida pelo
+próprio HTTP da API, sob `/internal/graph-writer` (ver Operação normal).
 
 O lag fim a fim percebido pelo `GET /search/v1` é, na prática, o tempo de
 propagação Postgres → CDC → fila + tempo de aplicação no Fuseki (milissegundos
@@ -48,25 +52,28 @@ menor em troca de ordem garantida.
 
 ## Operação normal
 
+O consumidor sobe junto com a API (`api serve`, o default sem argumentos):
+
 ```bash
 # local (a partir de services/api)
-go run ./cmd/graph-writer
-
-# compose
-docker compose up -d graph-writer
-docker compose logs -f graph-writer
+go run ./cmd/api serve
+# ou
+go run ./cmd/api
 ```
 
-Endpoints:
+Em produção o mesmo vale para a imagem `api`: o processo serve o HTTP e
+consome as filas no mesmo binário (não há serviço separado).
+
+Endpoints (na porta da API, default `8080`):
 
 ```bash
-curl -s localhost:8082/healthz | jq
-curl -s localhost:8082/metrics
+curl -s localhost:8080/internal/graph-writer/healthz | jq
+curl -s localhost:8080/internal/graph-writer/metrics
 ```
 
-`/healthz` devolve `status`, `broker` (`connected`/`disconnected`), contadores
-e `last_applied_at`; responde 503 com o broker fora. `/metrics` expõe, entre
-outras:
+`/internal/graph-writer/healthz` devolve `status`, `broker`
+(`connected`/`disconnected`), contadores e `last_applied_at`; responde 503
+com o broker fora. `/internal/graph-writer/metrics` expõe, entre outras:
 
 - `graph_writer_events_delivered_total` (+ `redelivered_total`) — entregas
   recebidas do broker;
@@ -104,7 +111,7 @@ tradutor aplica `DELETE WHERE` + INSERT por professor.
 cd services/api
 
 # 1. grafo temporário (default)
-go run ./cmd/graph-writer --backfill
+go run ./cmd/api backfill
 
 # 2. valide o grafo temporário com a fixture e o teste de integração
 TEST_FUSEKI_URL='http://localhost:3030/bussola' \
@@ -112,7 +119,7 @@ FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
   go test ./internal/search/graph -run TestFusekiIntegration -count=1
 
 # 3. só depois do aceite, hidrate o grafo de produção
-go run ./cmd/graph-writer --backfill --backfill-graph urn:bussola:search
+go run ./cmd/api backfill --backfill-graph urn:bussola:search
 ```
 
 O comando compara contagens por tipo (`--backfill-verify=true`, default) e
@@ -180,20 +187,20 @@ Detalhes do contrato:
 cd services/api
 
 # Relatório + reparo não destrutivo (default)
-go run ./cmd/graph-writer --reconcile
+go run ./cmd/api reconcile
 
 # Somente leitura (não grava no outbox)
-go run ./cmd/graph-writer --reconcile --reconcile-repair=false
+go run ./cmd/api reconcile --reconcile-repair=false
 
 # Validar no grafo temporário antes do cutover
-go run ./cmd/graph-writer --reconcile \
+go run ./cmd/api reconcile \
   --reconcile-graph urn:bussola:test-search
 
 # Emitir também as métricas Prometheus em stdout
-go run ./cmd/graph-writer --reconcile --reconcile-metrics
+go run ./cmd/api reconcile --reconcile-metrics
 
 # Agendamento embutido (alternativa ao cron)
-go run ./cmd/graph-writer --reconcile --reconcile-interval 24h
+go run ./cmd/api reconcile --reconcile-interval 24h
 ```
 
 Saída de log esperada por tipo:
@@ -215,7 +222,7 @@ collector do `node_exporter`.
 Exemplo de crontab do host, às 03:15, com o compose já de pé:
 
 ```cron
-15 3 * * * cd /caminho/do/repo && docker compose run --rm graph-writer --reconcile >> /var/log/bussola-reconcile.log 2>&1
+15 3 * * * cd /caminho/do/repo && docker compose run --rm api reconcile >> /var/log/bussola-reconcile.log 2>&1
 ```
 
 Use `docker compose run --rm` (não `exec`) para criar um processo efêmero com
@@ -266,7 +273,7 @@ Repita até `DELETE 0` e rode `VACUUM (ANALYZE) outbox;`.
 
 Regras:
 
-- Nunca purgue o que ainda não foi aplicado: rode `--reconcile
+- Nunca purgue o que ainda não foi aplicado: rode `reconcile
   --reconcile-repair=false` antes e confirme diff zerado.
 - Retenção sugerida de 30 a 90 dias (janela de replay/auditoria).
 - DLQs (`bussola.*.dlq`) têm retenção própria: revise antes de purgar;
@@ -296,9 +303,9 @@ rabbitmqadmin get queue=bussola.graph-writer.registry.professor.dlq ackmode=ack_
   veneno que falhava pelo caminho transitório — investigue o Fuseki antes de
   republicar em massa.
 
-Após o reprocessamento, acompanhe `/metrics` (`rejected_total` parado,
-`applied_total` avançando) e rode `--reconcile` para confirmar que o diff
-zerou.
+Após o reprocessamento, acompanhe `/internal/graph-writer/metrics`
+(`rejected_total` parado, `applied_total` avançando) e rode `reconcile` para
+confirmar que o diff zerou.
 
 ## Rotação de senha do Fuseki
 
@@ -313,10 +320,10 @@ Procedimento:
 2. Recrie o Fuseki para regenerar o `shiro.ini`:
    `docker compose up -d --force-recreate fuseki`.
 3. Recrie os consumidores para pegar a nova variável:
-   `docker compose up -d --force-recreate graph-writer api`.
+   `docker compose up -d --force-recreate api`.
 4. Valide: `curl -u service:"$NOVA_SENHA" .../bussola/query` e
-   `curl -s localhost:8082/healthz`.
-5. Confirme no `/metrics` que `graph_writer_broker_errors_total` parou de
+   `curl -s localhost:8080/internal/graph-writer/healthz`.
+5. Confirme no `/internal/graph-writer/metrics` que `graph_writer_broker_errors_total` parou de
    crescer e que `applied_total` voltou a avançar.
 
 Durante a janela entre os passos 2 e 3, as escritas no grafo falham e voltam
@@ -325,8 +332,8 @@ a rotação em janela curta e monitore `requeued_total`.
 
 ## Validação fim a fim (round-trip)
 
-Pré-requisitos: Postgres e Fuseki de pé, migrações aplicadas, API e
-`graph-writer` rodando, e `SEARCH_GRAPH=urn:bussola:search`.
+Pré-requisitos: Postgres e Fuseki de pé, migrações aplicadas, API rodando
+(com o consumidor embutido), e `SEARCH_GRAPH=urn:bussola:search`.
 
 1. Crie professor + disponibilidade + tema via API e complete o currículo pelo
    worker Lattes (ou use o backfill para hidratar).
@@ -397,9 +404,9 @@ FUSEKI_SERVICE_PASSWORD="$FUSEKI_SERVICE_PASSWORD" \
 
 | Sintoma | Verificação |
 |---|---|
-| `/search/v1` vazio ou desatualizado | `/healthz`: `broker`, `last_applied_at`; profundidade das filas no RabbitMQ; depois `--reconcile --reconcile-repair=false` |
+| `/search/v1` vazio ou desatualizado | `/internal/graph-writer/healthz`: `broker`, `last_applied_at`; profundidade das filas no RabbitMQ; depois `reconcile --reconcile-repair=false` |
 | `rejected_total` crescendo | DLQ do agregado (`bussola.*.dlq`); credenciais do Fuseki; payload inválido |
-| consumo parado com filas crescendo | `broker_connected` no `/metrics`; conectividade com o RabbitMQ; credenciais do usuário `graph-writer` |
+| consumo parado com filas crescendo | `broker_connected` no `/internal/graph-writer/metrics`; conectividade com o RabbitMQ; credenciais do usuário `graph-writer` |
 | `broker_errors_total` subindo | `RABBITMQ_URL`, disponibilidade do RabbitMQ, permissões do usuário `graph-writer` |
 | Reconciliação acusa muitos órfãos | soft-deletes não propagados ou backfill de outro ambiente; **não apague automaticamente** |
 | Reconciliação acusa muitos desatualizados | consumidor parado/atrasado; verifique `broker_connected` e a profundidade das filas |

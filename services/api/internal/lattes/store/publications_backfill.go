@@ -28,7 +28,7 @@ type backfillCurriculum struct {
 // title = texto da citação) e substitui as linhas de
 // lattes.professor_publication por professor (replacePublications).
 //
-// A rotina não publica no outbox: o cmd/graph-writer a chama antes do backfill
+// A rotina não publica no outbox: o `api backfill` a chama antes do backfill
 // do grafo e republica os eventos lendo a tabela já normalizada. Por isso uma
 // re-execução é idempotente: o replace mantém a mesma contagem de linhas e o
 // tradutor aplica DELETE WHERE + INSERT por professor no grafo.

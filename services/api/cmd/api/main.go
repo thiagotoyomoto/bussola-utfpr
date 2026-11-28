@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,13 +31,53 @@ import (
 const allowedEmailDomain = "utfpr.edu.br"
 
 func main() {
-	if err := run(); err != nil {
+	log.SetFlags(log.LstdFlags | log.LUTC)
+	if err := run(os.Args[1:]); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run() error {
-	ctx := context.Background()
+// run despacha os subcomandos do binário único da API:
+//
+//	api serve                  sobe o HTTP + consumidores (default sem argumentos)
+//	api backfill [flags]       hidrata um grafo a partir do Postgres e encerra
+//	api reconcile [flags]      compara Postgres × grafo e encerra (ou repete com --reconcile-interval)
+//
+// Por compatibilidade com o antigo binário cmd/graph-writer, as formas
+// `api --backfill ...` e `api --reconcile ...` continuam aceitas.
+func run(args []string) error {
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		switch args[0] {
+		case "serve":
+			if len(args) > 1 {
+				return errors.New("api: serve não aceita argumentos")
+			}
+			return runServe()
+		case "backfill":
+			return runBackfillCommand(args[1:])
+		case "reconcile":
+			return runReconcileCommand(args[1:])
+		default:
+			return fmt.Errorf("api: comando desconhecido %q (use: serve|backfill|reconcile)", args[0])
+		}
+	}
+	for _, arg := range args {
+		if arg == "--backfill" || arg == "-backfill" {
+			return runBackfillCommand(args)
+		}
+		if arg == "--reconcile" || arg == "-reconcile" {
+			return runReconcileCommand(args)
+		}
+	}
+	if len(args) > 0 {
+		return fmt.Errorf("api: flag desconhecida %q (use: serve|backfill|reconcile)", args[0])
+	}
+	return runServe()
+}
+
+func runServe() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
 	cfg, err := ConfigFromEnv()
 	if err != nil {
@@ -177,10 +222,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	gwMetrics := graphwriter.NewMetrics()
 	gwConsumer := graphwriter.NewConsumer(
 		graphwriter.NewSPARQLTranslator(),
 		gwClient,
-		nil,
+		gwMetrics,
 		log.Default(),
 		graphwriter.ConsumerConfig{
 			URL:         gwCfg.RabbitMQURL,
@@ -190,15 +236,15 @@ func run() error {
 			Graph:       gwCfg.Graph,
 		},
 	)
-	gwCtx, gwCancel := context.WithCancel(ctx)
-	defer gwCancel()
-	go func() {
-		_ = gwConsumer.Run(gwCtx)
-	}()
-	log.Printf(
-		"graph-writer: consumidores ativos (filas=%v, prefetch=%d, max_attempts=%d, grafo=%s)",
-		gwCfg.Queues, gwCfg.Prefetch, gwCfg.MaxAttempts, gwCfg.Graph,
-	)
+	r.Mount("/internal/graph-writer", graphwriter.NewHandler(gwMetrics, gwConsumer.Connected))
+
+	scheduler, err := startReconcileScheduler(ctx, gwCfg, pool)
+	if err != nil {
+		return err
+	}
+	if scheduler != nil {
+		defer func() { _ = scheduler.Shutdown() }()
+	}
 
 	if cfg.RegistryKnowledgeAreaEnabled {
 		kaConsumer := regconsumer.NewConsumer(
@@ -209,19 +255,52 @@ func run() error {
 				Queue: cfg.RegistryKnowledgeAreaQueue,
 			},
 		)
-		kaCtx, kaCancel := context.WithCancel(ctx)
-		defer kaCancel()
 		go func() {
-			_ = kaConsumer.Run(kaCtx)
+			_ = kaConsumer.Run(ctx)
 		}()
 		log.Printf("registry: consumer knowledge_area ativo (fila=%s)", cfg.RegistryKnowledgeAreaQueue)
 	}
+
+	go func() {
+		_ = gwConsumer.Run(ctx)
+	}()
+	log.Printf(
+		"graph-writer: consumidores ativos (filas=%v, prefetch=%d, max_attempts=%d, grafo=%s)",
+		gwCfg.Queues, gwCfg.Prefetch, gwCfg.MaxAttempts, gwCfg.Graph,
+	)
 
 	httpapi.Health{
 		Ping: pool.Ping,
 	}.Mount(r)
 
-	addr := ":" + cfg.HTTPPort
-	log.Printf("auth: listening on %s (base_url=%s)", addr, baseURL)
-	return http.ListenAndServe(addr, sessions.LoadAndSave(r))
+	server := &http.Server{
+		Addr:              ":" + cfg.HTTPPort,
+		Handler:           sessions.LoadAndSave(r),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	serverErr := make(chan error, 1)
+	go func() {
+		log.Printf("auth: listening on %s (base_url=%s)", server.Addr, baseURL)
+		serverErr <- server.ListenAndServe()
+	}()
+
+	select {
+	case <-ctx.Done():
+		log.Printf("api: sinal recebido, encerrando")
+	case err := <-serverErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			stop()
+			return err
+		}
+		return nil
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = server.Shutdown(shutdownCtx)
+	if scheduler != nil {
+		_ = scheduler.Shutdown()
+	}
+	return nil
 }

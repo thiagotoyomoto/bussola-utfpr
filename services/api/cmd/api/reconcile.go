@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"os"
 	"time"
@@ -16,6 +17,58 @@ type reconcileCLIOptions struct {
 	Repair   bool
 	Interval time.Duration
 	Metrics  bool
+}
+
+func runReconcileCommand(args []string) error {
+	flags := flag.NewFlagSet("api reconcile", flag.ContinueOnError)
+	// Compat com a forma antiga (`graph-writer --reconcile ...`): ignorada,
+	// o subcomando já seleciona o modo.
+	flags.Bool("reconcile", false, "compat: selecionado pelo subcomando reconcile")
+	graph := flags.String(
+		"reconcile-graph", "",
+		"grafo alvo da reconciliação; vazio usa SEARCH_GRAPH (o mesmo consumido por GET /search/v1)",
+	)
+	repair := flags.Bool(
+		"reconcile-repair", true,
+		"reemite Created/Updated para entidades ausentes/desatualizadas; órfãos nunca são apagados automaticamente",
+	)
+	interval := flags.Duration(
+		"reconcile-interval", 0,
+		"intervalo entre execuções agendadas; 0 executa uma vez (uso típico: cron 1x/dia)",
+	)
+	metrics := flags.Bool(
+		"reconcile-metrics", false,
+		"imprime as métricas da reconciliação no formato Prometheus em stdout",
+	)
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+
+	cfg, err := graphwriter.ConfigFromEnv()
+	if err != nil {
+		return err
+	}
+
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	pingCtx, cancelPing := context.WithTimeout(ctx, 10*time.Second)
+	err = pool.Ping(pingCtx)
+	cancelPing()
+	if err != nil {
+		return err
+	}
+
+	return runReconcile(ctx, cfg, pool, reconcileCLIOptions{
+		Graph:    *graph,
+		Repair:   *repair,
+		Interval: *interval,
+		Metrics:  *metrics,
+	})
 }
 
 func runReconcile(
@@ -91,7 +144,7 @@ func runReconcile(
 		log.Printf(
 			"graph-writer: reconcile encontrou divergências no grafo %s; "+
 				"órfãos do grafo são apenas reportados e exigem intervenção manual (ver README)",
-			report.Graph,
+			opts.Graph,
 		)
 		return nil
 	}

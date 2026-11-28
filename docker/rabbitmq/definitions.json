@@ -11,7 +11,7 @@
   "permissions": [
     { "user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
     { "user": "conduit", "vhost": "/", "configure": "^$", "write": ".*", "read": "^$" },
-    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.graph-writer\\..*" },
+    { "user": "graph-writer", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.graph-writer\\..*|^bussola\\.registry\\.lattes\\.knowledge_area$" },
     { "user": "lattes", "vhost": "/", "configure": "^$", "write": "^$", "read": "^bussola\\.lattes\\..*" }
   ],
   "exchanges": [
