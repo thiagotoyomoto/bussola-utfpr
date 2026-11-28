@@ -2,8 +2,8 @@ FROM docker.io/eclipse-temurin:21-jre-alpine
 
 # Versoes fixadas do Apache Jena/Fuseki. Para trocar, reconstrua a imagem
 # (podman-compose build fuseki); mantenha FUSEKI_VERSION e JENA_VERSION iguais.
-ARG FUSEKI_VERSION=6.2.0
-ARG JENA_VERSION=6.2.0
+ARG FUSEKI_VERSION=6.3.0
+ARG JENA_VERSION=6.3.0
 
 ENV FUSEKI_HOME=/opt/fuseki \
     JENA_HOME=/opt/jena \
