@@ -1,0 +1,194 @@
+# Deploy com imagens prontas do GHCR (sem build local).
+#
+# Uso na VPS:
+#   IMAGE_TAG=latest docker compose -f compose.prod.yaml up -d
+#
+# Requer .env ao lado com segredos e host público, ex.:
+#   IMAGE_TAG=latest
+#   API_BASE_URL=/api  (ou URL absoluta, ex.: http://189.24.27.136:9081/api)
+#   HTTP_SCHEMA=https
+#   HTTP_DOMAIN=seu-dominio
+#   HTTP_CORS_ALLOWED_ORIGINS=https://seu-dominio
+#   AUTH_SESSION_COOKIE_SECURE=true
+#   POSTGRES_PASSWORD=...
+#   FUSEKI_ADMIN_PASSWORD=... FUSEKI_SERVICE_PASSWORD=...
+#   AUTH_PROVIDER_GOOGLE_CLIENT_ID/SECRET=...
+#   CONDUIT_API_TOKEN=$(openssl rand -hex 32)
+#
+# Notas:
+# - api/web expostos só via traefik (mesma origem: / -> web, /api -> api).
+# - LATTES_ENABLED=false por padrão: a imagem api é distroless, sem
+#   Chromium/Playwright para o worker de Lattes.
+# - RABBITMQ_URL usa o usuário `graph-writer` (guest é loopback-only e
+#   não autentica entre containers). Garanta que
+#   GRAPH_WRITER_RABBITMQ_PASSWORD/LATTES_RABBITMQ_PASSWORD no .env
+#   confiram com o definitions.json baked na imagem rabbitmq.
+# - Pipelines do conduit e confs do postgres são mounts de repo,
+#   como no compose.yaml de dev.
+
+services:
+  traefik:
+    image: docker.io/traefik:v3.3
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./docker/traefik/dynamic.yml:/etc/traefik/conf.d/bussola.yml:ro
+    depends_on:
+      - api
+      - web
+
+  web:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/web:${IMAGE_TAG:-latest}
+    expose:
+      - "80"
+    environment:
+      # Runtime: gera /config.js no startup (sem rebuild). Aceita caminho
+      # relativo (/api) ou URL absoluta (http://189.24.27.136:9081/api).
+      # Cross-origin exige HTTP_CORS_ALLOWED_ORIGINS na API com a origem do web.
+      API_BASE_URL: ${API_BASE_URL:-/api}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/api:${IMAGE_TAG:-latest}
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      fuseki:
+        condition: service_healthy
+    expose:
+      - "8080"
+    env_file:
+      - .env
+    environment:
+      HTTP_PORT: "8080"
+      HTTP_PREFIX: /api
+      LATTES_ENABLED: "false"
+      DATABASE_DEFAULT_HOST: postgresql
+      DATABASE_DEFAULT_PORT: "5432"
+      SEARCH_FUSEKI_QUERY_URL: http://fuseki:3030/bussola/query
+      FUSEKI_UPDATE_URL: http://fuseki:3030/bussola/update
+      RABBITMQ_URL: amqp://graph-writer:${GRAPH_WRITER_RABBITMQ_PASSWORD:-change-me-graph-writer}@rabbitmq:5672/
+      LATTES_RABBITMQ_URL: amqp://lattes:${LATTES_RABBITMQ_PASSWORD:-change-me-lattes}@rabbitmq:5672/
+    # Sem healthcheck: imagem distroless, sem shell/wget.
+
+  dbx:
+    image: t8y2/dbx:latest
+    environment:
+      DBX_DISABLE_PASSWORD: "true"
+    ports:
+      - "4224:4224"
+    volumes:
+      - dbx-data:/app/data
+
+  postgresql:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/postgres:${IMAGE_TAG:-latest}
+    hostname: postgresql
+    mem_limit: 500m
+    command:
+      - "postgres"
+      - "-c"
+      - "config_file=/etc/postgresql/postgresql.conf"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgresql-data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  fuseki:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/fuseki:${IMAGE_TAG:-latest}
+    hostname: fuseki
+    ports:
+      - "3030:3030"
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -Djava.io.tmpdir=/tmp"
+      FUSEKI_DATA_DIR: /fuseki/databases/bussola
+      FUSEKI_ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:-change-me-admin}
+      FUSEKI_SERVICE_PASSWORD: ${FUSEKI_SERVICE_PASSWORD:-change-me-service}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3030/$/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - fuseki-data:/fuseki/databases
+      - fuseki-run:/fuseki/run
+
+  rabbitmq:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/rabbitmq:${IMAGE_TAG:-latest}
+    hostname: rabbitmq
+    ports:
+      - "15672:15672"
+      - "5672:5672"
+    environment:
+      - RABBITMQ_ENABLED_PLUGINS_FILE=/etc/rabbitmq/extensions.conf
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq:z
+    healthcheck:
+      test: rabbitmq-diagnostics ping
+      interval: 60s
+      timeout: 5s
+      retries: 2
+      start_period: 30s
+      start_interval: 10s
+
+  conduit:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/conduit:${IMAGE_TAG:-latest}
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CONDUIT_HTTP_PORT:-8081}:8080"
+    environment:
+      CONDUIT_DB_TYPE: badger
+      CONDUIT_DB_BADGER_PATH: /data/conduit.db
+      CONDUIT_LOG_FORMAT: json
+      CONDUIT_CONNECTORS_PATH: /connectors
+      CONDUIT_PIPELINES_PATH: /pipelines
+      CONDUIT_API_TOKEN: ${CONDUIT_API_TOKEN:?CONDUIT_API_TOKEN não definido no .env}
+    volumes:
+      - conduit-data:/data:z
+      - ./docker/conduit/pipelines:/pipelines:ro
+    stop_grace_period: 45s
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  dbx-data:
+  postgresql-data:
+  fuseki-data:
+  fuseki-run:
+  rabbitmq-data:
+  conduit-data:

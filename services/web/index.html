@@ -12,6 +12,9 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Config runtime injetada no startup do container (API_BASE_URL).
+         Em dev, serve public/config.js (placeholder -> cai para VITE_API_BASE_URL). -->
+    <script src="/config.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

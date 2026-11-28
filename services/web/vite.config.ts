@@ -15,6 +15,14 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // Mesma origem da prod (/api -> api): permite rodar o front dev com
+      // API_BASE_URL=/api e sem CORS. O rewrite remove o prefixo porque a
+      // API escuta em /search, /registry (o Traefik faz o strip na prod).
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
       '/search': {
         target: 'http://localhost:8080',
         changeOrigin: true,

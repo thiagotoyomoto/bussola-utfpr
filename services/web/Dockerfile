@@ -12,4 +12,8 @@ RUN npm run build
 FROM docker.io/library/nginx:1.29-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+# Entrypoint oficial do nginx executa /docker-entrypoint.d/*.sh antes de subir:
+# gera /usr/share/nginx/html/config.js a partir de $API_BASE_URL (runtime).
+COPY docker-entrypoint.d/ /docker-entrypoint.d/
+RUN chmod +x /docker-entrypoint.d/30-config-js.sh
 EXPOSE 80

@@ -3,13 +3,31 @@ import type { SearchGraphFilters } from './types'
 /**
  * Base da API sem hardcode.
  *
- * - `VITE_API_BASE_URL` trocável sem rebuild de lógica (apenas env).
- * - Default: `http://localhost:8080`.
- * - Se configurado como string vazia (`VITE_API_BASE_URL=`), usa origem
- *   relativa (mesma origem), o que permite usar o proxy de dev do Vite
- *   (`/search`, `/registry` -> `http://localhost:8080`) sem CORS.
+ * Ordem de precedência:
+ * 1. Runtime: `window.__APP_CONFIG__.API_BASE_URL`, gerado no startup do
+ *    container nginx a partir de `$API_BASE_URL` (`docker-entrypoint.d/30-config-js.sh`,
+ *    servido como `/config.js`). Aceita caminho relativo (`/api`, `""`) ou
+ *    URL absoluta (`http://189.24.27.136:9081`, com ou sem sufixo `/api`).
+ *    Permite trocar a API sem rebuild — basta reiniciar o container.
+ * 2. Build-time: `VITE_API_BASE_URL` (fallback quando `/config.js` não existe
+ *    ou não define a chave, ex.: `vite dev`).
+ * 3. Default: `http://localhost:8080`.
+ * - String vazia (`""`) usa origem relativa (mesma origem), o que permite
+ *   usar o proxy de dev do Vite (`/search`, `/registry` -> `http://localhost:8080`)
+ *   sem CORS.
  */
+function readRuntimeApiBaseUrl(): string | undefined {
+  if (typeof window === 'undefined') return undefined
+  const raw = window.__APP_CONFIG__?.API_BASE_URL
+  return typeof raw === 'string' ? raw : undefined
+}
+
 export function getApiBaseUrl(): string {
+  const runtime = readRuntimeApiBaseUrl()
+  if (runtime !== undefined) {
+    if (runtime.trim() === '') return ''
+    return runtime.trim().replace(/\/+$/, '')
+  }
   const raw = import.meta.env.VITE_API_BASE_URL as string | undefined
   if (raw !== undefined && raw.trim() === '') return ''
   if (!raw || !raw.trim()) return 'http://localhost:8080'

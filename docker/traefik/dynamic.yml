@@ -9,7 +9,10 @@
 # Env necessário para fechar o ciclo na mesma origem:
 #   API: HTTP_PREFIX=/api  (BaseURL p/ callback OIDC; roteamento continua sem
 #        prefixo porque o Traefik remove /api antes de repassar)
-#   WEB (build): VITE_API_BASE_URL=/api  (browser chama a mesma origem, sem CORS)
+#   WEB (runtime): API_BASE_URL=/api  (browser chama a mesma origem, sem CORS;
+#        injetado em /config.js no startup do container, sem rebuild).
+#        Aceita URL absoluta (ex.: http://189.24.27.136:9081/api), mas aí
+#        exige CORS na API para a origem do web.
 #   API CORS: HTTP_CORS_ALLOWED_ORIGINS com só a origem pública,
 #        ex.: https://seu-dominio.
 
