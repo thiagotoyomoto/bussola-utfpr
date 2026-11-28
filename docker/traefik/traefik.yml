@@ -1,0 +1,53 @@
+# Traefik — config estática (exemplo).
+#
+# Proxy reverso por PATH (não por subdomínio), ambos buildados:
+#   /api/* -> API Go buildada (mantém 8080) com strip do prefixo
+#   /*     -> front-end buildado (arquivos estáticos via nginx:80)
+#
+# A API hoje NÃO serve sob o prefixo (HTTP_PREFIX só compõe a BaseURL
+# p/ OIDC em services/api/cmd/api/config.go), por isso o Traefik faz
+# StripPrefix: o browser chama /api/search/..., a API recebe /search/...
+#
+# Uso via compose (traefik + api + web na mesma rede):
+#   services:
+#     traefik:
+#       image: traefik:v3.3
+#       ports: ["80:80"]
+#       volumes:
+#         - ./docker/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+#         - ./docker/traefik/dynamic.yml:/etc/traefik/conf.d/bussola.yml:ro
+#     api:
+#       build: ./services/api   # binário Go escutando em 8080
+#     web:
+#       build: ./services/web   # nginx servindo o dist/ em 80
+#
+# Portas consideradas (as mesmas do compose.yaml + defaults):
+#   API  8080 (HTTP_PORT, mantida) | web 80 (nginx estático interno) |
+#   fuseki 3030, postgres 5432, rabbitmq 5672/15672, conduit 8081, dbx 4224
+#   (só web/API passam pelo Traefik; o resto continua direto).
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+# Dashboard só local. Em produção: false + basicAuth no router.
+api:
+  dashboard: false
+
+log:
+  level: INFO
+
+entryPoints:
+  web:
+    address: ":80"
+  # Descomente para HTTPS com Let's Encrypt:
+  # websecure:
+  #   address: ":443"
+
+providers:
+  file:
+    directory: /etc/traefik/conf.d
+    watch: true
+
+# Ping interno do próprio Traefik (não confundir com /healthz da API).
+ping: {}

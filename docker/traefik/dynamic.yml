@@ -1,0 +1,50 @@
+# Traefik — config dinâmica (exemplo): roteamento por PATH.
+#
+# Montar em: /etc/traefik/conf.d/bussola.yml (ver traefik.yml ao lado).
+#
+# Regras (ambos buildados, mesma rede compose):
+#   http://<host>/api/... -> http://api:8080/... (strip /api, porta mantida)
+#   http://<host>/...     -> http://web:80/... (nginx com o dist/ buildado)
+#
+# Env necessário para fechar o ciclo na mesma origem:
+#   API: HTTP_PREFIX=/api  (BaseURL p/ callback OIDC; roteamento continua sem
+#        prefixo porque o Traefik remove /api antes de repassar)
+#   WEB (build): VITE_API_BASE_URL=/api  (browser chama a mesma origem, sem CORS)
+#   API CORS: HTTP_CORS_ALLOWED_ORIGINS com só a origem pública,
+#        ex.: https://seu-dominio.
+
+http:
+  routers:
+    api:
+      rule: "PathPrefix(`/api`)"
+      service: api
+      entryPoints:
+        - web
+      middlewares:
+        - api-strip
+      priority: 10
+
+    web:
+      rule: "PathPrefix(`/`)"
+      service: web
+      entryPoints:
+        - web
+      priority: 1
+
+  middlewares:
+    api-strip:
+      stripPrefix:
+        prefixes:
+          - "/api"
+
+  services:
+    api:
+      loadBalancer:
+        servers:
+          - url: "http://api:8080"
+
+    web:
+      loadBalancer:
+        servers:
+          # Front buildado: nginx servindo arquivos estáticos (dist/) em 80.
+          - url: "http://web:80"
