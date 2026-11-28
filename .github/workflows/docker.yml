@@ -1,6 +1,6 @@
 # Build das imagens próprias e push para o GitHub Container Registry.
 #
-# Imagens: ghcr.io/<owner>/<repo>/api, /web, /fuseki, /postgres, /conduit
+# Imagens: ghcr.io/<owner>/<repo>/api, /web, /fuseki, /postgres, /conduit, /rabbitmq
 # Tags: latest (main), <branch>, <tag>, <sha>.
 # Em PR só faz build (sem push).
 name: docker
@@ -40,6 +40,10 @@ jobs:
           - image: conduit
             context: .
             dockerfile: docker/conduit/Dockerfile
+            platforms: linux/amd64,linux/arm64
+          - image: rabbitmq
+            context: docker/rabbitmq
+            dockerfile: docker/rabbitmq/Dockerfile
             platforms: linux/amd64,linux/arm64
           # Pacote PGDG pinado para amd64 (binary-amd64); sem build arm64.
           - image: postgres

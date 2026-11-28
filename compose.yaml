@@ -70,7 +70,9 @@ services:
       - fuseki-run:/fuseki/run
 
   rabbitmq:
-    image: rabbitmq:4.3.6-management
+    build:
+      context: ./docker/rabbitmq
+      dockerfile: Dockerfile
     hostname: rabbitmq
     ports:
       - "15672:15672"
@@ -78,9 +80,6 @@ services:
     environment:
       - RABBITMQ_ENABLED_PLUGINS_FILE=/etc/rabbitmq/extensions.conf
     volumes:
-      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
-      - ./docker/rabbitmq/extensions.conf:/etc/rabbitmq/extensions.conf:ro
-      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
       - rabbitmq-data:/var/lib/rabbitmq:z
     healthcheck:
       test: rabbitmq-diagnostics ping
