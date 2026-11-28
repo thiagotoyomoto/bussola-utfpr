@@ -29,8 +29,6 @@ services:
       - "5432:5432"
     volumes:
       - postgresql-data:/var/lib/postgresql
-      - ./docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
-      - ./docker/postgres/conf.d:/etc/postgresql/conf.d:ro
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]

@@ -138,5 +138,8 @@ podman-compose up -d --build postgresql
 # nunca: podman-compose down -v  /  podman volume rm bussola_postgresql-data
 ```
 
-O `docker/postgres/postgresql.conf`, `conf.d/` e `init/` continuam montados
-como antes (ver `compose.yaml`).
+O `docker/postgres/postgresql.conf` e o `conf.d/` vão copiados para dentro da
+imagem (`/etc/postgresql/`, ver `Dockerfile`), por isso a tag da imagem
+corresponde ao config testado e não há bind mount desses arquivos
+(ver `compose.yaml`). Só o `init/` continua montado
+(`/docker-entrypoint-initdb.d`).
