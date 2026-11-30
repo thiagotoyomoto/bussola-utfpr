@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import './GestaoDocentes.css'
 import type { NavigateToPage } from '../../types'
 import { ApiError, fetchJson } from '../../lib/api'
@@ -32,6 +32,8 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [status, setStatus] = useState('')
   const [operationError, setOperationError] = useState<string | null>(null)
   const [searchReloadToken, setSearchReloadToken] = useState(0)
+  const [removalNoticeName, setRemovalNoticeName] = useState('')
+  const removalNoticeRef = useRef<HTMLDialogElement>(null)
   const {
     organizations,
     loading: organizationsLoading,
@@ -335,15 +337,28 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
                       </td>
                       <td>Não associado</td>
                       <td>
-                        <button
-                          className="faculty-management__remove"
-                          type="button"
-                          disabled
-                          aria-label={`Remover ${professor.full_name}; ação não disponível na API`}
-                          title="A API atual não oferece remoção de docentes."
-                        >
-                          Remover
-                        </button>
+                        <div className="faculty-management__actions">
+                          <button
+                            className="faculty-management__remove"
+                            type="button"
+                            disabled
+                            aria-describedby="faculty-removal-unavailable"
+                          >
+                            Remover
+                          </button>
+                          <button
+                            className="faculty-management__removal-info"
+                            type="button"
+                            aria-label={`Por que a remoção de ${professor.full_name} está indisponível?`}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              setRemovalNoticeName(professor.full_name)
+                              removalNoticeRef.current?.showModal()
+                            }}
+                          >
+                            Por quê?
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -351,6 +366,33 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
               </table>
             </div>
           )}
+          <p className="visually-hidden" id="faculty-removal-unavailable">
+            A API atual não oferece remoção de docentes.
+          </p>
+          <dialog
+            className="faculty-management__dialog"
+            ref={removalNoticeRef}
+            aria-labelledby="faculty-removal-title"
+            aria-describedby="faculty-removal-description"
+            onClose={() => setRemovalNoticeName('')}
+          >
+            <h2 id="faculty-removal-title">Remoção indisponível</h2>
+            <p id="faculty-removal-description">
+              {removalNoticeName
+                ? `Não é possível remover ${removalNoticeName} porque a API ainda não oferece essa operação.`
+                : 'Não é possível remover docentes porque a API ainda não oferece essa operação.'}
+              {' '}Nenhum cadastro foi alterado.
+            </p>
+            <div className="faculty-management__dialog-actions">
+              <button
+                className="faculty-management__dialog-close"
+                type="button"
+                onClick={() => removalNoticeRef.current?.close()}
+              >
+                Entendi
+              </button>
+            </div>
+          </dialog>
         </section>
       </section>
     </main>
