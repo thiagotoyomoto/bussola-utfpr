@@ -1,55 +1,19 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import './PerfilDocente.css'
-import type { NavigateToPage, UserProfile } from '../../types'
-import { getTeacherAvailability } from '../../data/teacherAvailability'
+import type { NavigateToPage, NavigationState, UserProfile } from '../../types'
+import type { SearchGraphFilters } from '../../lib/types'
+import { useSearchList } from '../../hooks/useSearchList'
 
-const thesisTopics = [
-  {
-    title: 'Análise de Discurso em Redes Sociais',
-    description:
-      'Investigue como narrativas, identidades e sentidos são construídos em publicações e interações nas redes sociais.',
-    area: 'Metodologia de Pesquisa',
-    keywords: ['Análise de discurso', 'Redes sociais', 'Narrativas digitais'],
-    team: 'Tamanho de equipe negociável',
-    audience: 'Sistemas de Informação e Engenharia de Computação',
-  },
-  {
-    title: 'Metodologia de Pesquisa Qualitativa',
-    description:
-      'Explore estratégias de coleta e interpretação de dados para compreender experiências e contextos sociais.',
-    area: 'Metodologia de Pesquisa',
-    keywords: ['Métodos qualitativos', 'Entrevistas', 'Pesquisa-ação'],
-    team: 'Tamanho de equipe negociável',
-    audience: 'Sistemas de Informação',
-  },
-  {
-    title: 'Etnografia Digital',
-    description:
-      'Estude práticas e culturas de comunidades on-line com observação participante e registro de campo digital.',
-    area: 'Pesquisa Digital',
-    keywords: ['Observação participante', 'Comunidades on-line', 'Cultura digital'],
-    team: 'Tamanho de equipe negociável',
-    audience: 'Engenharia de Computação',
-  },
-]
-
-const publications = [
-  {
-    title: 'Narrativas digitais e engajamento em redes sociais',
-    venue: 'Revista de Metodologia Aplicada',
-    year: '2024',
-  },
-  {
-    title: 'Entrevistas em profundidade na pesquisa qualitativa contemporânea',
-    venue: 'Cadernos de Pesquisa Social',
-    year: '2023',
-  },
-  {
-    title: 'Observação participante em comunidades on-line',
-    venue: 'Anais do Simpósio de Cultura Digital',
-    year: '2022',
-  },
-]
+const EMPTY_FILTERS: SearchGraphFilters = {
+  knowledgeAreaIds: [],
+  organizationIds: [],
+  organizationalUnitIds: [],
+  available: null,
+  publicationTitle: '',
+  professorName: '',
+  themeTitle: '',
+}
 
 function PerfilDocente({
   profile,
@@ -59,18 +23,40 @@ function PerfilDocente({
   onNavigate: NavigateToPage
 }) {
   const isStudent = profile === 'student'
-  const [availableForTcc] = useState(getTeacherAvailability)
+  const location = useLocation()
+  const routeState: NavigationState | null =
+    typeof location.state === 'object' && location.state !== null
+      ? location.state as NavigationState
+      : null
+  const [selectedTeacherId, setSelectedTeacherId] = useState('')
   const [expandedTopics, setExpandedTopics] = useState<string[]>([])
+  const [reloadToken, setReloadToken] = useState(0)
+  const {
+    professors,
+    loading,
+    error,
+  } = useSearchList({
+    filters: EMPTY_FILTERS,
+    page: 1,
+    pageSize: 100,
+    reloadToken,
+  })
 
-  const toggleTopicDescription = (title: string) => {
+  const activeTeacherId = routeState?.teacherId ?? selectedTeacherId
+  const teacher = activeTeacherId
+    ? professors.find((professor) => professor.id === activeTeacherId)
+    : undefined
+  const topics = teacher?.themes?.filter((topic) => topic.active) ?? []
+  const knowledgeAreas = teacher?.knowledge_areas ?? []
+  const publications = teacher?.publications ?? []
+
+  const toggleTopicDescription = (id: string) => {
     setExpandedTopics((expanded) =>
-      expanded.includes(title)
-        ? expanded.filter((topicTitle) => topicTitle !== title)
-        : [...expanded, title],
+      expanded.includes(id)
+        ? expanded.filter((topicId) => topicId !== id)
+        : [...expanded, id],
     )
   }
-
-  const knowledgeAreas = [...new Set(thesisTopics.map((topic) => topic.area))]
 
   return (
     <main className="student-profile" id="main-content" tabIndex={-1}>
@@ -79,126 +65,197 @@ function PerfilDocente({
           <div className="profile-page-heading__identity">
             <img src="/bussola.png" alt="" aria-hidden="true" />
             <div>
-              <h1 id="profile-page-title">Perfil docente e temas de TCC</h1>
+              <h1 id="profile-page-title">Perfil docente</h1>
               <p>
                 {isStudent
-                  ? 'Conheça a docente e escolha um tema de TCC para sua candidatura.'
-                  : 'Conheça a docente, sua área de pesquisa e os temas de orientação.'}
+                  ? 'Conheça o docente, suas áreas de pesquisa e os temas de TCC.'
+                  : 'Conheça as áreas de pesquisa, temas de TCC e publicações.'}
               </p>
             </div>
           </div>
-
         </header>
 
-        <div className="profile-content profile-content--stacked">
-          <section className="faculty-profile-card" aria-labelledby="faculty-name">
-            <div className="faculty-identity">
-              <span className="faculty-avatar" aria-hidden="true">AB</span>
-              <div>
-                <h2 id="faculty-name">Ana Beatriz</h2>
-                <p>Docente · orientação de TCC</p>
-              </div>
-            </div>
-
-            <p className="faculty-availability">
-              <span
-                className={`faculty-availability__dot${availableForTcc ? ' is-available' : ''}`}
-                aria-hidden="true"
-              />
-              Disponível para orientação de TCC: {availableForTcc ? 'Sim' : 'Não'}
+        {loading && (
+          <div className="profile-loading" role="status" aria-live="polite" aria-busy="true">
+            Carregando perfil docente...
+          </div>
+        )}
+        {error && !loading && (
+          <div className="profile-load-error" role="alert">
+            <p>{error.message}</p>
+            <button type="button" onClick={() => setReloadToken((token) => token + 1)}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
+        {!loading && !error && !teacher && (
+          professors.length === 0 ? (
+            <p className="profile-empty-state" role="status">Nenhum docente foi encontrado.</p>
+          ) : routeState?.teacherId ? (
+            <p className="profile-empty-state" role="status">
+              O perfil docente solicitado não foi encontrado na lista carregada.
             </p>
-          </section>
+          ) : (
+            <div className="profile-teacher-picker">
+              <label htmlFor="profile-teacher">Selecione um docente para consultar o perfil</label>
+              <select
+                id="profile-teacher"
+                value={selectedTeacherId}
+                onChange={(event) => setSelectedTeacherId(event.target.value)}
+              >
+                <option value="">Selecione um docente</option>
+                {professors.map((professor) => (
+                  <option key={professor.id} value={professor.id}>{professor.name}</option>
+                ))}
+              </select>
+            </div>
+          )
+        )}
 
-          <section className="faculty-areas-card" aria-labelledby="faculty-areas-title">
-            <h2 id="faculty-areas-title">Áreas de conhecimento</h2>
-            <ul className="faculty-areas-list">
-              {knowledgeAreas.map((area) => (
-                <li key={area}>{area}</li>
-              ))}
-            </ul>
-          </section>
+        {teacher && !loading && !error && (
+          <div className="profile-content profile-content--stacked">
+            {!routeState?.teacherId && (
+              <div className="profile-teacher-picker profile-teacher-picker--full">
+                <label htmlFor="profile-teacher">Docente do perfil</label>
+                <select
+                  id="profile-teacher"
+                  value={selectedTeacherId}
+                  onChange={(event) => {
+                    setSelectedTeacherId(event.target.value)
+                    setExpandedTopics([])
+                  }}
+                >
+                  {professors.map((professor) => (
+                    <option key={professor.id} value={professor.id}>{professor.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <section className="faculty-profile-card" aria-labelledby="faculty-name">
+              <div className="faculty-identity">
+                <span className="faculty-avatar" aria-hidden="true">
+                  {teacher.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('pt-BR')}
+                </span>
+                <div>
+                  <h2 id="faculty-name">{teacher.name}</h2>
+                  <p>Docente · orientação de TCC</p>
+                </div>
+              </div>
 
-          <section className="thesis-topics-section" aria-labelledby="thesis-topics-title">
+              <p className="faculty-availability">
+                <span
+                  className={`faculty-availability__dot${teacher.available === true ? ' is-available' : ''}`}
+                  aria-hidden="true"
+                />
+                Disponível para orientação de TCC:{' '}
+                {teacher.available === true
+                  ? 'Sim'
+                  : teacher.available === false
+                    ? 'Não'
+                    : 'Não informado'}
+              </p>
+              {teacher.lattes_url && (
+                <a className="faculty-lattes-link" href={teacher.lattes_url} target="_blank" rel="noreferrer">
+                  Currículo Lattes <span className="visually-hidden">(abre em nova aba)</span>
+                </a>
+              )}
+            </section>
+
+            <section className="faculty-areas-card" aria-labelledby="faculty-areas-title">
+              <h2 id="faculty-areas-title">Áreas de conhecimento</h2>
+              {knowledgeAreas.length > 0 ? (
+                <ul className="faculty-areas-list">
+                  {knowledgeAreas.map((area) => <li key={area.id}>{area.name}</li>)}
+                </ul>
+              ) : (
+                <p className="profile-section-empty">Nenhuma área de conhecimento informada.</p>
+              )}
+            </section>
+
+            <section className="thesis-topics-section" aria-labelledby="thesis-topics-title">
               <header className="thesis-topics-heading">
                 <div>
                   <h2 id="thesis-topics-title">Temas de TCC</h2>
                   <p>
                     {isStudent
-                      ? `${thesisTopics.length} temas · escolha o que deseja desenvolver`
-                      : `${thesisTopics.length} temas de orientação disponíveis`}
+                      ? `${topics.length} ${topics.length === 1 ? 'tema ativo' : 'temas ativos'}`
+                      : `${topics.length} ${topics.length === 1 ? 'tema disponível' : 'temas disponíveis'}`}
                   </p>
                 </div>
                 {isStudent && (
                   <button
                     className="new-topic-application"
                     type="button"
-                    onClick={() => onNavigate('candidatura')}
+                    onClick={() => onNavigate('candidatura', { teacherId: teacher.id })}
                   >
                     Enviar candidatura para um novo tema
                   </button>
                 )}
               </header>
 
-              <ul className="faculty-thesis-topics">
-                {thesisTopics.map((topic) => (
-                  <li key={topic.title}>
-                    <article className="faculty-thesis-topic">
-                      <div className="faculty-thesis-topic__content">
-                        <h3>{topic.title}</h3>
-                        {!expandedTopics.includes(topic.title) && (
-                          <p className="faculty-topic-summary">
-                            {topic.description.slice(0, 100)}…
-                          </p>
-                        )}
-                        <button
-                          className="faculty-topic-toggle"
-                          type="button"
-                          aria-expanded={expandedTopics.includes(topic.title)}
-                          aria-controls={`topic-description-${topic.title.replaceAll(' ', '-')}`}
-                          onClick={() => toggleTopicDescription(topic.title)}
-                        >
-                          {expandedTopics.includes(topic.title) ? 'Ver menos' : 'Ver mais'}
-                        </button>
-                        {expandedTopics.includes(topic.title) && (
-                          <div
-                            className="faculty-topic-details"
-                            id={`topic-description-${topic.title.replaceAll(' ', '-')}`}
-                          >
-                          <p>{topic.description}</p>
-                          <dl>
-                            <div><dt>Área de conhecimento</dt><dd>{topic.area}</dd></div>
-                            <div><dt>Equipe</dt><dd>{topic.team}</dd></div>
-                            <div><dt>Divulgação</dt><dd>{topic.audience}</dd></div>
-                          </dl>
+              {topics.length > 0 ? (
+                <ul className="faculty-thesis-topics">
+                  {topics.map((topic) => {
+                    const isExpanded = expandedTopics.includes(topic.id)
+                    const descriptionId = `topic-description-${topic.id}`
+                    return (
+                      <li key={topic.id}>
+                        <article className="faculty-thesis-topic">
+                          <div className="faculty-thesis-topic__content">
+                            <h3>{topic.title}</h3>
+                            {!isExpanded && topic.description && (
+                              <p className="faculty-topic-summary">
+                                {topic.description.length > 100
+                                  ? `${topic.description.slice(0, 100)}…`
+                                  : topic.description}
+                              </p>
+                            )}
+                            {topic.description && topic.description.length > 100 && (
+                              <button
+                                className="faculty-topic-toggle"
+                                type="button"
+                                aria-expanded={isExpanded}
+                                aria-controls={descriptionId}
+                                onClick={() => toggleTopicDescription(topic.id)}
+                              >
+                                {isExpanded ? 'Ver menos' : 'Ver mais'}
+                              </button>
+                            )}
+                            {topic.description && topic.description.length > 100 && (
+                              <div
+                                className="faculty-topic-details"
+                                id={descriptionId}
+                                hidden={!isExpanded}
+                              >
+                                <p>{topic.description}</p>
+                              </div>
+                            )}
                           </div>
-                        )}
-                        <ul className="topic-keywords" aria-label="Palavras-chave do tema">
-                          {topic.keywords.map((keyword) => <li key={keyword}>{keyword}</li>)}
-                        </ul>
-                      </div>
-                      {isStudent && (
-                        <button
-                          type="button"
-                          aria-label={`Candidatar-se ao tema ${topic.title}`}
-                          onClick={() =>
-                            onNavigate('candidatura', { topicTitle: topic.title })
-                          }
-                        >
-                          Candidatar-se neste tema
-                        </button>
-                      )}
-                    </article>
-                  </li>
-                ))}
-              </ul>
-              {isStudent && (
+                          {isStudent && (
+                            <button
+                              type="button"
+                              aria-label={`Candidatar-se ao tema ${topic.title}`}
+                              onClick={() =>
+                                onNavigate('candidatura', {
+                                  teacherId: teacher.id,
+                                  topicTitle: topic.title,
+                                })
+                              }
+                            >
+                              Candidatar-se neste tema
+                            </button>
+                          )}
+                        </article>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="profile-section-empty">Nenhum tema ativo informado para este docente.</p>
+              )}
+              {isStudent && topics.length > 0 && (
                 <p className="application-notice">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="10" />
-                    <path d="M12 11v5m0-8h.01" />
-                  </svg>
-                  A candidatura será avaliada pela docente. Tema e disponibilidade
-                  devem ser confirmados antes da orientação.
+                  A candidatura será avaliada pelo docente. Tema e disponibilidade devem ser confirmados antes da orientação.
                 </p>
               )}
             </section>
@@ -207,24 +264,29 @@ function PerfilDocente({
               <header className="thesis-topics-heading">
                 <div>
                   <h2 id="publications-title">Publicações</h2>
-                  <p>{publications.length} publicações da docente</p>
+                  <p>{publications.length} {publications.length === 1 ? 'publicação' : 'publicações'} do docente</p>
                 </div>
               </header>
-
-              <ul className="faculty-publications-list">
-                {publications.map((publication) => (
-                  <li key={publication.title}>
-                    <article className="faculty-publication">
-                      <h3>{publication.title}</h3>
-                      <p>
-                        {publication.venue} · {publication.year}
-                      </p>
-                    </article>
-                  </li>
-                ))}
-              </ul>
+              {publications.length > 0 ? (
+                <ul className="faculty-publications-list">
+                  {publications.map((publication) => (
+                    <li key={publication.id}>
+                      <article className="faculty-publication">
+                        <h3>{publication.title}</h3>
+                        <p>
+                          {[publication.category, publication.year].filter(Boolean).join(' · ')
+                            || 'Detalhes não informados'}
+                        </p>
+                      </article>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="profile-section-empty">Nenhuma publicação informada.</p>
+              )}
             </section>
-        </div>
+          </div>
+        )}
       </section>
     </main>
   )

@@ -1,38 +1,75 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import './Gestao.css'
 import type { NavigateToPage } from '../../types'
-import { getTeacherAvailability } from '../../data/teacherAvailability'
+import type { SearchGraphFilters } from '../../lib/types'
+import { useOrganizations } from '../../hooks/useOrganizations'
+import { useOrganizationalUnits } from '../../hooks/useOrganizationalUnits'
+import { useSearchList } from '../../hooks/useSearchList'
 
-const teachers = [
-  { name: 'Ana Beatriz', topics: 3, available: true, updated: '08/11/2026' },
-  { name: 'Marcos Silva', topics: 1, available: false, updated: '06/11/2026' },
-  { name: 'Sofia Martins', topics: 5, available: true, updated: '05/11/2026' },
-  { name: 'Rafael Costa', topics: 2, available: true, updated: '03/11/2026' },
-  { name: 'Laura Mendes', topics: 4, available: false, updated: '01/11/2026' },
-  { name: 'Pedro Almeida', topics: 3, available: true, updated: '28/10/2026' },
-]
+const EMPTY_FILTERS: SearchGraphFilters = {
+  knowledgeAreaIds: [],
+  organizationIds: [],
+  organizationalUnitIds: [],
+  available: null,
+  publicationTitle: '',
+  professorName: '',
+  themeTitle: '',
+}
+
+function isDainfUnit(unit: { acronym: string; name: string }): boolean {
+  return `${unit.acronym} ${unit.name}`.toLocaleLowerCase('pt-BR').includes('dainf')
+}
 
 function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [query, setQuery] = useState('')
   const [availability, setAvailability] = useState('todas')
-  const [anaAvailable] = useState(getTeacherAvailability)
-  const departmentTeachers = teachers.map((teacher) =>
-    teacher.name === 'Ana Beatriz'
-      ? { ...teacher, available: anaAvailable }
-      : teacher,
+  const { organizations, loading: organizationsLoading, error: organizationsError } = useOrganizations()
+  const {
+    units,
+    loading: unitsLoading,
+    error: unitsError,
+  } = useOrganizationalUnits(organizations.map((organization) => organization.id))
+  const departmentUnitIds = useMemo(
+    () => units.filter(isDainfUnit).map((unit) => unit.id),
+    [units],
   )
+  const listFilters = useMemo(
+    () => ({ ...EMPTY_FILTERS, organizationalUnitIds: departmentUnitIds }),
+    [departmentUnitIds],
+  )
+  const {
+    professors,
+    metadata,
+    loading: professorsLoading,
+    error: professorsError,
+  } = useSearchList({
+    filters: listFilters,
+    page: 1,
+    pageSize: 100,
+    enabled: !organizationsLoading && !unitsLoading && departmentUnitIds.length > 0,
+  })
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
-  const filteredTeachers = departmentTeachers.filter((teacher) => {
-    const matchesName = teacher.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
+  const filteredProfessors = professors.filter((professor) => {
+    const matchesName = professor.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
     const matchesAvailability =
       availability === 'todas' ||
-      (availability === 'sim' && teacher.available) ||
-      (availability === 'nao' && !teacher.available)
+      (availability === 'sim' && professor.available === true) ||
+      (availability === 'nao' && professor.available === false)
     return matchesName && matchesAvailability
   })
-  const availableCount = departmentTeachers.filter((teacher) => teacher.available).length
-  const topicCount = departmentTeachers.reduce((total, teacher) => total + teacher.topics, 0)
-  const availabilityRate = Math.round((availableCount / departmentTeachers.length) * 100)
+  const availableCount = professors.filter((professor) => professor.available === true).length
+  const topicCount = professors.reduce(
+    (total, professor) => total + (professor.themes?.filter((theme) => theme.active).length ?? 0),
+    0,
+  )
+  const totalCount = metadata.total
+  const availabilityRate =
+    totalCount > 0 && professors.length > 0
+      ? Math.round((availableCount / professors.length) * 100)
+      : null
+  const loading = organizationsLoading || unitsLoading || professorsLoading
+  const loadError = organizationsError ?? unitsError ?? professorsError
+  const noDepartmentUnit = !loading && !loadError && departmentUnitIds.length === 0
 
   return (
     <main className="gestao-dashboard" id="main-content" tabIndex={-1}>
@@ -41,28 +78,40 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
           <div className="management-heading__identity">
             <img src="/bussola.png" alt="" aria-hidden="true" />
             <div>
-              <h1 id="management-title">Coordenação de orientação</h1>
+              <h1 id="management-title">Gestão de orientação</h1>
               <p>Indicadores dos docentes do departamento DAINF.</p>
             </div>
           </div>
+          <button
+            className="report-button"
+            type="button"
+            onClick={() => onNavigate('gestao-docentes')}
+          >
+            Adicionar / remover docentes
+          </button>
         </header>
 
-        <div className="management-stats" role="group" aria-label="Indicadores do departamento DAINF">
+        <div
+          className="management-stats"
+          role="group"
+          aria-label="Indicadores do departamento DAINF"
+          aria-busy={loading}
+        >
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Taxa de disponibilidade</h2></div>
-            <p className="management-stat__value">{availabilityRate}%</p>
+            <p className="management-stat__value">{loading ? '…' : `${availabilityRate ?? '—'}${availabilityRate === null ? '' : '%'}`}</p>
             <p className="management-stat__description">
-              {availableCount} de {departmentTeachers.length} docentes disponíveis para orientação.
+              {loading ? 'Carregando indicadores...' : `${availableCount} de ${professors.length} docentes com disponibilidade informada.`}
             </p>
           </article>
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Docentes cadastrados</h2></div>
-            <p className="management-stat__value">{departmentTeachers.length}</p>
+            <p className="management-stat__value">{loading ? '…' : totalCount}</p>
             <p className="management-stat__description">Docentes do departamento no painel.</p>
           </article>
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Temas ofertados</h2></div>
-            <p className="management-stat__value">{topicCount}</p>
+            <p className="management-stat__value">{loading ? '…' : topicCount}</p>
             <p className="management-stat__description">Quantidade de temas de TCC cadastrados pelos docentes.</p>
           </article>
         </div>
@@ -98,60 +147,85 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
           </select>
         </form>
         <p className="sr-only" role="status" aria-live="polite">
-          {filteredTeachers.length}{' '}
-          {filteredTeachers.length === 1 ? 'docente encontrado' : 'docentes encontrados'}.
+          {filteredProfessors.length}{' '}
+          {filteredProfessors.length === 1 ? 'docente encontrado' : 'docentes encontrados'}.
         </p>
 
-        <div
-          className="teacher-table-wrapper"
-          role="region"
-          aria-label="Docentes, temas ofertados e disponibilidade"
-          tabIndex={0}
-        >
-          <table className="teacher-table">
-            <caption className="visually-hidden">
-              Quantidade de temas, disponibilidade e última atualização de cada docente.
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Docente</th>
-                <th scope="col">Temas ofertados</th>
-                <th scope="col">Disponibilidade</th>
-                <th scope="col">Última atualização</th>
-                <th scope="col">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTeachers.map((teacher) => (
-                <tr key={teacher.name}>
-                  <th scope="row">{teacher.name}</th>
-                  <td>{teacher.topics}</td>
-                  <td>
-                    <span className={`vacancy-badge${teacher.available ? '' : ' vacancy-badge--muted'}`}>
-                      {teacher.available ? 'Sim' : 'Não'}
-                    </span>
-                  </td>
-                  <td><time dateTime={teacher.updated.split('/').reverse().join('-')}>{teacher.updated}</time></td>
-                  <td>
-                    <div className="teacher-actions">
-                      <button
-                        type="button"
-                        aria-label={`Ver perfil de ${teacher.name}${teacher.name === 'Ana Beatriz' ? '' : ', perfil indisponível'}`}
-                        disabled={teacher.name !== 'Ana Beatriz'}
-                        onClick={() => onNavigate('perfil-docente')}
-                      >
-                        Ver perfil
-                      </button>
-                    </div>
-                  </td>
+        {loading && (
+          <p className="teacher-table__state" role="status" aria-live="polite" aria-busy="true">
+            Carregando docentes...
+          </p>
+        )}
+        {loadError && !loading && (
+          <p className="teacher-table__state" role="alert">{loadError.message}</p>
+        )}
+        {noDepartmentUnit && (
+          <p className="teacher-table__state" role="status">
+            A API não retornou uma unidade organizacional do DAINF.
+          </p>
+        )}
+        {!loading && !loadError && !noDepartmentUnit && (
+          <div
+            className="teacher-table-wrapper"
+            role="region"
+            aria-label="Docentes, temas ofertados e disponibilidade"
+            tabIndex={0}
+          >
+            <table className="teacher-table">
+              <caption className="visually-hidden">
+                Temas ofertados e disponibilidade de cada docente. A API atual não fornece a data da última atualização.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Docente</th>
+                  <th scope="col">Temas ofertados</th>
+                  <th scope="col">Disponibilidade</th>
+                  <th scope="col">Última atualização</th>
+                  <th scope="col">Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {filteredTeachers.length === 0 && (
-            <p className="teacher-table__empty">Nenhum docente corresponde aos filtros selecionados.</p>
-          )}
-        </div>
+              </thead>
+              <tbody>
+                {filteredProfessors.map((professor) => {
+                  const activeTopics = professor.themes?.filter((theme) => theme.active).length ?? 0
+                  const available = professor.available === true
+                  const unavailable = professor.available === false
+                  return (
+                    <tr key={professor.id}>
+                      <th scope="row">{professor.name}</th>
+                      <td>{activeTopics}</td>
+                      <td>
+                        <span className={`vacancy-badge${unavailable ? ' vacancy-badge--muted' : ''}`}>
+                          {available ? 'Sim' : unavailable ? 'Não' : 'Não informado'}
+                        </span>
+                      </td>
+                      <td aria-label="Data não fornecida pela API">—</td>
+                      <td>
+                        <div className="teacher-actions">
+                          <button
+                            type="button"
+                            aria-label={`Ver perfil de ${professor.name}`}
+                            onClick={() =>
+                              onNavigate('perfil-docente', { teacherId: professor.id })
+                            }
+                          >
+                            Ver perfil
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {filteredProfessors.length === 0 && (
+              <p className="teacher-table__empty">
+                {professors.length === 0
+                  ? 'Nenhum docente cadastrado neste departamento.'
+                  : 'Nenhum docente corresponde aos filtros selecionados.'}
+              </p>
+            )}
+          </div>
+        )}
       </section>
     </main>
   )

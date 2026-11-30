@@ -9,8 +9,10 @@ export type PageId =
   | 'perfil-docente'
   | 'cadastrar-tema'
   | 'gestao'
+  | 'gestao-docentes'
 
 export interface NavigationState {
+  teacherId?: string
   topicTitle?: string
   topicDescription?: string
   topicAreas?: string[]

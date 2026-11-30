@@ -110,6 +110,27 @@ export interface SearchListResponse {
   data: SearchListProfessor[]
 }
 
+export interface RegistryProfessor {
+  id: string
+  organizational_unit_id: string
+  full_name: string
+  availability: Array<{
+    id: string
+    academic_term: {
+      id: string
+      name: string
+      starts_on: string
+      ends_on: string
+    }
+    status: string
+    theme_ids: string[]
+    created_at: string
+    updated_at?: string
+  }>
+  created_at: string
+  updated_at?: string
+}
+
 export type OrganizationKind =
   | 'university'
   | 'research_center'

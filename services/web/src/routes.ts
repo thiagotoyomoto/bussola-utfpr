@@ -9,4 +9,5 @@ export const PAGE_PATHS: Record<PageId, string> = {
   'perfil-docente': '/perfil-docente',
   'cadastrar-tema': '/cadastrar-tema',
   gestao: '/gestao',
+  'gestao-docentes': '/gestao/docentes',
 }

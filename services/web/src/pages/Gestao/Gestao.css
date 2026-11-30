@@ -13,9 +13,7 @@
 
 .management-heading {
   align-items: center;
-  background: #fffdf0;
-  border: 0.0625rem solid #321e4b;
-  border-radius: var(--radius);
+  background: transparent;
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -51,8 +49,10 @@
   color: #321e4b;
   cursor: pointer;
   display: inline-flex;
+  font: inherit;
   gap: 0.5rem;
   font-weight: 700;
+  justify-content: center;
   min-height: 2.75rem;
   padding: 0.75rem 1rem;
 }
@@ -169,6 +169,14 @@
   margin-top: 1.5rem;
   overflow-x: auto;
   width: 100%;
+}
+
+.teacher-table__state {
+  background: #fff;
+  border: 0.0625rem solid #9583a8;
+  border-radius: var(--radius);
+  margin: 1.5rem 0 0;
+  padding: 1rem;
 }
 
 .teacher-table {

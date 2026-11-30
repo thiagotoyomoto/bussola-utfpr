@@ -2,6 +2,112 @@
   width: 100%;
 }
 
+.docente-readonly-notice {
+  background: #fff;
+  border: 0.0625rem solid #9583a8;
+  border-radius: var(--radius);
+  margin: 0 0 1.5rem;
+  padding: 0.875rem 1rem;
+}
+
+.dashboard-load-state,
+.dashboard-load-error {
+  background: #fffdf0;
+  border: 0.0625rem solid #9583a8;
+  border-radius: var(--radius);
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+}
+
+.dashboard-load-error {
+  border-color: #7a1b1b;
+  color: #7a1b1b;
+}
+
+.dashboard-load-error p {
+  margin: 0 0 0.5rem;
+}
+
+.dashboard-load-error button {
+  background: transparent;
+  border: 0;
+  color: #321e4b;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.25rem 0;
+  text-decoration: underline;
+}
+
+.docente-profile-picker {
+  display: grid;
+  gap: 0.375rem;
+  margin-bottom: 1.5rem;
+  max-width: 32rem;
+}
+
+.docente-profile-picker label {
+  font-weight: 700;
+}
+
+.docente-profile-picker select {
+  background: #fff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius);
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.dashboard-readonly-value {
+  color: #321e4b;
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin: 0 0 0.75rem;
+}
+
+.dashboard-readonly-help,
+.dashboard-empty-state {
+  margin: 0.75rem 0 0;
+}
+
+.dashboard-summary {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.dashboard-summary > div {
+  align-items: baseline;
+  border-bottom: 0.0625rem solid #d5d0dc;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+}
+
+.dashboard-summary dt {
+  font-weight: 700;
+}
+
+.dashboard-summary dd {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.dashboard-button--secondary {
+  background: #fff;
+  border-color: #321e4b;
+  color: #321e4b;
+  margin-top: 1rem;
+}
+
+.docentes-dashboard .dashboard-button:disabled {
+  background: #f1eaff;
+  color: #321e4b;
+  opacity: 1;
+}
+
 .docentes-heading {
   align-items: center;
   background: #fffdf0;

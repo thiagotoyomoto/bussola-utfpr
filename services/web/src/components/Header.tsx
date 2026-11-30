@@ -31,13 +31,6 @@ function Header({ pages, profile, onProfileChange, onSignIn, pathname }: HeaderP
       <Menu pages={pages} pathname={pathname} />
 
       <div className="header-account">
-        <button
-          type="button"
-          className="google-login-button"
-          onClick={onSignIn}
-        >
-          {isLoggedIn ? 'Sair' : 'Entrar'}
-        </button>
         <label className="profile-selector" htmlFor="profile-selector">
           Perfil
           <select
@@ -57,6 +50,13 @@ function Header({ pages, profile, onProfileChange, onSignIn, pathname }: HeaderP
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          className="google-login-button"
+          onClick={onSignIn}
+        >
+          {isLoggedIn ? 'Sair' : 'Entrar'}
+        </button>
       </div>
     </header>
   )

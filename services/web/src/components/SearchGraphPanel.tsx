@@ -448,7 +448,11 @@ export default function SearchGraphPanel() {
                                 <button
                                   type="button"
                                   className="teacher-profile-link"
-                                  onClick={() => navigate(PAGE_PATHS['perfil-docente'])}
+                                  onClick={() =>
+                                    navigate(PAGE_PATHS['perfil-docente'], {
+                                      state: { teacherId: professor.id },
+                                    })
+                                  }
                                 >
                                   Ver perfil
                                 </button>

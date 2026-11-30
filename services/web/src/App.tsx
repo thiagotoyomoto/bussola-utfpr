@@ -7,6 +7,8 @@ import Candidatura from './pages/Candidatura/Candidatura'
 import GrafoConhecimento from './pages/GrafoConhecimento/GrafoConhecimento'
 import PerfilDocente from './pages/PerfilDocente/PerfilDocente'
 import Gestao from './pages/Gestao/Gestao'
+import GestaoDocentes from './pages/GestaoDocentes/GestaoDocentes'
+import Login from './pages/Login/Login'
 import CadastrarTema from './pages/CadastrarTema/CadastrarTema'
 import {
   ForbiddenPage,
@@ -25,6 +27,8 @@ const pageTitles: Record<string, string> = {
   '/perfil-docente': 'Perfil docente',
   '/cadastrar-tema': 'Cadastrar tema',
   '/gestao': 'Gestão',
+  '/gestao/docentes': 'Gestão de docentes',
+  '/login': 'Entre na Bússola',
   '/403': 'Acesso não autorizado',
   '/404': 'Página não encontrada',
   '/500': 'Erro interno',
@@ -75,6 +79,12 @@ const pages: readonly NavigationPage[] = [
     id: 'gestao',
     label: 'Gestão',
     access: ['coordenador'],
+  },
+  {
+    id: 'gestao-docentes',
+    label: 'Gestão de docentes',
+    access: ['coordenador'],
+    showInMenu: false,
   },
 ]
 
@@ -149,10 +159,14 @@ function AppRoutes({
         element={
           <QuemSomos
             onNavigate={goTo}
-            onSignIn={() => onProfileChange('student')}
+            onSignIn={() => navigate('/login')}
             isLoggedIn={profile !== 'guest'}
           />
         }
+      />
+      <Route
+        path="/login"
+        element={<Login onLogin={onProfileChange} />}
       />
       <Route
         path="/docentes"
@@ -206,6 +220,14 @@ function AppRoutes({
           </ProtectedPage>
         }
       />
+      <Route
+        path="/gestao/docentes"
+        element={
+          <ProtectedPage page="gestao-docentes" profile={profile} onSignIn={signIn}>
+            <GestaoDocentes onNavigate={goTo} />
+          </ProtectedPage>
+        }
+      />
       <Route path="/403" element={<ForbiddenPage onSignIn={() => onProfileChange('student')} />} />
       <Route path="/404" element={<NotFoundPage />} />
       <Route path="/500" element={<InternalServerErrorPage />} />
@@ -241,7 +263,10 @@ function App() {
         pages={visiblePages}
         profile={profile}
         onProfileChange={handleProfileChange}
-        onSignIn={() => handleProfileChange(profile === 'guest' ? 'student' : 'guest')}
+        onSignIn={() => {
+          if (profile === 'guest') navigate('/login')
+          else handleProfileChange('guest')
+        }}
         pathname={location.pathname}
       />
 
