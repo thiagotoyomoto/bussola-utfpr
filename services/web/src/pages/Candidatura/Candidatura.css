@@ -1,16 +1,18 @@
 .student-application {
+  min-width: 0;
   width: 100%;
 }
 
 .application-breadcrumb {
   align-items: center;
+  color: #777181;
   display: flex;
   flex-wrap: wrap;
+  font-size: 0.75rem;
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.625rem;
 }
 
-.application-breadcrumb a,
 .application-breadcrumb button {
   align-items: center;
   background: transparent;
@@ -19,6 +21,7 @@
   cursor: pointer;
   display: inline-flex;
   gap: 0.375rem;
+  font: inherit;
   font-weight: 700;
   padding: 0;
   text-decoration: none;
@@ -27,79 +30,13 @@
 .application-breadcrumb svg,
 .return-profile-link svg {
   display: block;
-  fill: none;
+  flex: 0 0 auto;
   height: 1rem;
   stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
   width: 1rem;
 }
 
 .application-heading {
-  align-items: center;
-  background: #fffdf0;
-  border: 0.0625rem solid #321e4b;
-  border-radius: var(--radius);
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  padding: 1.25rem 1.5rem;
-}
-
-.application-heading h1 {
-  font-size: 2rem;
-  margin: 0;
-}
-
-.application-heading p {
-  margin: 0.5rem 0 0;
-}
-
-.application-heading__actions {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: flex-end;
-}
-
-.return-profile-link {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  color: #321e4b;
-  cursor: pointer;
-  display: inline-flex;
-  gap: 0.375rem;
-  font-weight: 700;
-  padding: 0;
-  text-decoration: none;
-}
-
-.application-layout {
-  display: grid;
-  gap: 1.5rem;
-  grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
-}
-
-.application-form,
-.application-sidebar {
-  display: grid;
-  gap: 1.5rem;
-}
-
-.application-section,
-.application-summary,
-.application-warning {
-  background: #fffdf0;
-  border: 0.0625rem solid #321e4b;
-  border-radius: var(--radius);
-  padding: 1.25rem 1.5rem;
-}
-
-.application-section__heading {
   align-items: center;
   display: flex;
   justify-content: space-between;
@@ -107,39 +44,171 @@
   margin-bottom: 1rem;
 }
 
+.application-heading h1 {
+  color: #2f3542;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.2;
+  margin: 0;
+}
+
+.application-heading p {
+  color: #777181;
+  font-size: 0.875rem;
+  margin: 0.375rem 0 0;
+}
+
+.application-heading__actions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.return-profile-link {
+  align-items: center;
+  background: #fff;
+  border: 0.0625rem solid #9583a8;
+  border-radius: var(--radius-pill);
+  color: #321e4b;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.875rem;
+  white-space: nowrap;
+}
+
+.application-demo-badge {
+  background: #e0f2fe;
+  border-radius: var(--radius-pill);
+  color: #075985;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.375rem 0.625rem;
+  white-space: nowrap;
+}
+
+.application-data-error {
+  background: #fff;
+  border: 0.0625rem solid #7a1b1b;
+  border-radius: var(--radius);
+  color: #7a1b1b;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.application-teacher-picker {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  max-width: 36rem;
+}
+
+.application-teacher-picker label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.application-teacher-picker select {
+  background: #fff;
+  border: 0.0625rem solid #9583a8;
+  border-radius: var(--radius);
+  font: inherit;
+  min-height: 2.5rem;
+  min-width: 12rem;
+  padding: 0.375rem 0.625rem;
+}
+
+.application-teacher-picker p {
+  margin: 0;
+}
+
+.application-layout {
+  align-items: stretch;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.application-form,
+.application-preview {
+  background: #fffdf0;
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius);
+  min-width: 0;
+  padding: clamp(1rem, 1.8vw, 1.5rem);
+}
+
+.application-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.application-section {
+  min-width: 0;
+}
+
+.application-section + .application-section {
+  border-top: 0.0625rem solid #ddd6e4;
+  padding-top: 0.75rem;
+}
+
+.application-section__heading {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
 .application-section__heading h2,
-.application-summary h2,
-.application-warning h2 {
+.proposal-section h2 {
+  color: #2f3542;
+  font-size: 1rem;
   margin: 0;
 }
 
 .application-section__heading p {
+  color: #777181;
+  font-size: 0.6875rem;
   margin: 0;
+  text-align: right;
 }
 
 .academic-fields {
   display: grid;
-  gap: 1rem;
+  gap: 0.625rem 0.75rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .application-field {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.3rem;
+  min-width: 0;
 }
 
 .application-field label {
+  color: #2f3542;
+  font-size: 0.6875rem;
   font-weight: 700;
 }
 
 .application-field input,
-.application-field textarea,
-.period-select {
+.application-field textarea {
   background: #fff;
-  border: 0.0625rem solid #321e4b;
-  border-radius: var(--radius);
-  min-height: 2.75rem;
-  padding: 0.625rem 0.75rem;
+  border: 0.0625rem solid #d5cedf;
+  border-radius: 0.375rem;
+  color: #2f3542;
+  font: inherit;
+  font-size: 0.75rem;
+  min-height: 2.375rem;
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
   width: 100%;
 }
 
@@ -148,118 +217,299 @@
   resize: vertical;
 }
 
+.application-field input:focus-visible,
+.application-field textarea:focus-visible,
+.application-teacher-picker select:focus-visible,
+.application-consent input:focus-visible,
+.application-preview button:focus-visible,
+.application-form button:focus-visible,
+.application-breadcrumb button:focus-visible,
+.return-profile-link:focus-visible {
+  outline: 0.1875rem solid #174ea6;
+  outline-offset: 0.125rem;
+}
+
+.academic-fields .application-field:nth-child(3),
+.academic-fields .application-field:nth-child(4),
+.academic-fields .application-field:nth-child(5) {
+  grid-column: span 1;
+}
+
+.proposal-section {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.application-selected-topic {
+  background: #f1eaff;
+  border-radius: var(--radius);
+  color: #321e4b;
+  font-size: 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+}
+
 .application-consent {
   align-items: flex-start;
   display: flex;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .application-consent input {
-  margin-top: 0.25rem;
+  accent-color: #321e4b;
+  flex: 0 0 auto;
+  height: 1rem;
+  margin: 0.125rem 0 0;
+  width: 1rem;
+}
+
+.application-consent label {
+  color: #45404d;
+  font-size: 0.6875rem;
+  line-height: 1.45;
 }
 
 .application-submit-row {
   align-items: center;
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .application-submit-row p {
+  color: #777181;
+  font-size: 0.6875rem;
   margin: 0;
 }
 
 .application-submit-row button {
   align-items: center;
   background: #ffd54f;
-  border: 0.125rem solid #321e4b;
-  border-radius: var(--radius);
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius-pill);
   color: #321e4b;
   cursor: pointer;
   display: inline-flex;
-  gap: 0.5rem;
+  font: inherit;
+  font-size: 0.8125rem;
   font-weight: 700;
-  padding: 0.75rem 1.25rem;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  white-space: nowrap;
 }
 
-.application-submit-row button svg {
-  display: block;
-  fill: none;
+.application-preview {
+  display: flex;
+  flex-direction: column;
+}
+
+.application-preview__heading h2 {
+  color: #2f3542;
+  font-size: 1.125rem;
+  margin: 0;
+}
+
+.application-preview__heading p {
+  color: #777181;
+  font-size: 0.6875rem;
+  margin: 0.5rem 0 0;
+}
+
+.application-preview__waiting {
+  align-items: center;
+  background: #fff;
+  border: 0.0625rem solid #d5cedf;
+  border-radius: 0.5rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  margin-top: 0.75rem;
+  min-height: 20rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.application-preview__waiting-label {
+  color: #777181;
+  font-size: 0.75rem;
+  margin: 0 0 0.5rem;
+}
+
+.application-preview__waiting h3 {
+  color: #2f3542;
+  font-size: 1.125rem;
+  margin: 0;
+}
+
+.application-preview__waiting > p:last-child {
+  color: #777181;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  margin: 0.75rem 0 0;
+  max-width: 27rem;
+}
+
+.application-preview__generated {
+  margin-top: 0.75rem;
+}
+
+.application-preview__metadata {
+  align-items: center;
+  border-bottom: 0.0625rem solid #ddd6e4;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.625rem 0;
+}
+
+.application-preview__metadata p {
+  color: #2f3542;
+  font-size: 0.75rem;
+  margin: 0.125rem 0;
+  overflow-wrap: anywhere;
+}
+
+.application-preview__metadata .application-preview__label {
+  font-weight: 700;
+}
+
+.application-preview__metadata .application-preview__muted {
+  color: #777181;
+}
+
+.application-copy-button {
+  align-items: center;
+  background: #fff;
+  border: 0.0625rem solid #d5cedf;
+  border-radius: 0.375rem;
+  color: #321e4b;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 2.25rem;
+  justify-content: center;
+  width: 2.25rem;
+}
+
+.application-copy-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.application-copy-button svg {
   height: 1rem;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
   width: 1rem;
 }
 
-.application-summary__heading,
-.application-faculty {
-  display: flex;
+.application-preview__message {
+  background: #fff;
+  border: 0.0625rem solid #d5cedf;
+  border-radius: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.875rem;
+}
+
+.application-preview__message-heading {
   align-items: center;
+  display: flex;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.application-summary__heading {
-  margin-bottom: 1rem;
+.application-preview__message-heading h3 {
+  color: #2f3542;
+  font-size: 0.8125rem;
+  margin: 0;
 }
 
-.application-faculty {
-  align-items: center;
-  justify-content: flex-start;
-  margin-bottom: 1rem;
+.application-preview__message-text {
+  color: #45404d;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-.application-faculty__avatar {
-  align-items: center;
-  background: #e9defb;
-  border: 0.0625rem solid #321e4b;
-  border-radius: 50%;
-  display: inline-flex;
-  font-weight: 800;
-  height: 2.5rem;
-  justify-content: center;
-  width: 2.5rem;
+.application-preview__notice,
+.application-preview__vacancies,
+.application-preview__footer {
+  color: #777181;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  margin: 0.75rem 0 0;
 }
 
-.application-topic {
-  background: #fff;
-  border: 0.0625rem solid #321e4b;
-  border-radius: var(--radius);
-  padding: 1rem;
+.application-preview__vacancies {
+  color: #2f3542;
+  font-weight: 700;
 }
 
-.application-topic h3 {
-  margin: 0 0 0.5rem;
+.application-copy-status,
+.application-generation-status {
+  color: #2f3542;
+  font-size: 0.75rem;
+  margin: 0.5rem 0 0;
 }
 
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-a:focus-visible {
-  outline: 0.1875rem solid #174ea6;
-  outline-offset: 0.1875rem;
+.application-copy-status:empty,
+.application-generation-status:empty {
+  display: none;
+}
+
+.application-preview__footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
 }
 
 @media (max-width: 64rem) {
   .application-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .application-preview__waiting {
+    min-height: 16rem;
   }
 }
 
 @media (max-width: 40rem) {
   .application-heading,
-  .application-section__heading,
-  .application-submit-row,
-  .application-summary__heading,
-  .application-faculty {
+  .application-heading__actions {
     align-items: flex-start;
     flex-direction: column;
   }
 
+  .application-heading__actions {
+    width: 100%;
+  }
+
+  .application-teacher-picker {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .academic-fields {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .academic-fields .application-field {
+    grid-column: 1;
+  }
+
+  .application-section__heading,
+  .application-submit-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .application-submit-row button {
+    width: 100%;
+  }
+
+  .application-preview__waiting {
+    min-height: 14rem;
+    padding: 1.25rem;
   }
 }
