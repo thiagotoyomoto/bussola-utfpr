@@ -88,8 +88,11 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	}
 
 	maria := result.Items[1]
-	if maria.Name != "Maria Silva" || len(maria.Organizations) != 1 || len(maria.KnowledgeAreas) != 2 {
-		t.Fatalf("detalhes de Maria inesperados: %+v", maria)
+	if maria.Name != "Maria Silva" || len(maria.Organizations) != 1 || len(maria.KnowledgeAreas) != 1 {
+		t.Fatalf("detalhes de Maria inesperados (só folha): %+v", maria)
+	}
+	if maria.KnowledgeAreas[0].ID != areaA {
+		t.Fatalf("área folha de Maria = %+v, esperado areaA", maria.KnowledgeAreas)
 	}
 	if maria.Organizations[0].Abbreviation != "DAINF" {
 		t.Fatalf("abreviação da unidade de Maria = %q, esperado DAINF", maria.Organizations[0].Abbreviation)
@@ -552,8 +555,6 @@ type fakeFuseki struct {
 	areaLinks []sparqlRow
 	unitLinks []sparqlRow
 
-	ancestors []sparqlRow
-
 	mu      sync.Mutex
 	queries []string
 }
@@ -618,8 +619,6 @@ func (f *fakeFuseki) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rows = f.describe
 	case strings.Contains(query, "SELECT DISTINCT ?area ?selectedArea"):
 		rows = f.areaLinks
-	case strings.Contains(query, "SELECT DISTINCT ?ancestor"):
-		rows = f.ancestors
 	case strings.Contains(query, "SELECT DISTINCT ?unit ?selected"):
 		rows = f.unitLinks
 	default:
@@ -663,17 +662,6 @@ func TestFusekiResolveFilterGraph(t *testing.T) {
 			{
 				"area":         uriBinding(entityIRI(entityKnowledgeArea, areaA)),
 				"selectedArea": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-			},
-		},
-		ancestors: []sparqlRow{
-			{
-				"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaA)),
-				"parent":   uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-			},
-			{
-				"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-				"label":    literalBinding("Ciência da Computação"),
-				"notation": literalBinding("exatas/comp"),
 			},
 		},
 		unitLinks: []sparqlRow{
@@ -751,14 +739,20 @@ func TestFusekiResolveFilterGraph(t *testing.T) {
 	}
 
 	queries := fake.recordedQueries()
-	if len(queries) != 4 {
-		t.Fatalf("consultas = %d, esperado 4 (describe + area + ancestrais + unidade)", len(queries))
+	if len(queries) != 3 {
+		t.Fatalf("consultas = %d, esperado 3 (describe + area + unidade, sem ancestrais)", len(queries))
+	}
+	for _, query := range queries {
+		if len(query) >= 0 && containsAncestorQuery(query) {
+			t.Fatalf("consulta de ancestrais não deveria existir:\n%s", query)
+		}
 	}
 }
 
-func TestFusekiResolveFilterGraphIncludesAncestors(t *testing.T) {
-	// Filtro na área filha (Sistemas de Informação = areaA). O ancestral
-	// Computação = areaB não está no filtro e deve aparecer via ancestrais.
+func TestFusekiResolveFilterGraphOmitsAncestors(t *testing.T) {
+	// Só relação direta: mesmo com área filha na página e filtro na filha,
+	// nenhum ancestral (Computação = areaB) deve aparecer e nenhuma consulta
+	// de ancestrais deve ser executada.
 	fake := &fakeFuseki{
 		t: t,
 		describe: []sparqlRow{
@@ -769,17 +763,6 @@ func TestFusekiResolveFilterGraphIncludesAncestors(t *testing.T) {
 			},
 		},
 		areaLinks: []sparqlRow{},
-		ancestors: []sparqlRow{
-			{
-				"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaA)),
-				"parent":   uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-			},
-			{
-				"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-				"label":    literalBinding("Computação"),
-				"notation": literalBinding("exatas/comp"),
-			},
-		},
 	}
 	server := httptest.NewServer(fake)
 	defer server.Close()
@@ -797,29 +780,21 @@ func TestFusekiResolveFilterGraphIncludesAncestors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveFilterGraph erro = %v", err)
 	}
-	byID := make(map[uuid.UUID]domain.FilterNode)
-	for _, node := range filterGraph.Nodes {
-		byID[node.ID] = node
+	if len(filterGraph.Nodes) != 1 || filterGraph.Nodes[0].ID != areaA {
+		t.Fatalf("nodes = %+v, esperado só a área filtrada", filterGraph.Nodes)
 	}
-	if _, ok := byID[areaA]; !ok {
-		t.Fatalf("nó filtrado areaA ausente: %+v", filterGraph.Nodes)
+	if len(filterGraph.Links) != 0 {
+		t.Fatalf("links = %+v, esperado vazio sem ancestrais", filterGraph.Links)
 	}
-	parent, ok := byID[areaB]
-	if !ok {
-		t.Fatalf("ancestral Computação ausente: %+v", filterGraph.Nodes)
-	}
-	if parent.Name != "Computação" || parent.Path != "exatas/comp" {
-		t.Errorf("nó ancestral = %+v", parent)
-	}
-	found := false
-	for _, link := range filterGraph.Links {
-		if link.From == areaA && link.To == areaB && link.Label == domain.FilterLinkBroader {
-			found = true
+	for _, query := range fake.recordedQueries() {
+		if containsAncestorQuery(query) {
+			t.Fatalf("consulta de ancestrais não deveria existir:\n%s", query)
 		}
 	}
-	if !found {
-		t.Fatalf("vínculo Sistemas de Informação->Computação ausente: %+v", filterGraph.Links)
-	}
+}
+
+func containsAncestorQuery(query string) bool {
+	return strings.Contains(query, "SELECT DISTINCT ?ancestor") || strings.Contains(query, "?ancestor skos:broader")
 }
 
 func TestFusekiResolveFilterGraphWithoutFiltersSkipsQueries(t *testing.T) {

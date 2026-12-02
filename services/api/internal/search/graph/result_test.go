@@ -281,11 +281,11 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if maria.Organizations[1].ID != otherUnit {
 		t.Fatalf("segunda organização inesperada: %+v", maria.Organizations[1])
 	}
-	if len(maria.KnowledgeAreas) != 2 {
-		t.Fatalf("áreas = %d, esperado 2 (sem repetição): %+v", len(maria.KnowledgeAreas), maria.KnowledgeAreas)
+	if len(maria.KnowledgeAreas) != 1 {
+		t.Fatalf("áreas = %d, esperado 1 (só folha, sem ancestral): %+v", len(maria.KnowledgeAreas), maria.KnowledgeAreas)
 	}
 	if maria.KnowledgeAreas[0].ID != areaA || maria.KnowledgeAreas[0].Path != "exatas/comp/eng" {
-		t.Fatalf("primeira área inesperada: %+v", maria.KnowledgeAreas[0])
+		t.Fatalf("área folha inesperada: %+v", maria.KnowledgeAreas[0])
 	}
 	if len(maria.Themes) != 2 {
 		t.Fatalf("temas = %d, esperado 2 (sem repetição): %+v", len(maria.Themes), maria.Themes)
@@ -691,6 +691,70 @@ func TestDecodeDetailsAbbreviation(t *testing.T) {
 	}
 }
 
+func TestDecodeDetailsKeepsOnlyLeafAreas(t *testing.T) {
+	grandparent := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-444444444444")
+	body := resultsJSON(t,
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":      literalBinding("Maria Silva"),
+			"area":      uriBinding(entityIRI(entityKnowledgeArea, grandparent)),
+			"areaName":  literalBinding("Exatas"),
+			"areaPath":  literalBinding("exatas"),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":      literalBinding("Maria Silva"),
+			"area":      uriBinding(entityIRI(entityKnowledgeArea, areaB)),
+			"areaName":  literalBinding("Computação"),
+			"areaPath":  literalBinding("exatas/comp"),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":      literalBinding("Maria Silva"),
+			"area":      uriBinding(entityIRI(entityKnowledgeArea, areaA)),
+			"areaName":  literalBinding("Engenharia de Software"),
+			"areaPath":  literalBinding("exatas/comp/eng"),
+		},
+	)
+
+	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("len(items) = %d, esperado 1", len(items))
+	}
+	if len(items[0].KnowledgeAreas) != 1 || items[0].KnowledgeAreas[0].ID != areaA {
+		t.Fatalf("áreas = %+v, esperado só a folha areaA", items[0].KnowledgeAreas)
+	}
+}
+
+func TestDecodeDetailsKeepsAreasWithoutPath(t *testing.T) {
+	other := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
+	body := resultsJSON(t,
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":      literalBinding("Maria Silva"),
+			"area":      uriBinding(entityIRI(entityKnowledgeArea, areaA)),
+			"areaName":  literalBinding("Engenharia de Software"),
+		},
+		sparqlRow{
+			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
+			"name":      literalBinding("Maria Silva"),
+			"area":      uriBinding(entityIRI(entityKnowledgeArea, other)),
+			"areaName":  literalBinding("Outra área"),
+		},
+	)
+
+	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria Silva"}})
+	if err != nil {
+		t.Fatalf("decodeDetails erro = %v", err)
+	}
+	if len(items[0].KnowledgeAreas) != 2 {
+		t.Fatalf("áreas sem path deveriam ser mantidas: %+v", items[0].KnowledgeAreas)
+	}
+}
+
 func TestDecodeFilterEntitiesMalformed(t *testing.T) {
 	filters := domain.Filters{KnowledgeAreas: []uuid.UUID{areaA}}
 
@@ -704,73 +768,6 @@ func TestDecodeFilterEntitiesMalformed(t *testing.T) {
 		"entity": uriBinding("urn:bussola:professor:" + professorA.String()),
 		"label":  literalBinding("Tipo errado"),
 	}), filters); !errors.Is(err, domain.ErrUnavailable) {
-		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
-	}
-}
-
-func TestDecodeFilterAreaAncestorsChain(t *testing.T) {
-	grandparent := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-444444444444")
-	body := resultsJSON(t,
-		sparqlRow{
-			"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaA)),
-			"parent":   uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-		},
-		sparqlRow{
-			"ancestor": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-			"label":    literalBinding("Computação"),
-			"notation": literalBinding("exatas/comp"),
-			"parent":   uriBinding(entityIRI(entityKnowledgeArea, grandparent)),
-		},
-		sparqlRow{
-			"ancestor": uriBinding(entityIRI(entityKnowledgeArea, grandparent)),
-			"label":    literalBinding("Exatas"),
-			"notation": literalBinding("exatas"),
-		},
-	)
-
-	nodes, links, err := decodeFilterAreaAncestors(body)
-	if err != nil {
-		t.Fatalf("decodeFilterAreaAncestors erro = %v", err)
-	}
-	if len(nodes) != 3 {
-		t.Fatalf("nodes = %+v, esperado 3", nodes)
-	}
-	byID := make(map[uuid.UUID]domain.FilterNode, len(nodes))
-	for _, node := range nodes {
-		byID[node.ID] = node
-	}
-	if node := byID[areaB]; node.Name != "Computação" || node.Path != "exatas/comp" {
-		t.Errorf("nó intermediário = %+v", node)
-	}
-	if node := byID[grandparent]; node.Name != "Exatas" {
-		t.Errorf("nó raiz = %+v", node)
-	}
-	if len(links) != 2 {
-		t.Fatalf("links = %+v, esperado 2", links)
-	}
-	want := map[[2]uuid.UUID]bool{
-		{areaA, areaB}:       true,
-		{areaB, grandparent}: true,
-	}
-	for _, link := range links {
-		if link.Label != domain.FilterLinkBroader {
-			t.Errorf("link %+v label = %q", link, link.Label)
-		}
-		if !want[[2]uuid.UUID{link.From, link.To}] {
-			t.Errorf("link inesperado %+v", link)
-		}
-	}
-}
-
-func TestDecodeFilterAreaAncestorsMalformed(t *testing.T) {
-	if _, _, err := decodeFilterAreaAncestors(resultsJSON(t, sparqlRow{
-		"parent": uriBinding(entityIRI(entityKnowledgeArea, areaB)),
-	})); !errors.Is(err, domain.ErrUnavailable) {
-		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
-	}
-	if _, _, err := decodeFilterAreaAncestors(resultsJSON(t, sparqlRow{
-		"ancestor": uriBinding("urn:bussola:professor:" + professorA.String()),
-	})); !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("erro = %v, esperado ErrUnavailable", err)
 	}
 }

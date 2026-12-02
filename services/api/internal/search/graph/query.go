@@ -95,11 +95,13 @@ const detailsPublicationsBlock = `OPTIONAL {
     OPTIONAL { ?publication bibo:doi ?publicationDOI . }
 }`
 
-// knowledgeAreaDetailsBlock lista as áreas do professor. Com filtro de
-// knowledge_area, restringe às áreas selecionadas e suas descendentes
-// (?area skos:broader* ?selectedArea, a mesma semântica do filtro): áreas de
-// outros ramos nem são buscadas. Os ancestrais continuam disponíveis via
-// FilterAreaAncestorsQuery. Sem filtro, traz todas as áreas do professor.
+// knowledgeAreaDetailsBlock lista só as áreas com relação direta
+// (bussola:hasKnowledgeArea). Com filtro de knowledge_area, restringe às
+// áreas selecionadas e suas descendentes (?area skos:broader*
+// ?selectedArea, a mesma semântica do filtro): áreas de outros ramos nem
+// são buscadas. Sem filtro, traz todas as áreas diretas do professor; a
+// poda para folhas (só a mais específica de cada ramo) é feita em Go em
+// keepLeafKnowledgeAreas.
 func knowledgeAreaDetailsBlock(selected []uuid.UUID) string {
 	var filter strings.Builder
 	if len(selected) > 0 {
@@ -381,31 +383,6 @@ func (b *QueryBuilder) FilterAreaLinksQuery(filters domain.Filters, areas []uuid
 		indentBlock(to.String(), "        "),
 		"        ?area skos:broader* ?selectedArea .",
 		"        FILTER(?area != ?selectedArea)",
-		"    }",
-		"}",
-	}, "\n")
-	return queryPrefixes + "\n\n" + body
-}
-
-func (b *QueryBuilder) FilterAreaAncestorsQuery(areas []uuid.UUID) string {
-	var from strings.Builder
-	from.WriteString("VALUES ?area {\n")
-	for _, area := range areas {
-		from.WriteString("    <")
-		from.WriteString(entityIRI(entityKnowledgeArea, area))
-		from.WriteString(">\n")
-	}
-	from.WriteString("}")
-	body := strings.Join([]string{
-		"SELECT DISTINCT ?ancestor ?label ?notation ?parent",
-		"WHERE {",
-		"    GRAPH <" + b.graph + "> {",
-		indentBlock(from.String(), "        "),
-		"        ?area skos:broader* ?ancestor .",
-		"        OPTIONAL { ?ancestor skos:broader ?parent . }",
-		"        OPTIONAL { ?ancestor skos:prefLabel ?label . }",
-		"        OPTIONAL { ?ancestor rdfs:label ?label . }",
-		"        OPTIONAL { ?ancestor skos:notation ?notation . }",
 		"    }",
 		"}",
 	}, "\n")

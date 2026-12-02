@@ -195,10 +195,12 @@ Campos:
 - `organizations`: lista para suportar mais de um vínculo; cada item traz a
   unidade (`id`/`name`) e a organização raiz
   (`institution_id`/`institution_name`).
-- `knowledge_areas`: áreas vinculadas ao professor. Com filtro `knowledge_area`,
-  só as áreas selecionadas e suas descendentes (mesma semântica do filtro);
-  áreas de outros ramos nem são buscadas. Sem filtro, todas as áreas do
-  professor. Os ancestrais aparecem como nós no grafo de filtros (`/graph`).
+- `knowledge_areas`: só áreas com relação direta (folhas). Se o docente
+  está ligado à filha e à ancestral (ex.: Engenharia de Software e Ciência
+  da Computação), só a mais específica é retornada. Com filtro
+  `knowledge_area`, valem as selecionadas e suas descendentes (mesma
+  semântica do filtro); áreas de outros ramos nem são buscadas. Sem filtro,
+  todas as áreas diretas já podadas para folhas.
 - `themes`: só os temas de TCC vinculados ao `availability` do período de
   exibição (`theme_ids` do registro). Temas do professor fora do registro
   atual não são retornados; sem registro, a lista é `[]`.
@@ -251,7 +253,7 @@ Regras:
 - Nós: `professor` (`id`, `type`, `label` com o nome completo), `organizational_unit` (`id`, `type`, `label` com o acrônimo, ex. `DAINF`, com fallback para o nome), `organization` (`id`, `type`, `label`), `knowledge_area` (`id`, `type`, `label`), `tcc_theme` (`id`, `type`, `label` com o título), `publication` (`id`, `type`, `label` com o título; sem título usa o ID) e `availability` (`id` do registro, `type`, `label` com o status `available|unavailable`). O acrônimo vem de `vivo:abbreviation`, materializado pelo graph-writer a partir do cadastro (a reconciliação converge os dados existentes). Nós não carregam FKs nem campos redundantes; as relações vão nas arestas.
 - Arestas (`id = <source>-<target>`, deduplicadas): professor→unidade (`facultyMemberIn`, `bussola:facultyMemberIn`), unidade→organização (`organizationalUnitOf`, `bussola:organizationalUnitOf`), professor→área (`hasKnowledgeArea`, `bussola:hasKnowledgeArea`), professor→tema (`subject`, `dcterms:subject`), professor→publicação (`hasPublication`, `brcris:hasPublication`) e professor→disponibilidade (`hasAvailability`, `vivo:relatedBy`). O objeto completo da disponibilidade (período e temas) e das publicações (`details`, `category`, `year`, `doi`) está no `/list`.
 - Tudo que aparece nos filtros também aparece no grafo: cada `knowledge_area`, `organization` e `organizational_unit` filtrado vira um nó (com `label`/`name`/`path`/`abbreviation` resolvidos no Fuseki; sem `label` usa o próprio ID), mesmo sem resultados na página. Vínculos verificados no grafo ligam o resultado ao filtro: área da página→área selecionada (`broader`, `skos:broader`) e unidade da página→organização/unidade selecionada (`organizationalUnitOf`). Auto-vínculos são omitidos (o nó já está ligado por outra aresta).
-- Ancestrais de áreas: cada área da página tem seus ancestrais `skos:broader` incluídos como nós `knowledge_area`, com arestas diretas `broader` para o pai (`Computação` acima de `Sistemas de Informação`, e assim por diante até a raiz). Nós da página não são duplicados.
+- Só relação direta: ancestrais `skos:broader` das áreas da página NÃO são incluídos como nós extras; o `/graph` traz só `hasKnowledgeArea` direto (já podado para folhas) mais os vínculos com o filtro.
 - Listas sempre presentes; `[]` quando vazio (nunca `null`/`404`).
 
 ### Erros
