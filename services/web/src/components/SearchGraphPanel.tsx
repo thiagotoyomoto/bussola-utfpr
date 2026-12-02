@@ -340,7 +340,7 @@ export default function SearchGraphPanel() {
           </div>
 
           <div className="api-search-subfield">
-            <label htmlFor="api-theme-title">Título</label>
+            <label htmlFor="api-theme-title">Título do tema</label>
             <input
               id="api-theme-title"
               name="theme-title"
