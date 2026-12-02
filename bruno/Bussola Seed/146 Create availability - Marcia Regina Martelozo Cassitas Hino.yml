@@ -1,0 +1,34 @@
+info:
+  name: 146 Create availability - Marcia Regina Martelozo Cassitas Hino
+  type: http
+  seq: 146
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_marcia_regina_martelozo_}}/availability"
+  body:
+    type: json
+    data: |-
+      {
+        "academic_term_id": "{{academic_term_id}}",
+        "status": "available",
+        "theme_ids": [
+          "{{prof_marcia_regina_martelozo__t1}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("availability created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

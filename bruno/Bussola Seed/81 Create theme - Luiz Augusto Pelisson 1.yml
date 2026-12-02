@@ -1,0 +1,31 @@
+info:
+  name: 81 Create theme - Luiz Augusto Pelisson 1
+  type: http
+  seq: 81
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_pelisson}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Agenda MUTEC",
+        "description": "Desenvolver uma agenda integrada ao site do MUTEC - Museu de Tecnologias da UTFPR no WordPress. Deve permitir cadastrar e atualizar o cadastro das escolas visitantes e ser capaz de bloquear dias, bloquear a sobreposição de agendamentos, enviar e-mail de confirmação aos solicitantes após aprovação pelo coordenador do MUTEC e/ou enviar e-mail de cancelamento da visita aos solicitantes por solicitação dos mesmos ou por eventuais impedimentos da UTFPR como falta de energia elétrica, por exemplo. Deve ainda poder permitir a alteração da data da visita ou edição dos dados do visitante pelo próprio visitante ou pela equipe do museu."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

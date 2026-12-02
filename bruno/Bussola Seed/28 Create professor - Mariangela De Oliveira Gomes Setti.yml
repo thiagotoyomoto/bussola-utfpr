@@ -1,0 +1,31 @@
+info:
+  name: 28 Create professor - Mariangela De Oliveira Gomes Setti
+  type: http
+  seq: 28
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor"
+  body:
+    type: json
+    data: |-
+      {
+        "organizational_unit_id": "{{organizational_unit_id}}",
+        "full_name": "Mariangela De Oliveira Gomes Setti"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("professor created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,31 @@
+info:
+  name: 73 Create theme - Maria Claudia Emer 1
+  type: http
+  seq: 73
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_emer}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Ferramenta para Inventário de Dados e Relatórios de Risco segundo a LGPD",
+        "description": "Trata-se do desenvolvimento de ferramentas de privacidade, inventário de dados, relatório de risco e demais artefatos para apoio institucional, em conformidade com a LGPD."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

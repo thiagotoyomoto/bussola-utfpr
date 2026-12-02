@@ -1,0 +1,31 @@
+info:
+  name: 62 Create theme - Gustavo Giménez-Lugo 1
+  type: http
+  seq: 62
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_lugo}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Robótica Cognitiva: CRIAÇÃO AUTOMÁTICA DE OBJETIVOS",
+        "description": "O projeto aborda a Modelagem e Implementação de uma Arquitetura Cognitiva.\nO cenário abordado envolve problemas de raciocínio Ético e Normativo, por exemplo:\n\n*)Navegação em ambiente com outros agentes como Proxy Físico de um ser humano que deve ser protegido\n*)A proteção deve evitar interferências físicas destrutiva e/ou danosas para, além\ndo protegido, o próprio robô e os outros agentes que inclui:\n  -Aprendizagem por Reforço\n  -Criação de Objetivos automática\n  -Raciocínio utilizando Teoria da Mente para modelagem do ser humano protegido\n  -Explicitação e Raciocínio utilizando Lógica e/ou Argumentação Lógica\n *)Aspectos de implementação envolvem não apenas o uso de frameworks algorítmicos mas a exploração de arquiteturas (e.g. neurais/híbridas) que possam produzir resultados  em tarefas cognitivas particulares, em especial abordando COMPOSICIONALIDADE."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

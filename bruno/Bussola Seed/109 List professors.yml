@@ -1,0 +1,124 @@
+info:
+  name: 109 List professors
+  type: http
+  seq: 109
+
+http:
+  method: GET
+  url: "{{baseUrl}}/registry/v1/professor"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        function norm(s) {
+          return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        }
+        var items = Array.isArray(res.body) ? res.body : [];
+        var byNorm = {};
+        items.forEach(function (p) { byNorm[norm(p.full_name)] = p.id; });
+        bru.setVar("prof_adolfo_gustavo_serra_sec", byNorm["adolfo gustavo serra seca neto"]);
+        bru.setVar("prof_alane_marie_de_lima_gonc", byNorm["alane marie de lima goncalves da silva"]);
+        bru.setVar("prof_alexandre_reis_graeml", byNorm["alexandre reis graeml"]);
+        bru.setVar("prof_ana_cristina_barreiras_k", byNorm["ana cristina barreiras kochem vendramin"]);
+        bru.setVar("prof_anelise_munaretto_fonsec", byNorm["anelise munaretto fonseca"]);
+        bru.setVar("prof_bogdan_tomoyuki_nassu", byNorm["bogdan tomoyuki nassu"]);
+        bru.setVar("prof_cesar_augusto_tacla", byNorm["cesar augusto tacla"]);
+        bru.setVar("prof_daniel_fernando_pigatto", byNorm["daniel fernando pigatto"]);
+        bru.setVar("prof_fabiano_scriptore_de_car", byNorm["fabiano scriptore de carvalho"]);
+        bru.setVar("prof_gustavo_alberto_gimenez_", byNorm["gustavo alberto gimenez lugo"]);
+        bru.setVar("prof_jean_marcelo_simao", byNorm["jean marcelo simao"]);
+        bru.setVar("prof_joao_alberto_fabro", byNorm["joao alberto fabro"]);
+        bru.setVar("prof_juliana_de_santi", byNorm["juliana de santi"]);
+        bru.setVar("prof_laudelino_cordeiro_basto", byNorm["laudelino cordeiro bastos"]);
+        bru.setVar("prof_leander_cordeiro_de_oliv", byNorm["leander cordeiro de oliveira"]);
+        bru.setVar("prof_leandro_batista_de_almei", byNorm["leandro batista de almeida"]);
+        bru.setVar("prof_leandro_miranda_zatesko", byNorm["leandro miranda zatesko"]);
+        bru.setVar("prof_leonelo_dell_anhol_almei", byNorm["leonelo dell anhol almeida"]);
+        bru.setVar("prof_leyza_elmeri_baldo_dorin", byNorm["leyza elmeri baldo dorini"]);
+        bru.setVar("prof_luiz_augusto_pelisson", byNorm["luiz augusto pelisson"]);
+        bru.setVar("prof_luiz_celso_gomes_junior", byNorm["luiz celso gomes junior"]);
+        bru.setVar("prof_luiz_nacamura_junior", byNorm["luiz nacamura junior"]);
+        bru.setVar("prof_marcelo_mikosz_goncalves", byNorm["marcelo mikosz goncalves"]);
+        bru.setVar("prof_marcia_regina_martelozo_", byNorm["marcia regina martelozo cassitas hino"]);
+        bru.setVar("prof_marco_aurelio_wehrmeiste", byNorm["marco aurelio wehrmeister"]);
+        bru.setVar("prof_maria_claudia_figueiredo", byNorm["maria claudia figueiredo pereira emer"]);
+        bru.setVar("prof_mariangela_de_oliveira_g", byNorm["mariangela de oliveira gomes setti"]);
+        bru.setVar("prof_marilia_abrahao_amaral", byNorm["marilia abrahao amaral"]);
+        bru.setVar("prof_marina_esther_groshaus", byNorm["marina esther groshaus"]);
+        bru.setVar("prof_mauro_sergio_pereira_fon", byNorm["mauro sergio pereira fonseca"]);
+        bru.setVar("prof_milton_borsato", byNorm["milton borsato"]);
+        bru.setVar("prof_myriam_regattieri_de_bia", byNorm["myriam regattieri de biase da silva delgado"]);
+        bru.setVar("prof_nadia_puchalski_kozievit", byNorm["nadia puchalski kozievitch"]);
+        bru.setVar("prof_newton_carlos_will", byNorm["newton carlos will"]);
+        bru.setVar("prof_paulo_cezar_stadzisz", byNorm["paulo cezar stadzisz"]);
+        bru.setVar("prof_paulo_roberto_bueno", byNorm["paulo roberto bueno"]);
+        bru.setVar("prof_pedro_henrique_kuroishi", byNorm["pedro henrique kuroishi"]);
+        bru.setVar("prof_ricardo_dutra_da_silva", byNorm["ricardo dutra da silva"]);
+        bru.setVar("prof_ricardo_luders", byNorm["ricardo luders"]);
+        bru.setVar("prof_rita_cristina_galarraga_", byNorm["rita cristina galarraga berardi"]);
+        bru.setVar("prof_robson_ribeiro_linhares", byNorm["robson ribeiro linhares"]);
+        bru.setVar("prof_rodrigo_fiorin", byNorm["rodrigo fiorin"]);
+        bru.setVar("prof_rodrigo_minetto", byNorm["rodrigo minetto"]);
+        bru.setVar("prof_silvia_amelia_bim", byNorm["silvia amelia bim"]);
+        bru.setVar("prof_thiago_henrique_silva", byNorm["thiago henrique silva"]);
+        bru.setVar("prof_viviane_dal_molin", byNorm["viviane dal molin"]);
+    - type: tests
+      code: |-
+        test("professors resolved", function() {
+          expect(res.status).to.equal(200);
+          expect(bru.getVar("prof_adolfo_gustavo_serra_sec"), "Adolfo Gustavo Serra Seca Neto").to.be.a("string");
+          expect(bru.getVar("prof_alane_marie_de_lima_gonc"), "Alane Marie De Lima Goncalves Da Silva").to.be.a("string");
+          expect(bru.getVar("prof_alexandre_reis_graeml"), "Alexandre Reis Graeml").to.be.a("string");
+          expect(bru.getVar("prof_ana_cristina_barreiras_k"), "Ana Cristina Barreiras Kochem Vendramin").to.be.a("string");
+          expect(bru.getVar("prof_anelise_munaretto_fonsec"), "Anelise Munaretto Fonseca").to.be.a("string");
+          expect(bru.getVar("prof_bogdan_tomoyuki_nassu"), "Bogdan Tomoyuki Nassu").to.be.a("string");
+          expect(bru.getVar("prof_cesar_augusto_tacla"), "Cesar Augusto Tacla").to.be.a("string");
+          expect(bru.getVar("prof_daniel_fernando_pigatto"), "Daniel Fernando Pigatto").to.be.a("string");
+          expect(bru.getVar("prof_fabiano_scriptore_de_car"), "Fabiano Scriptore De Carvalho").to.be.a("string");
+          expect(bru.getVar("prof_gustavo_alberto_gimenez_"), "Gustavo Alberto Gimenez Lugo").to.be.a("string");
+          expect(bru.getVar("prof_jean_marcelo_simao"), "Jean Marcelo Simao").to.be.a("string");
+          expect(bru.getVar("prof_joao_alberto_fabro"), "Joao Alberto Fabro").to.be.a("string");
+          expect(bru.getVar("prof_juliana_de_santi"), "Juliana De Santi").to.be.a("string");
+          expect(bru.getVar("prof_laudelino_cordeiro_basto"), "Laudelino Cordeiro Bastos").to.be.a("string");
+          expect(bru.getVar("prof_leander_cordeiro_de_oliv"), "Leander Cordeiro De Oliveira").to.be.a("string");
+          expect(bru.getVar("prof_leandro_batista_de_almei"), "Leandro Batista De Almeida").to.be.a("string");
+          expect(bru.getVar("prof_leandro_miranda_zatesko"), "Leandro Miranda Zatesko").to.be.a("string");
+          expect(bru.getVar("prof_leonelo_dell_anhol_almei"), "Leonelo Dell Anhol Almeida").to.be.a("string");
+          expect(bru.getVar("prof_leyza_elmeri_baldo_dorin"), "Leyza Elmeri Baldo Dorini").to.be.a("string");
+          expect(bru.getVar("prof_luiz_augusto_pelisson"), "Luiz Augusto Pelisson").to.be.a("string");
+          expect(bru.getVar("prof_luiz_celso_gomes_junior"), "Luiz Celso Gomes Junior").to.be.a("string");
+          expect(bru.getVar("prof_luiz_nacamura_junior"), "Luiz Nacamura Junior").to.be.a("string");
+          expect(bru.getVar("prof_marcelo_mikosz_goncalves"), "Marcelo Mikosz Goncalves").to.be.a("string");
+          expect(bru.getVar("prof_marcia_regina_martelozo_"), "Marcia Regina Martelozo Cassitas Hino").to.be.a("string");
+          expect(bru.getVar("prof_marco_aurelio_wehrmeiste"), "Marco Aurelio Wehrmeister").to.be.a("string");
+          expect(bru.getVar("prof_maria_claudia_figueiredo"), "Maria Claudia Figueiredo Pereira Emer").to.be.a("string");
+          expect(bru.getVar("prof_mariangela_de_oliveira_g"), "Mariangela De Oliveira Gomes Setti").to.be.a("string");
+          expect(bru.getVar("prof_marilia_abrahao_amaral"), "Marilia Abrahao Amaral").to.be.a("string");
+          expect(bru.getVar("prof_marina_esther_groshaus"), "Marina Esther Groshaus").to.be.a("string");
+          expect(bru.getVar("prof_mauro_sergio_pereira_fon"), "Mauro Sergio Pereira Fonseca").to.be.a("string");
+          expect(bru.getVar("prof_milton_borsato"), "Milton Borsato").to.be.a("string");
+          expect(bru.getVar("prof_myriam_regattieri_de_bia"), "Myriam Regattieri De Biase Da Silva Delgado").to.be.a("string");
+          expect(bru.getVar("prof_nadia_puchalski_kozievit"), "Nadia Puchalski Kozievitch").to.be.a("string");
+          expect(bru.getVar("prof_newton_carlos_will"), "Newton Carlos Will").to.be.a("string");
+          expect(bru.getVar("prof_paulo_cezar_stadzisz"), "Paulo Cezar Stadzisz").to.be.a("string");
+          expect(bru.getVar("prof_paulo_roberto_bueno"), "Paulo Roberto Bueno").to.be.a("string");
+          expect(bru.getVar("prof_pedro_henrique_kuroishi"), "Pedro Henrique Kuroishi").to.be.a("string");
+          expect(bru.getVar("prof_ricardo_dutra_da_silva"), "Ricardo Dutra Da Silva").to.be.a("string");
+          expect(bru.getVar("prof_ricardo_luders"), "Ricardo Luders").to.be.a("string");
+          expect(bru.getVar("prof_rita_cristina_galarraga_"), "Rita Cristina Galarraga Berardi").to.be.a("string");
+          expect(bru.getVar("prof_robson_ribeiro_linhares"), "Robson Ribeiro Linhares").to.be.a("string");
+          expect(bru.getVar("prof_rodrigo_fiorin"), "Rodrigo Fiorin").to.be.a("string");
+          expect(bru.getVar("prof_rodrigo_minetto"), "Rodrigo Minetto").to.be.a("string");
+          expect(bru.getVar("prof_silvia_amelia_bim"), "Silvia Amelia Bim").to.be.a("string");
+          expect(bru.getVar("prof_thiago_henrique_silva"), "Thiago Henrique Silva").to.be.a("string");
+          expect(bru.getVar("prof_viviane_dal_molin"), "Viviane Dal Molin").to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

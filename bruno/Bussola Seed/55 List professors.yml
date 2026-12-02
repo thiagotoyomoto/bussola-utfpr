@@ -1,0 +1,82 @@
+info:
+  name: 55 List professors
+  type: http
+  seq: 55
+
+http:
+  method: GET
+  url: "{{baseUrl}}/registry/v1/professor"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        function norm(s) {
+          return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        }
+        var items = Array.isArray(res.body) ? res.body : [];
+        var byNorm = {};
+        items.forEach(function (p) { byNorm[norm(p.full_name)] = p.id; });
+        var alias = {
+          "adolfo neto": "adolfo gustavo serra seca neto",
+          "gustavo gimenez-lugo": "gustavo alberto gimenez lugo",
+          "joao fabro": "joao alberto fabro",
+          "marcia cassitas hino": "marcia regina martelozo cassitas hino",
+          "maria claudia emer": "maria claudia figueiredo pereira emer",
+          "nadia kozievitch": "nadia puchalski kozievitch",
+          "daniel pigatto": "daniel fernando pigatto"
+        };
+        function resolve(docente) {
+          var n = norm(docente);
+          return byNorm[alias[n] || n];
+        }
+        bru.setVar("prof_adolfo", resolve("Adolfo Neto"));
+        bru.setVar("prof_graeml", resolve("Alexandre Reis Graeml"));
+        bru.setVar("prof_nassu", resolve("Bogdan Tomoyuki Nassu"));
+        bru.setVar("prof_tacla", resolve("Cesar Augusto Tacla"));
+        bru.setVar("prof_pigatto", resolve("Daniel Pigatto"));
+        bru.setVar("prof_lugo", resolve("Gustavo Giménez-Lugo"));
+        bru.setVar("prof_simao", resolve("Jean Marcelo Simão"));
+        bru.setVar("prof_fabro", resolve("João Fabro"));
+        bru.setVar("prof_leander", resolve("Leander Cordeiro de Oliveira"));
+        bru.setVar("prof_hino", resolve("Marcia Cassitas Hino"));
+        bru.setVar("prof_wehrmeister", resolve("Marco Aurelio Wehrmeister"));
+        bru.setVar("prof_emer", resolve("Maria Claudia Emer"));
+        bru.setVar("prof_borsato", resolve("Milton Borsato"));
+        bru.setVar("prof_nadia", resolve("Nádia Kozievitch"));
+        bru.setVar("prof_will", resolve("Newton Carlos Will"));
+        bru.setVar("prof_linhares", resolve("Robson Ribeiro Linhares"));
+        bru.setVar("prof_bim", resolve("Sílvia Amélia Bim"));
+        bru.setVar("prof_pelisson", resolve("Luiz Augusto Pelisson"));
+
+    - type: tests
+      code: |-
+        test("professors resolved", function() {
+          expect(res.status).to.equal(200);
+          expect(bru.getVar("prof_adolfo"), "Adolfo Neto").to.be.a("string");
+          expect(bru.getVar("prof_graeml"), "Alexandre Reis Graeml").to.be.a("string");
+          expect(bru.getVar("prof_nassu"), "Bogdan Tomoyuki Nassu").to.be.a("string");
+          expect(bru.getVar("prof_tacla"), "Cesar Augusto Tacla").to.be.a("string");
+          expect(bru.getVar("prof_pigatto"), "Daniel Pigatto").to.be.a("string");
+          expect(bru.getVar("prof_lugo"), "Gustavo Giménez-Lugo").to.be.a("string");
+          expect(bru.getVar("prof_simao"), "Jean Marcelo Simão").to.be.a("string");
+          expect(bru.getVar("prof_fabro"), "João Fabro").to.be.a("string");
+          expect(bru.getVar("prof_leander"), "Leander Cordeiro de Oliveira").to.be.a("string");
+          expect(bru.getVar("prof_hino"), "Marcia Cassitas Hino").to.be.a("string");
+          expect(bru.getVar("prof_wehrmeister"), "Marco Aurelio Wehrmeister").to.be.a("string");
+          expect(bru.getVar("prof_emer"), "Maria Claudia Emer").to.be.a("string");
+          expect(bru.getVar("prof_borsato"), "Milton Borsato").to.be.a("string");
+          expect(bru.getVar("prof_nadia"), "Nádia Kozievitch").to.be.a("string");
+          expect(bru.getVar("prof_will"), "Newton Carlos Will").to.be.a("string");
+          expect(bru.getVar("prof_linhares"), "Robson Ribeiro Linhares").to.be.a("string");
+          expect(bru.getVar("prof_bim"), "Sílvia Amélia Bim").to.be.a("string");
+          expect(bru.getVar("prof_pelisson"), "Luiz Augusto Pelisson").to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

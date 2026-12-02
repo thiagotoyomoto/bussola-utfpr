@@ -1,0 +1,31 @@
+info:
+  name: 78 Create theme - Sílvia Amélia Bim 1
+  type: http
+  seq: 78
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_bim}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Realidade Estendida e Literatura",
+        "description": "Projeto para desenvolver aplicações em realidade estendida para livros de literatura infanto-juvenil que apresentem conteúdos de Computação para a Educação Básica. O projeto é continuidade do mestrado de Bruno Hideki Adachi (orientado pelo Prof Saul Delabrida - UFOP e coorientado pela Profa Sílvia Amélia Bim - UTFPR). Artigo publicado com resultados preliminares pode ser encontrado em: https://sol.sbc.org.br/index.php/ihc/article/view/27561 Atualmente (2026) há demandas do projeto LIVRIM, desenvolvido por grupos de pesquisa da UFMG, UFOP, UTFPR e UFPR."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

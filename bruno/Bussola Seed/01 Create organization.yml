@@ -1,0 +1,38 @@
+info:
+  name: 01 Create organization
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization"
+  body:
+    type: json
+    data: |-
+      {
+        "kind": "university",
+        "name": "Universidade Tecnológica Federal do Paraná",
+        "acronym": "UTFPR"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 201 && res.body && res.body.id) {
+          bru.setVar("organization_id", res.body.id);
+        }
+    - type: tests
+      code: |-
+        test("organization created (201)", function() {
+          expect(res.status).to.equal(201);
+          expect(res.body).to.have.property("id");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

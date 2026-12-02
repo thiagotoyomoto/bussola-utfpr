@@ -1,0 +1,31 @@
+info:
+  name: 63 Create theme - Gustavo Giménez-Lugo 2
+  type: http
+  seq: 63
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_lugo}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Sistemas Cognitivos: INFLUÊNCIA DE EMOÇÕES EM ARGUMENTAÇÃO AUTOMÁTICA",
+        "description": "Modelagem e Implementação de Emoções como Moduladores\nde Raciocínio em uma Arquitetura Cognitiva Orientada a Objetivos para\nArgumentação automatizada.\nO cenário abordado envolve problemas com foco no Raciocínio, por exemplo:\n         -Ações em um ambiente simulado com outros agentes e seres humanos \n           em uma situação de risco de vida. E.g. treinamento de manutenção \n           em Linha Viva da Copel\n-O agente desenvolvido deve ser capaz de argumentar de maneira automatizada\ntanto para EVITAR como para INDUZIR propositalmente situações perigosas ou\nlimítrofes para o ser humano que é alvo na simulação\nque inclui:\n-Modelagem de Modulação de Raciocínio em Argumentação automatizada\n-Mapeamento de Emoções como Moduladores\n-Avaliação automática de Objetivos com e sem Modulação\n-Raciocínio utilizando Teoria da Mente para modelagem do ser humano envolvido na interação"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

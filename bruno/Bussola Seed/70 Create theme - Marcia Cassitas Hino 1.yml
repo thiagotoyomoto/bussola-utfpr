@@ -1,0 +1,31 @@
+info:
+  name: 70 Create theme - Marcia Cassitas Hino 1
+  type: http
+  seq: 70
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_hino}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Impactos da tecnologia nas pessoas, organizações e sociedade",
+        "description": "O uso de tecnologia geral impacto para as pessoas, organizações e sociedade. O foco é estudar como uma determinada tecnologia impacta um desses grupos. Pode ser a partir da percepção de usuários, pode ser o processo de decisão, pode ser a gestão de risco ou de processos, enfim, sob diversas perspectivas."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

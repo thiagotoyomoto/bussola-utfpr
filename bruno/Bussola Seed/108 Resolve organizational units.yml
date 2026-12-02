@@ -1,0 +1,45 @@
+info:
+  name: 108 Resolve organizational units
+  type: http
+  seq: 108
+
+http:
+  method: GET
+  url: "{{baseUrl}}/registry/v1/organization/{{organization_id}}/organizational-unit"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("all departments present", function() {
+          expect(res.status).to.equal(200);
+          var acronyms = res.body.map(function(u) { return u.acronym; });
+          expect(acronyms, "DAINF-CT").to.include("DAINF-CT");
+          expect(acronyms, "DACEX").to.include("DACEX");
+          expect(acronyms, "DACOC").to.include("DACOC");
+          expect(acronyms, "DADIN").to.include("DADIN");
+          expect(acronyms, "DAEDU-CT").to.include("DAEDU-CT");
+          expect(acronyms, "DAEFI").to.include("DAEFI");
+          expect(acronyms, "DAELN").to.include("DAELN");
+          expect(acronyms, "DAELT").to.include("DAELT");
+          expect(acronyms, "DAESO").to.include("DAESO");
+          expect(acronyms, "DAEST").to.include("DAEST");
+          expect(acronyms, "DAFCH").to.include("DAFCH");
+          expect(acronyms, "DAFIS").to.include("DAFIS");
+          expect(acronyms, "DAGEE").to.include("DAGEE");
+          expect(acronyms, "DALEM").to.include("DALEM");
+          expect(acronyms, "DALIC").to.include("DALIC");
+          expect(acronyms, "DAMAT").to.include("DAMAT");
+          expect(acronyms, "DAMEC").to.include("DAMEC");
+          expect(acronyms, "DAQBI").to.include("DAQBI");
+          expect(acronyms, "DEAAU").to.include("DEAAU");
+          expect(acronyms, "DEPED").to.include("DEPED");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

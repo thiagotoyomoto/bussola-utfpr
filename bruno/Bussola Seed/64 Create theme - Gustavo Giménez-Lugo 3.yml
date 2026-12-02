@@ -1,0 +1,31 @@
+info:
+  name: 64 Create theme - Gustavo Giménez-Lugo 3
+  type: http
+  seq: 64
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_lugo}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Inteligência Artificial e Sociedade: Algoritmos, Modelos Computacionais e Ética",
+        "description": "Aborda questões de \n*) Explicabilidade de Algoritmos tanto nos aspectos formais\n     quanto em visões de outros domínios\n\n*) Transdisciplinaridade envolvendo domínios \n   (em geral apenas um deles para cada trabalho)\n    como Ciências Cognitivas, Psicologia, Sociologia,\n    Neurociência, Filosofia, Direito etc.\n\n*) Em geral, parte-se em um problema concreto no qual\n    são utilizados e/ou interferem construtos Computacionais \n    rotulados como \"IA\""
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

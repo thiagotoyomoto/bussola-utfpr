@@ -1,0 +1,5 @@
+name: PRD
+variables:
+  - name: baseUrl
+    value: http://189.24.27.136:9081
+    description: ""

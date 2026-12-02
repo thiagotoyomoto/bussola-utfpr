@@ -1,0 +1,32 @@
+info:
+  name: 92 Create organizational unit - DAEDU-CT
+  type: http
+  seq: 92
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization/{{organization_id}}/organizational-unit"
+  body:
+    type: json
+    data: |-
+      {
+        "type_id": "{{organizational_unit_type_id}}",
+        "name": "Departamento Acadêmico de Fundamentos da Educação",
+        "acronym": "DAEDU-CT"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("organizational unit created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

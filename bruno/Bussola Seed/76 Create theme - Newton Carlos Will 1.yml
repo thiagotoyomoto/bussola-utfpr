@@ -1,0 +1,31 @@
+info:
+  name: 76 Create theme - Newton Carlos Will 1
+  type: http
+  seq: 76
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_will}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Trusted TCP",
+        "description": "A proposta consiste na adição de mecanismos de criptografia e atestação no protocolo TCP, garantindo tanto a confidencialidade quanto a integridade do conteúdo dos pacotes trafegados na rede"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

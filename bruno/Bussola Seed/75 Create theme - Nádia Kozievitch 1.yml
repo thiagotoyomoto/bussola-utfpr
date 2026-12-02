@@ -1,0 +1,31 @@
+info:
+  name: 75 Create theme - Nádia Kozievitch 1
+  type: http
+  seq: 75
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_nadia}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Banco de Dados: Cidades Inteligentes, Dados Abertos, Interfaces e GIS",
+        "description": "Este projeto guarda-chuva engloba vários temas conectados a Banco de Dados, GIS, Cidades Inteligentes, Portais de Dados Abertos e Dados Abertos. Ele têm como parceiros projetos de extensão, instituições estrangeiras, instituições locais (Prefeitura, IPPUC) e ONGs. O objetivo é solucionar problemas práticos de cidades inteligentes utilizando Banco de Dados, GIS e Dados Abertos. Exemplos de Tccs incluem: 1)Transporte Aeromédico para assistir vítimas de acidente - Um protótipo. 2023.; 2)Uma abordagem GIS para cálculo de desgaste em programas de manutenção. 2022.; 3)\tPontualidade do Transporte Público de Curitiba: Uma visão a partir de dados abertos. 2022. 4) Safetrip - Protótipo para a sugestão de itinerários a fim de reduzir fatores de risco de acidentes em rodovidas federais. 2021."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

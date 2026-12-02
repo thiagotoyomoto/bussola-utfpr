@@ -1,0 +1,20 @@
+info:
+  name: Get organization units
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/registry/v1/organization/:organization_id/organizational-unit"
+  params:
+    - name: organization_id
+      value: 01a1f18a-6d43-75d6-aadb-fda4d96cf1af
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

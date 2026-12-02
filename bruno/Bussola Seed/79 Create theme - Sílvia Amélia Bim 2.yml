@@ -1,0 +1,31 @@
+info:
+  name: 79 Create theme - Sílvia Amélia Bim 2
+  type: http
+  seq: 79
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_bim}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Computação na Educação Básica",
+        "description": "Projeto para investigar e propor estratégias de apresentação de conteúdos da Computação na Educação Básica, articulados com conteúdos de outras disciplinas como Arte, Educação Física, Português, Biologia."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

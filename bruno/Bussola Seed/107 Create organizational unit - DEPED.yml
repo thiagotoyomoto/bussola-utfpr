@@ -1,0 +1,32 @@
+info:
+  name: 107 Create organizational unit - DEPED
+  type: http
+  seq: 107
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization/{{organization_id}}/organizational-unit"
+  body:
+    type: json
+    data: |-
+      {
+        "type_id": "{{organizational_unit_type_id}}",
+        "name": "Departamento de Educação",
+        "acronym": "DEPED"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("organizational unit created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

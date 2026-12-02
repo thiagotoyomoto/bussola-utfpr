@@ -1,0 +1,31 @@
+info:
+  name: 74 Create theme - Milton Borsato 1
+  type: http
+  seq: 74
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_borsato}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Emulação em Tempo Real da Captura, Transformação e Análise de Dados de Desempenho Socioambiental em Linhas de Produção do Segmento Metal-Mecânico para Verificação do Cumprimento de Metas ESG Corporativas",
+        "description": "Este trabalho faz parte de uma tese de doutorado em andamento no PPGEM-CT em parceria com as empresas CNH e Methal Company. Envolve a modelagem de processo de fabricação nos padrões BPMN (https://www.omg.org/bpmn/) e DMN (https://www.omg.org/dmn/) e sua automação na plataforma Camunda (https://camunda.com/), possivelmente utilizando as linguagens Java, Groovy ou Kotlin (core integration) e JavaScript (Node.js), Python, C#, ou outras (via REST API)"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

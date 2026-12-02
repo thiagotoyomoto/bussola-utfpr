@@ -1,0 +1,34 @@
+info:
+  name: 136 Create availability - Alexandre Reis Graeml
+  type: http
+  seq: 136
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_alexandre_reis_graeml}}/availability"
+  body:
+    type: json
+    data: |-
+      {
+        "academic_term_id": "{{academic_term_id}}",
+        "status": "available",
+        "theme_ids": [
+          "{{prof_alexandre_reis_graeml_t1}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("availability created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

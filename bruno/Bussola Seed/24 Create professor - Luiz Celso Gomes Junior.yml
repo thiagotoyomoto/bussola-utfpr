@@ -1,0 +1,31 @@
+info:
+  name: 24 Create professor - Luiz Celso Gomes Junior
+  type: http
+  seq: 24
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor"
+  body:
+    type: json
+    data: |-
+      {
+        "organizational_unit_id": "{{organizational_unit_id}}",
+        "full_name": "Luiz Celso Gomes Junior"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("professor created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

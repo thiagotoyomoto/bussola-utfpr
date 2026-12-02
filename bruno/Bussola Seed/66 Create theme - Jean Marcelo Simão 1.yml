@@ -1,0 +1,31 @@
+info:
+  name: 66 Create theme - Jean Marcelo Simão 1
+  type: http
+  seq: 66
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_simao}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Avanços e/ou aplicações com o PON",
+        "description": "Orientaria TCC na temática do Paradigma Orientado a Notificações (PON) com alun*(s) já com experiência neste paradigma, como IC/IT prévia ou que tenha(m) cursado a disciplina de PON via CPGEI comigo tendo sido aprovad*.  Ou, senão, que tenha cursado TecProg comigo tendo tido desempenho extraordinário!"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

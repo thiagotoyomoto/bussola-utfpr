@@ -1,0 +1,37 @@
+info:
+  name: 07 Create academic term
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization/{{organization_id}}/academic-term"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "2026/2",
+        "starts_on": "2026-08-18",
+        "ends_on": "2026-12-19"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 201 && res.body && res.body.id) {
+          bru.setVar("academic_term_id", res.body.id);
+        }
+    - type: tests
+      code: |-
+        test("academic term created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,35 @@
+info:
+  name: 02 Resolve organization
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/registry/v1/organization"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        var body = res.body;
+        var items = Array.isArray(body) ? body : (body.items || body.data || []);
+        var org = items.find(function(o) {
+          return o && o.name === "Universidade Tecnológica Federal do Paraná";
+        });
+        if (org) {
+          bru.setVar("organization_id", org.id);
+        }
+    - type: tests
+      code: |-
+        test("organization resolved", function() {
+          expect(res.status).to.equal(200);
+          expect(bru.getVar("organization_id")).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

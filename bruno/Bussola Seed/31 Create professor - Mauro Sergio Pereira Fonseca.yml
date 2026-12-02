@@ -1,0 +1,31 @@
+info:
+  name: 31 Create professor - Mauro Sergio Pereira Fonseca
+  type: http
+  seq: 31
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor"
+  body:
+    type: json
+    data: |-
+      {
+        "organizational_unit_id": "{{organizational_unit_id}}",
+        "full_name": "Mauro Sergio Pereira Fonseca"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("professor created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

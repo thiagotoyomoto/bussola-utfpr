@@ -1,0 +1,31 @@
+info:
+  name: 60 Create theme - Cesar Augusto Tacla 1
+  type: http
+  seq: 60
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_tacla}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Grafos de conhecimento e Agentes",
+        "description": "O projeto consiste em propor e validar uma arquitetura de software que integre agentes artificiais, grafos de conhecimento e ontologias.O objetivo é criar um sistema capaz de coletar dados provenientes de diversas fontes de informação (páginas da web, redes sociais etc.), representá-los de acordo com uma ontologia, armazená-los em um banco de dados de grafos e torná-los consultáveis por meio de uma aplicação front-end. O cenário de validação é o dos grupos PET (Programa de Educação Tutorial). Esses grupos, que realizam atividades de ensino-pesquisa-extensão, necessitam de visibilidade. A ideia é propor um protótipo funcional que permita centralizar e estruturar essas informações dos cerca de 900 grupos do Brasil a fim de responder a consultas, como: “Quais atividades de pesquisa foram realizadas pelos grupos de engenharia de computação de uma determinada região em um período específico?” ou \"Quais atividades grupos similares realizam que tal grupo não faz?\"."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

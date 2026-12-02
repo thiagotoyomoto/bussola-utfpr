@@ -1,0 +1,35 @@
+info:
+  name: 169 Create availability - Silvia Amelia Bim
+  type: http
+  seq: 169
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_silvia_amelia_bim}}/availability"
+  body:
+    type: json
+    data: |-
+      {
+        "academic_term_id": "{{academic_term_id}}",
+        "status": "unavailable",
+        "theme_ids": [
+          "{{prof_silvia_amelia_bim_t1}}",
+          "{{prof_silvia_amelia_bim_t2}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("availability created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

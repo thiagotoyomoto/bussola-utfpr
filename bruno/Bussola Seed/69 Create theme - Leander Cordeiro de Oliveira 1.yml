@@ -1,0 +1,31 @@
+info:
+  name: 69 Create theme - Leander Cordeiro de Oliveira 1
+  type: http
+  seq: 69
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_leander}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Observatório de Pesquisas Brasileiras LGBTQIAPN+",
+        "description": "A proposta envolve a elaboração de instrumentos de coleta, análise e visualização de dados em bibliotecas brasileiras, como a Biblioteca Digital Brasileira de Teses e Dissertações (BDTD), buscando por produções científicas relacionada à temáticas das comunidades LGBTQIAPN+. Esta pesquisa faz parte de uma pesquisa mais ampla de construção de um observatório que elabora relatórios e discute a produção nacional de pesquisa relacionada às comunidades LGBTQIAPN+ periodicamente, com vistas à promoção de direitos humanos para estes grupos, devido ao seu contexto de invisibilização e subalternização social e academica-tecnológica."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

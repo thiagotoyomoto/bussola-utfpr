@@ -1,0 +1,35 @@
+info:
+  name: 163 Create availability - Daniel Fernando Pigatto
+  type: http
+  seq: 163
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_daniel_fernando_pigatto}}/availability"
+  body:
+    type: json
+    data: |-
+      {
+        "academic_term_id": "{{academic_term_id}}",
+        "status": "available",
+        "theme_ids": [
+          "{{prof_daniel_fernando_pigatto_t1}}",
+          "{{prof_daniel_fernando_pigatto_t2}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("availability created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

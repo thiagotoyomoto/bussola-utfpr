@@ -1,0 +1,38 @@
+info:
+  name: 85 Create course - EC
+  type: http
+  seq: 85
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization/{{organization_id}}/organizational-unit/{{organizational_unit_id}}/course"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Bacharelado em Engenharia de Computação",
+        "acronym": "EC",
+        "description": "Curso de graduação em Engenharia de Computação do DAINF-CT.",
+        "degree_level": "UNDERGRADUATE"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 201 && res.body && res.body.id) {
+          bru.setVar("course_ec_id", res.body.id);
+        }
+    - type: tests
+      code: |-
+        test("course created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

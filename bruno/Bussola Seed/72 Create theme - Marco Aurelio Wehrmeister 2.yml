@@ -1,0 +1,31 @@
+info:
+  name: 72 Create theme - Marco Aurelio Wehrmeister 2
+  type: http
+  seq: 72
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_wehrmeister}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Engenharia de Robôs Aéreos (Drone)",
+        "description": "Desenvolver (sub)sistemas de navegação, desvio de obstáculos, mapeamento e auto-localização, identificação e modificação do ambiente para robôs aéres do tipo multirotor ou asa fixa. Foco em resolver problemas do mundo real usando esses robôs, p.ex. busca e resgate, inspeções, mapeamento de cavernas, entrega de itens/produtos, vigilância, pulverização, etc."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

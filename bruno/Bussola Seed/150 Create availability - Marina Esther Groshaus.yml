@@ -1,0 +1,31 @@
+info:
+  name: 150 Create availability - Marina Esther Groshaus
+  type: http
+  seq: 150
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_marina_esther_groshaus}}/availability"
+  body:
+    type: json
+    data: |-
+      {
+        "academic_term_id": "{{academic_term_id}}",
+        "status": "unavailable"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("availability created or already exists", function() {
+          expect(res.status).to.be.oneOf([201, 409]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

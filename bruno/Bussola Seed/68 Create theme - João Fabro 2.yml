@@ -1,0 +1,31 @@
+info:
+  name: 68 Create theme - João Fabro 2
+  type: http
+  seq: 68
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_fabro}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Desenvolvimento de robôs manipuladores para tarefas de Agricultura (colheita automatizada de frutas cítricas)",
+        "description": "Projeto voltado às necessidades de desenvolvimento tecnológico para as áreas de agricultura, principalmente fruticultura.\nHà vagas nas áreas de construção de robôs manipuladores, seu controle, visão computacional, sensoriamento 3D."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

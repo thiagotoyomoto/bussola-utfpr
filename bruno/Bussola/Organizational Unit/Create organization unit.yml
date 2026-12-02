@@ -1,0 +1,28 @@
+info:
+  name: Create organization unit
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization/:organization_id/organizational-unit"
+  params:
+    - name: organization_id
+      value: 01a1f19c-2156-7429-abf6-c3f983882b9b
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "type_id": "01a1f19c-5ded-7c8d-abba-abdc4900fc26",
+        "name": "Departamento Acadêmico de Informática - Campus Curitiba",
+        "acronym": "DAINF-CT"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

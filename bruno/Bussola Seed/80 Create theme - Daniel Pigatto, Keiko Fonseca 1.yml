@@ -1,0 +1,31 @@
+info:
+  name: 80 Create theme - Daniel Pigatto, Keiko Fonseca 1
+  type: http
+  seq: 80
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_pigatto}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Desenvolvimento de um Chatbot Seguro via WhatsApp para Coleta Longitudinal de Dados em Saúde Mental",
+        "description": "Desenvolvimento de um ChatBot para WhatsApp no âmbito do projeto internacional CLIMA-Curitiba, uma parceria entre a UTFPR e a Heidelberg University (Alemanha) que investiga os efeitos do calor sobre a saúde mental da população de Curitiba. O ChatBot será a ferramenta central de coleta de dados de um estudo com 550 participantes, enviando diariamente por seis meses um breve questionário (Ecological Momentary Assessment) e disparando automatismos de encaminhamento em casos de risco (ideação suicida, por exemplo). O trabalho envolve toda a lógica de integração com a API do WhatsApp, agendamento de mensagens em horários aleatórios, tratamento de respostas e armazenamento seguro e criptografado dos dados. Potencial formato do trabalho: artigo científico (há intenção de produzir um artigo científico em coautoria ao final do trabalho, unindo desenvolvimento e pesquisa aplicada em saúde pública e mudança climática)."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

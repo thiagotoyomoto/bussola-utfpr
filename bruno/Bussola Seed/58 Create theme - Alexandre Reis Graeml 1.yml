@@ -1,0 +1,31 @@
+info:
+  name: 58 Create theme - Alexandre Reis Graeml 1
+  type: http
+  seq: 58
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_graeml}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Uso de TI para fins operacionais e mercadológicos por micro e pequenas empresas",
+        "description": "Trata-se de parte de um projeto internacional, envolvendo várias universidades da América Latina. Os envolvidos ficarão a cargo de prospectar empresas participantes, coletar as informações das embresas brasileiras por meio de um questionário já existente e analisá-las à luz da literatura."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

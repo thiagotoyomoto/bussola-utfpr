@@ -1,0 +1,31 @@
+info:
+  name: 57 Create theme - Adolfo Neto 2
+  type: http
+  seq: 57
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_adolfo}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Engenharia de Software e IA",
+        "description": "Questões relacionadas à relação entre Engenharia de Softeware e IA, principalmente dentro de um ponto de vista crítico. Estou bem aberto quanto a subtemas dentro deste tema, que é bem amplo.  E também a formatos (pode ser dissertação, artigo ou produção técnica - ex. podcasts, sites)."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

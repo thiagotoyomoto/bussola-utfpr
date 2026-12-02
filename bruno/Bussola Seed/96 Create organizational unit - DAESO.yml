@@ -1,0 +1,32 @@
+info:
+  name: 96 Create organizational unit - DAESO
+  type: http
+  seq: 96
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/organization/{{organization_id}}/organizational-unit"
+  body:
+    type: json
+    data: |-
+      {
+        "type_id": "{{organizational_unit_type_id}}",
+        "name": "Departamento Acadêmico de Estudos Sociais",
+        "acronym": "DAESO"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("organizational unit created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

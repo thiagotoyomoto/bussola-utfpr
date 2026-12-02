@@ -1,0 +1,31 @@
+info:
+  name: 35 Create professor - Myriam Regattieri De Biase Da Silva Delgado
+  type: http
+  seq: 35
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor"
+  body:
+    type: json
+    data: |-
+      {
+        "organizational_unit_id": "{{organizational_unit_id}}",
+        "full_name": "Myriam Regattieri De Biase Da Silva Delgado"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("professor created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

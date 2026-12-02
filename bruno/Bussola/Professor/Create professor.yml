@@ -1,0 +1,23 @@
+info:
+  name: Create professor
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor"
+  body:
+    type: json
+    data: |-
+      {
+        "organizational_unit_id": "01a1f19c-b67f-7419-9272-9a21f55253fa",
+        "full_name": "Paulo Cezar Stadzisz"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,31 @@
+info:
+  name: 59 Create theme - Bogdan Tomoyuki Nassu 1
+  type: http
+  seq: 59
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_nassu}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Leitura de réguas de vertedouro baseada em vídeos",
+        "description": "Um profissional da Copel recentemente defendeu um mestrado no qual propôs uma abordagem para fazer a leitura, em imagens, de réguas que indicam a abertura de vertedouros em usinas hidrelétricas. Foram usadas desde técnicas básicas de processamento digital de imagens até modelos de IA para detectar números. Entretanto, a abordagem pode ser melhorada - por exemplo, o trabalho dele foi feito para imagens isoladas, não explorando a redundância temporal que teríamos em um vídeo. Este TCC teria como objetivo melhorar os resultados obtidos até agora."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

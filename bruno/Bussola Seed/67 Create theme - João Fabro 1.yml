@@ -1,0 +1,31 @@
+info:
+  name: 67 Create theme - João Fabro 1
+  type: http
+  seq: 67
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_fabro}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Desenvolvimento de robôs  móveis, sistemas de controle inteligente para robôs de serviço e  jogadores de futebol de robôs; Aplicação de técnicas de Inteligência Artificial a problemas como processamento de texto ou voz, visão computacional, interação humano robô; Robótica Educacional.",
+        "description": "Exemplos de TCCs em orientação: \n- Caixas Táteis Didáticas para Ensino de Línguas Estrangeiras Modernas, Eng. de Computação,\n- Sistema Tutorial para Card Games, Eng. de Computação,\n\nExemplos de projetos de TCCs já  desenvolvidos (para dar uma ideia!): \n- Segmentação Semântica para auxílio ao mapeamento em Robôs de Serviço, Eng. de Computação, 2025\n- Redes Neurais Convolucionais em FPGA com ênfase em robótica utilizando PON, Eng. de Computação, 2024\n- Aprendizado por Reforço para aprendizado de estratégias em Futebol de Robôs, Bac. Sist. de Informação, 2024\n- Paradigma Orientado a Notificações em Sistemas Embarcados Distribuídos, Eng. de Computação, 2024                       \n- Chatbot Para Pedidos Online Em Restaurantes Baseado Em Identificação De Intenções E Extração De Entidades Utilizando A Ferramenta Rasa Open, 2022, Eng. de Computação\n- READY - PROPOSTA E PROTOTIPAÇÃO DE UMA PLATAFORMA PARA DESENVOLVIMENTO DE APLICAÇÕES PARA ROBÔS DOMÉSTICOS, 2020, Eng. de Computação"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

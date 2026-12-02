@@ -1,0 +1,31 @@
+info:
+  name: 61 Create theme - Daniel Pigatto, Juliana de Santi 1
+  type: http
+  seq: 61
+
+http:
+  method: POST
+  url: "{{baseUrl}}/registry/v1/professor/{{prof_pigatto}}/theme"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Segurança computacional, proteção de dados pessoais, resiliência e computação em névoa para Cidades do Futuro (projeto “guarda-chuva”)",
+        "description": "Cidades inteligentes utilizam tecnologias de informação e comunicação (TIC) para melhorar a qualidade de vida, eficiência dos serviços urbanos e competitividade, atendendo às necessidades atuais e futuras em aspectos econômicos, sociais, ambientais e culturais. Essas cidades dependem de sistemas distribuídos e redes de comunicação, sendo a computação em névoa uma solução para reduzir problemas de processamento centralizado e latência, ao aproximar o processamento da borda da rede. No entanto, surgem preocupações com segurança e proteção de dados, essenciais para o bom funcionamento dessas cidades. \n\nEste projeto guarda-chuva permite que vários trabalhos sejam desenvolvidos, tais como:\n- Proteção de dados pessoais e aplicação da LGPD (compliance) em aplicações de Cidades Inteligentes\n- Resiliência da infraestrutura de rede e processamento em Cidades Inteligentes\n- Cibersegurança em Cidades Inteligentes\n- Detecção e mitigação de ataques em aplicações de Cidades Inteligentes\n- Métodos de conscientização/orientação sobre problemas de segurança em Cidades Inteligentes (com um impacto mais social)\n- Outras ideias no contexto acima"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("theme created", function() {
+          expect(res.status).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
