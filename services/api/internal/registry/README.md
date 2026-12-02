@@ -121,7 +121,7 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `GET` | `/registry/v1/organization/{organization_id}/organizational-unit-type` | Lista o catálogo de tipos |
 | `POST` | `/registry/v1/organization/{organization_id}/organizational-unit-type` | Cria um tipo |
 | `DELETE` | `/registry/v1/organization/{organization_id}/organizational-unit-type/{organizational_unit_type_id}` | Remove um tipo (soft delete) |
-| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit?q=` | Lista unidades; `q` filtra por nome ou sigla |
+| `GET` | `/registry/v1/organization/{organization_id}/organizational-unit?q=&page=&page_size=` | Lista unidades; `q` filtra por nome ou sigla (substring + fuzzy); sem `page` retorna tudo |
 | `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Busca uma unidade |
 | `POST` | `/registry/v1/organization/{organization_id}/organizational-unit` | Cria uma unidade |
 | `PATCH` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}` | Atualiza uma unidade |
@@ -339,8 +339,13 @@ Regras do contrato:
 - `GET .../organizational-unit` aceita `q` opcional (máx. 100 caracteres,
   não repetível): filtra por **nome ou sigla**, insensível a caixa e
   acentos (`dainf` casa `DAINF`, `informatica` casa `Informática`), via
-  `pg_trgm`. Ordena sigla exata → nome exato → prefixos → resto; sem `q`,
-  lista tudo ordenado por `name`.
+  `pg_trgm`. Casa substring contígua; ordena sigla exata → nome exato →
+  prefixos → resto; sem `q`, lista tudo ordenado por `name`.
+- Paginação opcional: `page` (≥ 1, default 1) e `page_size` (1–100,
+  default 20) seguem as mesmas regras do `knowledge-area`. Sem `page`
+  nem `page_size`, retorna todas as unidades (comportamento original,
+  sem `LIMIT`). A ordem inclui o `id` como desempate para páginas
+  estáveis no scroll infinito.
 
 ### Períodos letivos (`AcademicTerm`)
 

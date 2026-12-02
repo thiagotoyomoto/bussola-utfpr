@@ -153,6 +153,11 @@ export interface OrganizationalUnit {
   organization_id: string
   parent_id: string | null
   type_id: string
+  /** Tipo da unidade (`type.{id,name}` do back-end) — usado no agrupamento. */
+  type: {
+    id: string
+    name: string
+  }
   name: string
   acronym: string
   description: string

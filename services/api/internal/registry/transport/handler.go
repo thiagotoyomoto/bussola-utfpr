@@ -33,7 +33,7 @@ type Service interface {
 	CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitTypeCreate) (*domain.OrganizationalUnitType, error)
 	DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error
 
-	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, q string) ([]domain.OrganizationalUnit, error)
+	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, q string, page, pageSize int) ([]domain.OrganizationalUnit, error)
 	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error)
 	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input domain.OrganizationalUnitCreate) (*domain.OrganizationalUnit, error)
 	UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch domain.OrganizationalUnitPatch) (*domain.OrganizationalUnit, error)
@@ -415,7 +415,12 @@ func (h *Handler) listOrganizationalUnits(w http.ResponseWriter, r *http.Request
 		h.writeError(w, err)
 		return
 	}
-	units, err := h.svc.ListOrganizationalUnits(r.Context(), organizationID, q)
+	page, pageSize, err := parseOptionalPagination(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	units, err := h.svc.ListOrganizationalUnits(r.Context(), organizationID, q, page, pageSize)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -1006,6 +1011,19 @@ func parsePagination(r *http.Request) (int, int, error) {
 
 func parseKnowledgeAreaQuery(r *http.Request) (string, error) {
 	return parseOptionalQueryParam(r, "q", 100)
+}
+
+// parseOptionalPagination lê page/page_size quando presentes (mesmas regras
+// e defaults de parsePagination) e devolve 0, 0 quando ausentes — o que
+// desliga a paginação no serviço (retorna tudo).
+func parseOptionalPagination(r *http.Request) (int, int, error) {
+	query := r.URL.Query()
+	if _, ok := query["page"]; !ok {
+		if _, ok := query["page_size"]; !ok {
+			return 0, 0, nil
+		}
+	}
+	return parsePagination(r)
 }
 
 func parseOptionalQueryParam(r *http.Request, name string, maxRunes int) (string, error) {

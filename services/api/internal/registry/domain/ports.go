@@ -21,7 +21,9 @@ type Store interface {
 	CreateOrganizationalUnitType(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitTypeCreate) (*OrganizationalUnitType, error)
 	DeleteOrganizationalUnitType(ctx context.Context, organizationID, organizationalUnitTypeID uuid.UUID) error
 
-	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, query string) ([]OrganizationalUnit, error)
+	// Lista unidades da organização com filtro textual opcional e paginação
+	// opcional: page conta de 1; page <= 0 desliga a paginação (retorna tudo).
+	ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, query string, page, pageSize int) ([]OrganizationalUnit, error)
 	GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*OrganizationalUnit, error)
 	CreateOrganizationalUnit(ctx context.Context, organizationID uuid.UUID, input OrganizationalUnitCreate) (*OrganizationalUnit, error)
 	UpdateOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID, patch OrganizationalUnitPatch) (*OrganizationalUnit, error)

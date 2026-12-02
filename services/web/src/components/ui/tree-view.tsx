@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, File, Folder, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from './button'
@@ -32,6 +32,8 @@ export interface TreeViewItem {
   name: string
   /** Chave para `iconMap` (ex.: "folder" | "item"). Opcional. */
   type?: string
+  /** Texto auxiliar com menos contraste (ex.: sigla). Opcional. */
+  hint?: string
   children?: TreeViewItem[]
 }
 
@@ -51,6 +53,10 @@ export interface TreeViewProps {
   onCheckChange?: (item: TreeViewItem, checked: boolean) => void
   showCheckboxes?: boolean
   showExpandAll?: boolean
+  /** Exibe o campo de busca local (default true). Com busca no servidor, esconda e controle por fora. */
+  showSearch?: boolean
+  /** Chamado ao rolar até o fim da lista (scroll infinito). O pai decide se busca mais. */
+  onReachEnd?: () => void
   searchPlaceholder?: string
   emptyLabel?: string
   className?: string
@@ -158,6 +164,8 @@ export default function TreeView({
   onCheckChange,
   showCheckboxes = true,
   showExpandAll = true,
+  showSearch = true,
+  onReachEnd,
   searchPlaceholder = 'Buscar...',
   emptyLabel = 'Nenhum resultado para a busca.',
   className,
@@ -166,6 +174,7 @@ export default function TreeView({
 }: TreeViewProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   const checkedSet = useMemo(() => new Set(value), [value])
   const parentMap = useMemo(() => buildParentMap(data), [data])
@@ -220,6 +229,14 @@ export default function TreeView({
     }
     onCheckedChange?.([...next])
     onCheckChange?.(item, checked)
+  }
+
+  const handleScroll = () => {
+    const container = scrollRef.current
+    if (!container || !onReachEnd) return
+    if (container.scrollHeight - container.scrollTop - container.clientHeight < 96) {
+      onReachEnd()
+    }
   }
 
   const renderIcon = (item: TreeViewItem, depth: number): ReactNode => {
@@ -293,6 +310,11 @@ export default function TreeView({
                 {renderIcon(item, depth)}
               </span>
               <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
+              {item.hint && (
+                <small className="shrink-0 text-muted-foreground">
+                  <code>{item.hint}</code>
+                </small>
+              )}
               {hasChildren && !expanded && collapsedCheckedCount > 0 && (
                 <span className="mr-1 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
                   {collapsedCheckedCount} selecionado{collapsedCheckedCount === 1 ? '' : 's'}
@@ -308,42 +330,46 @@ export default function TreeView({
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search
-            className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            autoComplete="off"
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-transparent pr-2 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring"
-          />
+      {(showSearch || showExpandAll) && (
+        <div className="flex items-center gap-2">
+          {showSearch && (
+            <div className="relative flex-1">
+              <Search
+                className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                autoComplete="off"
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="h-9 w-full rounded-md border border-input bg-transparent pr-2 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+              />
+            </div>
+          )}
+          {showExpandAll && (
+            <div className="flex shrink-0 gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setExpandedIds(new Set(getAllFolderIds(data)))}
+              >
+                Expandir
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setExpandedIds(new Set())}>
+                Recolher
+              </Button>
+            </div>
+          )}
         </div>
-        {showExpandAll && (
-          <div className="flex shrink-0 gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setExpandedIds(new Set(getAllFolderIds(data)))}
-            >
-              Expandir
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setExpandedIds(new Set())}>
-              Recolher
-            </Button>
-          </div>
-        )}
-      </div>
+      )}
       {filteredData.length === 0 ? (
         <p className="px-1 py-3 text-sm text-muted-foreground">{emptyLabel}</p>
       ) : (
-        <div className="max-h-64 overflow-auto py-1">{renderNodes(filteredData, 0)}</div>
+        <div ref={scrollRef} onScroll={handleScroll} className="max-h-64 overflow-auto py-1">{renderNodes(filteredData, 0)}</div>
       )}
     </div>
   )

@@ -556,16 +556,28 @@ const organizationalUnitSelect = `
 	  FROM registry."organizational_unit" u
 	  JOIN registry."organizational_unit_type" t ON t.id = u.type_id`
 
-func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, query string) ([]domain.OrganizationalUnit, error) {
+func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, query string, page, pageSize int) ([]domain.OrganizationalUnit, error) {
 	if err := ensureOrganization(ctx, s.pool, organizationID); err != nil {
 		return nil, err
 	}
 
+	// page <= 0 desliga a paginação (retorna tudo); ordem inclui u.id como
+	// desempate para páginas estáveis no scroll infinito.
+	paged := page >= 1 && pageSize >= 1
+	offset := 0
+	if paged {
+		offset = (page - 1) * pageSize
+	}
+
 	if query == "" {
+		args := []any{organizationID}
+		if paged {
+			args = append(args, pageSize, offset)
+		}
 		rows, err := s.pool.Query(ctx, organizationalUnitSelect+`
 		 WHERE u.organization_id = $1
 		   AND u.deleted_at IS NULL
-		 ORDER BY u.name, u.created_at`, organizationID)
+		 ORDER BY u.name, u.created_at, u.id`+optionalPaging(2, paged), args...)
 		if err != nil {
 			return nil, fmt.Errorf("registry: list organizational units: %w", err)
 		}
@@ -587,8 +599,13 @@ func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID u
 
 	// Busca insensível a caixa e acentos via registry.normalized_search
 	// (lower + unaccent, com índices trigram). A query chega com trim
-	// aplicado; curingas do LIKE são escapados aqui.
+	// aplicado; curingas do LIKE são escapados aqui. Casa substring
+	// contígua em nome ou sigla, com exatas e prefixos primeiro.
 	escaped := escapeLikePattern(query)
+	args := []any{organizationID, escaped}
+	if paged {
+		args = append(args, pageSize, offset)
+	}
 
 	rows, err := s.pool.Query(ctx, organizationalUnitSelect+`
 		 WHERE u.organization_id = $1
@@ -603,7 +620,7 @@ func (s *Postgres) ListOrganizationalUnits(ctx context.Context, organizationID u
 		     WHEN registry.normalized_search(u.name) LIKE registry.normalized_search($2) || '%' ESCAPE '\' THEN 3
 		     ELSE 4
 		   END,
-		   u.name, u.created_at`, organizationID, escaped)
+		   u.name, u.created_at, u.id`+optionalPaging(3, paged), args...)
 	if err != nil {
 		return nil, fmt.Errorf("registry: list organizational units: %w", err)
 	}
@@ -1559,6 +1576,16 @@ func escapeLikePattern(value string) string {
 	value = strings.ReplaceAll(value, `%`, `\%`)
 	value = strings.ReplaceAll(value, `_`, `\_`)
 	return value
+}
+
+// optionalPaging devolve o sufixo LIMIT/OFFSET com placeholders a partir de
+// firstParam (ex.: firstParam=2 gera " LIMIT $2 OFFSET $3"), ou string
+// vazia quando a paginação está desligada.
+func optionalPaging(firstParam int, paged bool) string {
+	if !paged {
+		return ""
+	}
+	return fmt.Sprintf(` LIMIT $%d OFFSET $%d`, firstParam, firstParam+1)
 }
 
 func nullableUUID(id *uuid.UUID) any {

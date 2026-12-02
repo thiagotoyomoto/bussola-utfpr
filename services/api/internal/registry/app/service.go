@@ -25,6 +25,7 @@ const (
 	maxKnowledgeAreaQueryLength  = 100
 
 	maxOrganizationalUnitQueryLength = 100
+	maxOrganizationalUnitPageSize    = 100
 )
 
 type Service struct {
@@ -193,7 +194,7 @@ func (s *Service) UpdateAcademicTerm(ctx context.Context, organizationID, academ
 	return s.store.UpdateAcademicTerm(ctx, organizationID, academicTermID, patch)
 }
 
-func (s *Service) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, q string) ([]domain.OrganizationalUnit, error) {
+func (s *Service) ListOrganizationalUnits(ctx context.Context, organizationID uuid.UUID, q string, page, pageSize int) ([]domain.OrganizationalUnit, error) {
 	if organizationID == uuid.Nil {
 		return nil, fmt.Errorf("%w: organization_id inválido", domain.ErrInvalidInput)
 	}
@@ -204,7 +205,14 @@ func (s *Service) ListOrganizationalUnits(ctx context.Context, organizationID uu
 			domain.ErrInvalidInput, maxOrganizationalUnitQueryLength,
 		)
 	}
-	return s.store.ListOrganizationalUnits(ctx, organizationID, trimmed)
+	// page <= 0 desliga a paginação (retorna tudo); paginado exige page_size válido.
+	if page >= 1 && (pageSize < 1 || pageSize > maxOrganizationalUnitPageSize) {
+		return nil, fmt.Errorf(
+			"%w: page_size deve ser um inteiro entre 1 e %d",
+			domain.ErrInvalidInput, maxOrganizationalUnitPageSize,
+		)
+	}
+	return s.store.ListOrganizationalUnits(ctx, organizationID, trimmed, page, pageSize)
 }
 
 func (s *Service) GetOrganizationalUnit(ctx context.Context, organizationID, organizationalUnitID uuid.UUID) (*domain.OrganizationalUnit, error) {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ChevronsUpDownIcon } from 'lucide-react'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
@@ -24,6 +24,8 @@ interface MultiSelectProps {
   emptyLabel?: string
   selectAllLabel?: string
   clearLabel?: string
+  /** Esconde o botão "Selecionar todas" (ex.: lista paginada no servidor). */
+  showSelectAll?: boolean
   disabled?: boolean
   ariaLabel?: string
   /** Texto do gatilho quando há seleção (default: "N unidades selecionadas"). */
@@ -37,6 +39,14 @@ interface MultiSelectProps {
   onSearchChange?: (value: string) => void
   loading?: boolean
   loadingLabel?: string
+  /**
+   * Scroll infinito: com `hasMore`, rolar até o fim da lista chama
+   * `onReachEnd`. `loadingMore` mantém os itens e mostra o indicador.
+   */
+  hasMore?: boolean
+  onReachEnd?: () => void
+  loadingMore?: boolean
+  loadingMoreLabel?: string
   footerLabel?: string | null
 }
 
@@ -57,6 +67,7 @@ export default function MultiSelect({
   emptyLabel = 'Nenhum resultado para a busca.',
   selectAllLabel = 'Selecionar todas',
   clearLabel = 'Desmarcar todas',
+  showSelectAll = true,
   disabled = false,
   ariaLabel,
   describeSelected = selectedLabel,
@@ -64,10 +75,15 @@ export default function MultiSelect({
   onSearchChange,
   loading = false,
   loadingLabel = 'Carregando...',
+  hasMore = false,
+  onReachEnd,
+  loadingMore = false,
+  loadingMoreLabel = 'Carregando mais...',
   footerLabel = null,
 }: MultiSelectProps) {
   const [open, setOpen] = useState(false)
   const [internalQuery, setInternalQuery] = useState('')
+  const listRef = useRef<HTMLUListElement>(null)
   const controlledSearch = onSearchChange !== undefined
   const query = controlledSearch ? (searchValue ?? '') : internalQuery
   const setQuery = (next: string) => {
@@ -91,6 +107,14 @@ export default function MultiSelect({
       if (!selected.has(id)) onChange([...value, id])
     } else {
       onChange(value.filter((item) => item !== id))
+    }
+  }
+
+  const handleListScroll = () => {
+    const list = listRef.current
+    if (!list || !onReachEnd || !hasMore || loading || loadingMore) return
+    if (list.scrollHeight - list.scrollTop - list.clientHeight < 96) {
+      onReachEnd()
     }
   }
 
@@ -129,19 +153,21 @@ export default function MultiSelect({
           className="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring"
         />
         <div className="flex flex-wrap gap-1.5 pt-1">
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(options.map((option) => option.id))}>
-            {selectAllLabel}
-          </Button>
+          {showSelectAll && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onChange(options.map((option) => option.id))}>
+              {selectAllLabel}
+            </Button>
+          )}
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange([])}>
             {clearLabel}
           </Button>
         </div>
         {loading ? (
           <p role="status" className="px-1 py-3 text-sm text-muted-foreground">{loadingLabel}</p>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && !loadingMore ? (
           <p className="px-1 py-3 text-sm text-muted-foreground">{emptyLabel}</p>
         ) : (
-          <ul className="grid max-h-64 gap-0.5 overflow-auto py-1">
+          <ul ref={listRef} onScroll={handleListScroll} className="grid max-h-64 gap-0.5 overflow-auto py-1">
             {filtered.map((option) => {
               const checked = selected.has(option.id)
               return (
@@ -171,6 +197,9 @@ export default function MultiSelect({
               )
             })}
           </ul>
+        )}
+        {loadingMore && (
+          <p role="status" className="px-1 py-2 text-sm text-muted-foreground">{loadingMoreLabel}</p>
         )}
         {!loading && footerLabel && filtered.length > 0 && (
           <p className="px-1 pt-1 text-xs text-muted-foreground">{footerLabel}</p>

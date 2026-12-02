@@ -136,7 +136,7 @@ func (f *fakeService) DeleteOrganizationalUnitType(_ context.Context, organizati
 	return f.err
 }
 
-func (f *fakeService) ListOrganizationalUnits(_ context.Context, id uuid.UUID, _ string) ([]domain.OrganizationalUnit, error) {
+func (f *fakeService) ListOrganizationalUnits(_ context.Context, id uuid.UUID, _ string, _, _ int) ([]domain.OrganizationalUnit, error) {
 	f.gotOrganizationID = id
 	return f.organizationalUnits, f.err
 }

@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ApiGraphView from './ApiGraphView'
 import KnowledgeAreaTreeSelect from './KnowledgeAreaTreeSelect'
-import MultiSelect from './MultiSelect'
+import OrganizationalUnitTreeSelect from './OrganizationalUnitTreeSelect'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { API_NODE_LABELS_PT } from '../lib/apiGraph'
 import type { SearchGraphFilters } from '../lib/types'
@@ -37,6 +37,8 @@ export default function SearchGraphPanel() {
   const [draftOrgId, setDraftOrgId] = useState<string | null>(null)
   /** Unidades opcionais e múltiplas (dropdown) da organização selecionada. */
   const [draftUnitIds, setDraftUnitIds] = useState<string[]>([])
+  /** Busca textual das unidades (servidor, com debounce no hook). */
+  const [unitSearch, setUnitSearch] = useState('')
   const [draftAvailable, setDraftAvailable] = useState<boolean | null>(null)
   const [draftKnowledgeIds, setDraftKnowledgeIds] = useState<string[]>([])
   const [draftProfessorName, setDraftProfessorName] = useState('')
@@ -53,7 +55,7 @@ export default function SearchGraphPanel() {
     units,
     loading: unitsLoading,
     error: unitsError,
-  } = useOrganizationalUnits(draftOrgId ? [draftOrgId] : [])
+  } = useOrganizationalUnits(draftOrgId ? [draftOrgId] : [], unitSearch)
   const {
     areas: knowledgeOptions,
     loading: knowledgeLoading,
@@ -83,8 +85,9 @@ export default function SearchGraphPanel() {
 
   const handleSelectOrg = (organizationId: string | null) => {
     setDraftOrgId(organizationId)
-    // Unidades pertencem à organização; trocar de organização limpa a seleção.
+    // Unidades pertencem à organização; trocar de organização limpa a seleção e a busca.
     setDraftUnitIds([])
+    setUnitSearch('')
   }
 
   const handleKnowledgeChange = (next: string[]) => {
@@ -117,6 +120,7 @@ export default function SearchGraphPanel() {
   const handleClear = () => {
     setDraftOrgId(null)
     setDraftUnitIds([])
+    setUnitSearch('')
     setDraftAvailable(null)
     setDraftKnowledgeIds([])
     setDraftProfessorName('')
@@ -195,7 +199,7 @@ export default function SearchGraphPanel() {
               Selecione uma organização para carregar suas unidades.
             </p>
           )}
-          {draftOrgId && unitsLoading && (
+          {draftOrgId && unitsLoading && units.length === 0 && unitSearch.trim() === '' && (
             <p role="status" className="api-search-hint">
               Carregando unidades da organização selecionada...
             </p>
@@ -205,23 +209,23 @@ export default function SearchGraphPanel() {
               {unitsError.message} (resultados parciais podem estar listados abaixo).
             </p>
           )}
-          {draftOrgId && !unitsLoading && !unitsError && units.length === 0 && (
+          {draftOrgId && !unitsLoading && !unitsError && units.length === 0 && unitSearch.trim() === '' && (
             <p className="api-search-hint">
               Nenhuma unidade encontrada para a organização selecionada.
             </p>
           )}
-          {draftOrgId && units.length > 0 && (
-            <MultiSelect
-              ariaLabel="Filtrar por unidades organizacionais"
-              options={units.map((unit) => ({
-                id: unit.id,
-                label: unit.name || unit.acronym || 'Sem nome',
-              }))}
+          {draftOrgId && (units.length > 0 || unitSearch.trim() !== '') && (
+            <OrganizationalUnitTreeSelect
+              units={units}
               value={draftUnitIds}
               onChange={setDraftUnitIds}
               placeholder="Todas as unidades (nenhum filtro)"
               searchPlaceholder="Buscar unidade..."
               emptyLabel="Nenhuma unidade para a busca."
+              searchValue={unitSearch}
+              onSearchChange={setUnitSearch}
+              loading={unitsLoading}
+              loadingLabel="Buscando unidades..."
             />
           )}
         </fieldset>
