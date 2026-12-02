@@ -80,6 +80,33 @@
   width: 100%;
 }
 
+.api-search-group {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.api-search-subfield {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.api-search-subfield > label,
+.api-search-subfield__label {
+  font-weight: 700;
+}
+
+.api-search-subfield input {
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius);
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.api-search-subfield input[type='search'] {
+  width: 100%;
+}
+
 .api-search-count {
   background: #f1eaff;
   border: 0.0625rem solid #321e4b;

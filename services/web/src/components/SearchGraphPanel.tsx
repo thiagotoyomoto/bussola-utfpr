@@ -230,98 +230,110 @@ export default function SearchGraphPanel() {
           )}
         </fieldset>
 
-        <fieldset className="api-search-field">
-          <legend>Disponibilidade</legend>
-          <div className="api-search-radio-group" role="radiogroup" aria-label="Filtro de disponibilidade">
-            <label>
-              <input
-                type="radio"
-                name="api-available"
-                checked={draftAvailable === null}
-                onChange={() => setDraftAvailable(null)}
-              />
-              Todos
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="api-available"
-                checked={draftAvailable === true}
-                onChange={() => setDraftAvailable(true)}
-              />
-              Disponível
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="api-available"
-                checked={draftAvailable === false}
-                onChange={() => setDraftAvailable(false)}
-              />
-              Indisponível
-            </label>
+        <fieldset className="api-search-field api-search-group">
+          <legend>Docente</legend>
+          <div className="api-search-subfield">
+            <span className="api-search-subfield__label">Áreas de conhecimento</span>
+            <KnowledgeAreaTreeSelect
+              areas={knowledgeOptions}
+              value={draftKnowledgeIds}
+              onChange={handleKnowledgeChange}
+              placeholder="Todas as áreas (nenhum filtro)"
+              searchPlaceholder="Buscar área por nome..."
+              emptyLabel="Nenhuma área encontrada."
+              ariaLabel="Áreas de conhecimento"
+              loading={knowledgeLoading}
+            />
+            {!knowledgeLoading && knowledgeSearchError && (
+              <p role="alert" className="api-search-error">
+                {knowledgeSearchError.message}
+              </p>
+            )}
+          </div>
+
+          <div className="api-search-subfield">
+            <label htmlFor="api-professor-name">Nome</label>
+            <input
+              id="api-professor-name"
+              name="professor-name"
+              type="search"
+              autoComplete="off"
+              placeholder="Ex.: Maria Silva"
+              maxLength={MAX_TEXT_FILTER_LENGTH}
+              value={draftProfessorName}
+              onChange={(event) => setDraftProfessorName(event.target.value)}
+            />
           </div>
         </fieldset>
 
-        <fieldset className="api-search-field">
-          <legend>Áreas de conhecimento</legend>
-          <KnowledgeAreaTreeSelect
-            areas={knowledgeOptions}
-            value={draftKnowledgeIds}
-            onChange={handleKnowledgeChange}
-            placeholder="Todas as áreas (nenhum filtro)"
-            searchPlaceholder="Buscar área por nome..."
-            emptyLabel="Nenhuma área encontrada."
-            loading={knowledgeLoading}
-          />
-          {!knowledgeLoading && knowledgeSearchError && (
-            <p role="alert" className="api-search-error">
-              {knowledgeSearchError.message}
-            </p>
-          )}
+        <fieldset className="api-search-field api-search-group">
+          <legend>Orientação de TCC</legend>
+          <div className="api-search-subfield">
+            <span className="api-search-subfield__label" id="api-available-label">
+              Disponibilidade
+            </span>
+            <div className="api-search-radio-group" role="radiogroup" aria-labelledby="api-available-label">
+              <label>
+                <input
+                  type="radio"
+                  name="api-available"
+                  checked={draftAvailable === null}
+                  onChange={() => setDraftAvailable(null)}
+                />
+                Todos
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="api-available"
+                  checked={draftAvailable === true}
+                  onChange={() => setDraftAvailable(true)}
+                />
+                Disponível
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="api-available"
+                  checked={draftAvailable === false}
+                  onChange={() => setDraftAvailable(false)}
+                />
+                Indisponível
+              </label>
+            </div>
+          </div>
+
+          <div className="api-search-subfield">
+            <label htmlFor="api-theme-title">Título</label>
+            <input
+              id="api-theme-title"
+              name="theme-title"
+              type="search"
+              autoComplete="off"
+              placeholder="Ex.: busca semântica"
+              maxLength={MAX_TEXT_FILTER_LENGTH}
+              value={draftThemeTitle}
+              onChange={(event) => setDraftThemeTitle(event.target.value)}
+            />
+          </div>
         </fieldset>
 
-        <div className="api-search-field api-search-field--inline">
-          <label htmlFor="api-professor-name">Nome do docente</label>
-          <input
-            id="api-professor-name"
-            name="professor-name"
-            type="search"
-            autoComplete="off"
-            placeholder="Ex.: Maria Silva"
-            maxLength={MAX_TEXT_FILTER_LENGTH}
-            value={draftProfessorName}
-            onChange={(event) => setDraftProfessorName(event.target.value)}
-          />
-        </div>
-
-        <div className="api-search-field api-search-field--inline">
-          <label htmlFor="api-theme-title">Título do tema</label>
-          <input
-            id="api-theme-title"
-            name="theme-title"
-            type="search"
-            autoComplete="off"
-            placeholder="Ex.: busca semântica"
-            maxLength={MAX_TEXT_FILTER_LENGTH}
-            value={draftThemeTitle}
-            onChange={(event) => setDraftThemeTitle(event.target.value)}
-          />
-        </div>
-
-        <div className="api-search-field api-search-field--inline">
-          <label htmlFor="api-publication-title">Título da publicação</label>
-          <input
-            id="api-publication-title"
-            name="publication-title"
-            type="search"
-            autoComplete="off"
-            placeholder="Ex.: dados abertos"
-            maxLength={MAX_TEXT_FILTER_LENGTH}
-            value={draftPublicationTitle}
-            onChange={(event) => setDraftPublicationTitle(event.target.value)}
-          />
-        </div>
+        <fieldset className="api-search-field api-search-group">
+          <legend>Publicações</legend>
+          <div className="api-search-subfield">
+            <label htmlFor="api-publication-title">Título</label>
+            <input
+              id="api-publication-title"
+              name="publication-title"
+              type="search"
+              autoComplete="off"
+              placeholder="Ex.: dados abertos"
+              maxLength={MAX_TEXT_FILTER_LENGTH}
+              value={draftPublicationTitle}
+              onChange={(event) => setDraftPublicationTitle(event.target.value)}
+            />
+          </div>
+        </fieldset>
 
         <div className="api-search-actions">
           <button className="api-search-submit" type="submit" disabled={!canSearch}>
