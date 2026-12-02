@@ -41,6 +41,10 @@ playwright-install:
 import-utfpr-staff *args:
     go run ./cmd/import-utfpr-staff {{args}}
 
+# Roda as seeds do Bruno (`bruno/Bussola Seed`) com o environment DEV.
+seed:
+    cd "../../bruno/Bussola Seed" && bru run . --env DEV
+
 # Provisiona conta local de e-mail/senha; senha via STDIN sem eco (mín. 12).
 passwd email name='':
     go run ./cmd/auth-passwd --email {{quote(email)}} {{ if name == '' { '' } else { '--name ' + quote(name) } }}
