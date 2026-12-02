@@ -139,8 +139,8 @@ func runServe() error {
 	authModule, err := auth.New(ctx, auth.Config{
 		BaseURL:              baseURL,
 		CookieSecure:         cookieSecure,
-		PostLoginURL:         "/",
-		PostErrorURL:         "/login",
+		PostLoginURL:         cfg.PostLoginURL,
+		PostErrorURL:         cfg.PostErrorURL,
 		AllowedEmailDomains:  []string{allowedEmailDomain},
 		RequireVerifiedEmail: true,
 		PasswordEnabled:      passwordEnabled,

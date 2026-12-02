@@ -41,6 +41,122 @@
   gap: 0.625rem;
 }
 
+.header-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 16rem;
+}
+
+.header-profile__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.125rem;
+  flex: none;
+  object-fit: cover;
+}
+
+img.header-profile__avatar {
+  background: transparent;
+}
+
+.header-profile__info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.header-profile__name {
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 10rem;
+}
+
+.header-profile__role {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.header-profile-menu {
+  position: relative;
+}
+
+.header-profile__chevron {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: var(--brand);
+}
+
+.header-profile__dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 50;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 12rem;
+  max-width: 16rem;
+  padding: 0.625rem;
+  background: var(--bg-surface);
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.header-profile__dropdown-email {
+  margin: 0;
+  padding: 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-profile__signout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--brand-accent);
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius-pill);
+  color: var(--brand);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+}
+
+.header-profile__signout svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .google-login-button {
   background: var(--brand-accent);
   border: 0.0625rem solid var(--brand);
@@ -52,21 +168,9 @@
   padding: 0.5rem 0.75rem;
 }
 
-.profile-selector {
-  align-items: center;
-  display: flex;
-  gap: 0.375rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.profile-selector select {
-  background: var(--bg-surface);
-  border: 0.0625rem solid var(--brand);
-  border-radius: var(--radius);
-  color: var(--brand);
-  min-height: 2.75rem;
-  padding: 0.5rem 0.625rem;
+.google-login-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
 }
 
 @media (max-width: 64rem) {
@@ -100,12 +204,12 @@
     gap: 0.375rem;
   }
 
-  .profile-selector {
-    gap: 0.25rem;
+  .header-profile {
+    max-width: 10rem;
+    padding-right: 0.375rem;
   }
 
-  .profile-selector select {
-    max-width: 7rem;
-    padding-inline: 0.375rem;
+  .header-profile__name {
+    max-width: 6rem;
   }
 }

@@ -1,28 +1,30 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { ApiError, buildApiUrl, fetchJson } from '../../lib/api'
-import type { UserProfile } from '../../types'
+import type { AuthUser } from '../../lib/auth'
 import './Login.css'
 
-interface LoginResponse {
-  roles: string[]
-}
-
-function profileFromRoles(roles: string[]): UserProfile {
-  if (roles.includes('admin') || roles.includes('coordinator')) return 'coordenador'
-  if (roles.includes('tcc-professor') || roles.includes('professor')) return 'docente'
-  if (roles.includes('student')) return 'student'
-  return 'guest'
-}
-
-function Login({ onLogin }: { onLogin: (profile: UserProfile) => void }) {
+function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  // Erro trazido pelo callback do Google (`PostErrorURL` + `?error=`):
+  // sem isso, uma falha (ex.: e-mail fora de `@utfpr.edu.br`) volta ao
+  // formulário sem nenhuma mensagem e parece que "nada aconteceu".
+  const googleError = searchParams.get('error')
+  const googleErrorMessage =
+    googleError === 'dominio'
+      ? 'Sua conta Google não tem um e-mail @utfpr.edu.br verificado. Use uma conta institucional.'
+      : googleError
+        ? 'Não foi possível concluir o login com o Google. Tente novamente.'
+        : ''
+  const shownError = error || googleErrorMessage
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -30,13 +32,16 @@ function Login({ onLogin }: { onLogin: (profile: UserProfile) => void }) {
     setError('')
 
     try {
-      const response = await fetchJson<LoginResponse>('/auth/v1/password/login', {
+      const response = await fetchJson<AuthUser>('/auth/v1/password/login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
       })
-      onLogin(profileFromRoles(response.roles ?? []))
+      onLogin({
+        ...response,
+        roles: Array.isArray(response.roles) ? response.roles : [],
+      })
       navigate('/', { replace: true })
     } catch (loginError: unknown) {
       setError(
@@ -123,7 +128,7 @@ function Login({ onLogin }: { onLogin: (profile: UserProfile) => void }) {
               </button>
             </div>
           </div>
-          {error && <p className="login-form__error" role="alert">{error}</p>}
+          {shownError && <p className="login-form__error" role="alert">{shownError}</p>}
           <button className="login-form__submit" type="submit" disabled={submitting}>
             {submitting ? 'Entrando...' : 'Entrar'}
           </button>

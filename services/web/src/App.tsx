@@ -17,6 +17,12 @@ import {
 } from './pages/Errors/ErrorPages'
 import type { NavigationPage, NavigationState, PageId, UserProfile } from './types'
 import { PAGE_PATHS } from './routes'
+import {
+  fetchCurrentUser,
+  logoutCurrentUser,
+  profileFromRoles,
+  type AuthUser,
+} from './lib/auth'
 import './App.css'
 
 const pageTitles: Record<string, string> = {
@@ -111,22 +117,15 @@ interface ProtectedPageProps {
   page: PageId
   profile: UserProfile
   children: ReactNode
-  onSignIn: (profile: UserProfile) => void
+  onSignIn: () => void
 }
 
 function ProtectedPage({ page, profile, children, onSignIn }: ProtectedPageProps) {
   const allowedProfiles = pages.find((item) => item.id === page)?.access ?? []
   const canAccess = allowedProfiles.includes(profile)
-  const signInProfile = allowedProfiles.find((item) => item !== 'guest')
 
   if (!canAccess) {
-    return (
-      <ForbiddenPage
-        onSignIn={() => {
-          if (signInProfile) onSignIn(signInProfile)
-        }}
-      />
-    )
+    return <ForbiddenPage onSignIn={onSignIn} />
   }
 
   return children
@@ -134,10 +133,10 @@ function ProtectedPage({ page, profile, children, onSignIn }: ProtectedPageProps
 
 function AppRoutes({
   profile,
-  onProfileChange,
+  onLogin,
 }: {
   profile: UserProfile
-  onProfileChange: (profile: UserProfile) => void
+  onLogin: (user: AuthUser) => void
 }) {
   const navigate = useNavigate()
   const goTo = useCallback(
@@ -145,12 +144,9 @@ function AppRoutes({
       navigate(PAGE_PATHS[page], state ? { state } : undefined),
     [navigate],
   )
-  const signIn = useCallback(
-    (nextProfile: UserProfile) => {
-      onProfileChange(nextProfile)
-    },
-    [onProfileChange],
-  )
+  const goToLogin = useCallback(() => {
+    navigate('/login')
+  }, [navigate])
 
   return (
     <Routes>
@@ -159,19 +155,16 @@ function AppRoutes({
         element={
           <QuemSomos
             onNavigate={goTo}
-            onSignIn={() => navigate('/login')}
+            onSignIn={goToLogin}
             isLoggedIn={profile !== 'guest'}
           />
         }
       />
-      <Route
-        path="/login"
-        element={<Login onLogin={onProfileChange} />}
-      />
+      <Route path="/login" element={<Login onLogin={onLogin} />} />
       <Route
         path="/docentes"
         element={
-          <ProtectedPage page="docentes" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="docentes" profile={profile} onSignIn={goToLogin}>
             <PainelDocente onNavigate={goTo} />
           </ProtectedPage>
         }
@@ -179,7 +172,7 @@ function AppRoutes({
       <Route
         path="/candidatura"
         element={
-          <ProtectedPage page="candidatura" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="candidatura" profile={profile} onSignIn={goToLogin}>
             <Candidatura onNavigate={goTo} />
           </ProtectedPage>
         }
@@ -187,7 +180,7 @@ function AppRoutes({
       <Route
         path="/grafo"
         element={
-          <ProtectedPage page="grafo" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="grafo" profile={profile} onSignIn={goToLogin}>
             <GrafoConhecimento />
           </ProtectedPage>
         }
@@ -199,7 +192,7 @@ function AppRoutes({
       <Route
         path="/perfil-docente"
         element={
-          <ProtectedPage page="perfil-docente" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="perfil-docente" profile={profile} onSignIn={goToLogin}>
             <PerfilDocente profile={profile} onNavigate={goTo} />
           </ProtectedPage>
         }
@@ -207,7 +200,7 @@ function AppRoutes({
       <Route
         path="/cadastrar-tema"
         element={
-          <ProtectedPage page="cadastrar-tema" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="cadastrar-tema" profile={profile} onSignIn={goToLogin}>
             <CadastrarTema onNavigate={goTo} />
           </ProtectedPage>
         }
@@ -215,7 +208,7 @@ function AppRoutes({
       <Route
         path="/gestao"
         element={
-          <ProtectedPage page="gestao" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="gestao" profile={profile} onSignIn={goToLogin}>
             <Gestao onNavigate={goTo} />
           </ProtectedPage>
         }
@@ -223,12 +216,12 @@ function AppRoutes({
       <Route
         path="/gestao/docentes"
         element={
-          <ProtectedPage page="gestao-docentes" profile={profile} onSignIn={signIn}>
+          <ProtectedPage page="gestao-docentes" profile={profile} onSignIn={goToLogin}>
             <GestaoDocentes onNavigate={goTo} />
           </ProtectedPage>
         }
       />
-      <Route path="/403" element={<ForbiddenPage onSignIn={() => onProfileChange('student')} />} />
+      <Route path="/403" element={<ForbiddenPage onSignIn={goToLogin} />} />
       <Route path="/404" element={<NotFoundPage />} />
       <Route path="/500" element={<InternalServerErrorPage />} />
       <Route path="*" element={<NotFoundPage />} />
@@ -239,7 +232,34 @@ function AppRoutes({
 function App() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [profile, setProfile] = useState<UserProfile>('guest')
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    fetchCurrentUser(controller.signal)
+      .then((user) => {
+        if (active) setAuthUser(user)
+      })
+      .catch(() => {
+        if (active) setAuthUser(null)
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [])
+
+  const profile: UserProfile = authUser
+    ? profileFromRoles(authUser.roles ?? [])
+    : 'guest'
+
   const visiblePages = pages
     .filter((page) => page.access.includes(profile) && page.showInMenu !== false)
     .map((page) =>
@@ -248,10 +268,22 @@ function App() {
         : page,
     )
 
-  const handleProfileChange = (nextProfile: UserProfile) => {
-    setProfile(nextProfile)
-    navigate('/')
-  }
+  const handleLogin = useCallback((user: AuthUser) => {
+    setAuthUser(user)
+  }, [])
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await logoutCurrentUser()
+    } finally {
+      setAuthUser(null)
+      navigate('/')
+    }
+  }, [navigate])
+
+  const handleSignIn = useCallback(() => {
+    navigate('/login')
+  }, [navigate])
 
   return (
     <div className="app-shell">
@@ -261,17 +293,16 @@ function App() {
       <RouteFocusManager />
       <Header
         pages={visiblePages}
+        user={authUser}
+        authLoading={authLoading}
         profile={profile}
-        onProfileChange={handleProfileChange}
-        onSignIn={() => {
-          if (profile === 'guest') navigate('/login')
-          else handleProfileChange('guest')
-        }}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
         pathname={location.pathname}
       />
 
       <div className="page-content-wrapper">
-        <AppRoutes profile={profile} onProfileChange={handleProfileChange} />
+        <AppRoutes profile={profile} onLogin={handleLogin} />
       </div>
     </div>
   )

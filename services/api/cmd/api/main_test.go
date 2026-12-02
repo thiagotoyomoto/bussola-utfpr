@@ -10,6 +10,7 @@ var apiEnvKeys = []string{
 	"DATABASE_DEFAULT_HOST", "DATABASE_DEFAULT_PORT", "DATABASE_DEFAULT_DATABASE",
 	"DATABASE_DEFAULT_USERNAME", "DATABASE_DEFAULT_PASSWORD",
 	"AUTH_PROVIDER_GOOGLE_CLIENT_ID", "AUTH_PROVIDER_GOOGLE_CLIENT_SECRET",
+	"AUTH_POST_LOGIN_URL", "AUTH_POST_ERROR_URL",
 	"AUTH_SESSION_TTL", "AUTH_SESSION_IDLE_TIMEOUT", "AUTH_SESSION_COOKIE_NAME",
 	"AUTH_SESSION_COOKIE_SECURE", "AUTH_PASSWORD_ENABLED",
 	"AUTH_PASSWORD_ARGON2_MEMORY", "AUTH_PASSWORD_ARGON2_TIME",
@@ -65,6 +66,9 @@ func TestConfigFromEnvDefaults(t *testing.T) {
 	if len(cfg.CORSAllowedOrigins) != 1 || cfg.CORSAllowedOrigins[0] != "http://localhost:5173" {
 		t.Fatalf("CORS = %v, esperado [http://localhost:5173]", cfg.CORSAllowedOrigins)
 	}
+	if cfg.PostLoginURL != "/" || cfg.PostErrorURL != "/login" {
+		t.Fatalf("post login/erro = %q/%q, esperado \"/\"\n\"/login\"", cfg.PostLoginURL, cfg.PostErrorURL)
+	}
 }
 
 func TestConfigFromEnvOverrides(t *testing.T) {
@@ -103,6 +107,20 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	}
 }
 
+func TestConfigFromEnvPostLoginOverrides(t *testing.T) {
+	validAPIEnv(t)
+	t.Setenv("AUTH_POST_LOGIN_URL", "http://localhost:5173/")
+	t.Setenv("AUTH_POST_ERROR_URL", "http://localhost:5173/login")
+
+	cfg, err := ConfigFromEnv()
+	if err != nil {
+		t.Fatalf("ConfigFromEnv() erro = %v", err)
+	}
+	if cfg.PostLoginURL != "http://localhost:5173/" || cfg.PostErrorURL != "http://localhost:5173/login" {
+		t.Fatalf("post login/erro = %q/%q", cfg.PostLoginURL, cfg.PostErrorURL)
+	}
+}
+
 func TestConfigFromEnvIdleTimeoutIndependent(t *testing.T) {
 	validAPIEnv(t)
 	t.Setenv("AUTH_SESSION_TTL", "2h")
@@ -131,6 +149,9 @@ func TestConfigFromEnvRejectsInvalidValues(t *testing.T) {
 		{"argon memória zero", "AUTH_PASSWORD_ARGON2_MEMORY", "0"},
 		{"argon memória texto", "AUTH_PASSWORD_ARGON2_MEMORY", "abc"},
 		{"argon threads overflow", "AUTH_PASSWORD_ARGON2_THREADS", "256"},
+		{"post login relativo sem barra", "AUTH_POST_LOGIN_URL", "app"},
+		{"post login esquema inválido", "AUTH_POST_LOGIN_URL", "ftp://example.com/"},
+		{"post erro relativo sem barra", "AUTH_POST_ERROR_URL", "login"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

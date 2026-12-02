@@ -35,6 +35,15 @@ type APIConfig struct {
 	GoogleClientID     string `env:"AUTH_PROVIDER_GOOGLE_CLIENT_ID"`
 	GoogleClientSecret string `env:"AUTH_PROVIDER_GOOGLE_CLIENT_SECRET"`
 
+	// Para onde o callback OIDC manda o navegador após o login Google.
+	// Em prod mesma-origem (Traefik) o default "/" e "/login" resolve para o
+	// front. Em dev cross-origin (Vite :5173 x API :8080) aponte para o front,
+	// ex.: AUTH_POST_LOGIN_URL=http://localhost:5173/
+	//       AUTH_POST_ERROR_URL=http://localhost:5173/login
+	// Aceita caminho relativo ("/...") ou URL absoluta http(s).
+	PostLoginURL string `env:"AUTH_POST_LOGIN_URL"`
+	PostErrorURL string `env:"AUTH_POST_ERROR_URL"`
+
 	SessionTTL          time.Duration `env:"AUTH_SESSION_TTL"`
 	SessionIdleTimeout  time.Duration `env:"AUTH_SESSION_IDLE_TIMEOUT"`
 	SessionCookieName   string        `env:"AUTH_SESSION_COOKIE_NAME"`
@@ -78,6 +87,9 @@ func DefaultAPIConfig() APIConfig {
 
 		RegistryKnowledgeAreaEnabled: true,
 		RegistryKnowledgeAreaQueue:   "bussola.registry.lattes.knowledge_area",
+
+		PostLoginURL:  "/",
+		PostErrorURL:  "/login",
 	}
 }
 
@@ -96,6 +108,9 @@ var apiEnvSchema = z.Struct(z.Shape{
 
 	"GoogleClientID":     z.String().Trim().Required(z.Message("AUTH_PROVIDER_GOOGLE_CLIENT_ID é obrigatório")).Min(1),
 	"GoogleClientSecret": z.String().Trim().Required(z.Message("AUTH_PROVIDER_GOOGLE_CLIENT_SECRET é obrigatório")).Min(1),
+
+	"PostLoginURL": z.String().Trim().TestFunc(isRedirectTarget, z.Message("AUTH_POST_LOGIN_URL deve ser um caminho '/...' ou URL http(s) absoluta")),
+	"PostErrorURL": z.String().Trim().TestFunc(isRedirectTarget, z.Message("AUTH_POST_ERROR_URL deve ser um caminho '/...' ou URL http(s) absoluta")),
 
 	"SessionTTL":          durationSchema("AUTH_SESSION_TTL deve ser maior que zero"),
 	"SessionIdleTimeout":  durationSchema("AUTH_SESSION_IDLE_TIMEOUT deve ser maior que zero"),
@@ -140,6 +155,12 @@ func (c APIConfig) Validate() error {
 	}
 	if c.HTTPPrefix != "" && !strings.HasPrefix(c.HTTPPrefix, "/") {
 		return errors.New("HTTP_PREFIX deve começar com '/'")
+	}
+	if !isRedirectTargetValue(c.PostLoginURL) {
+		return errors.New("AUTH_POST_LOGIN_URL deve ser um caminho '/...' ou URL http(s) absoluta")
+	}
+	if !isRedirectTargetValue(c.PostErrorURL) {
+		return errors.New("AUTH_POST_ERROR_URL deve ser um caminho '/...' ou URL http(s) absoluta")
 	}
 	if port, err := strconv.Atoi(strings.TrimSpace(c.HTTPPort)); err != nil || port < 1 || port > 65535 {
 		return fmt.Errorf("HTTP_PORT inválida: %q", c.HTTPPort)
@@ -233,6 +254,19 @@ func isPort(val *string, _ z.Ctx) bool {
 func isHTTPPrefix(val *string, _ z.Ctx) bool {
 	prefix := strings.TrimSpace(*val)
 	return prefix == "" || strings.HasPrefix(prefix, "/")
+}
+
+// isRedirectTarget aceita vazio (mantém o default), caminho relativo "/..."
+// ou URL absoluta http(s) — destinos do redirect pós-login/erro do Google.
+func isRedirectTarget(val *string, _ z.Ctx) bool {
+	return isRedirectTargetValue(strings.TrimSpace(*val))
+}
+
+func isRedirectTargetValue(raw string) bool {
+	if raw == "" || strings.HasPrefix(raw, "/") {
+		return true
+	}
+	return validateOrigin(raw) == nil
 }
 
 func csvCoercer(data any) (any, error) {

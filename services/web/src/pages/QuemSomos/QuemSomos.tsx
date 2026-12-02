@@ -44,9 +44,11 @@ function QuemSomos({ onNavigate, onSignIn, isLoggedIn }: QuemSomosProps) {
               >
                 Consultar Bússola
               </button>
-              <button className="button" type="button" onClick={onSignIn}>
-                Entrar
-              </button>
+              {!isLoggedIn && (
+                <button className="button" type="button" onClick={onSignIn}>
+                  Entrar
+                </button>
+              )}
             </div>
           </div>
         </section>

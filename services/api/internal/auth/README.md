@@ -349,6 +349,8 @@ O `pgxstore` mantém um goroutine de limpeza de sessões expiradas (5 min);
 | `AUTH_SESSION_COOKIE_SECURE` | `false` |
 | `AUTH_PROVIDER_GOOGLE_CLIENT_ID` | obrigatório |
 | `AUTH_PROVIDER_GOOGLE_CLIENT_SECRET` | obrigatório |
+| `AUTH_POST_LOGIN_URL` | `/` (destino do navegador após login Google; em dev cross-origin aponte para o front, ex.: `http://localhost:5173/`) |
+| `AUTH_POST_ERROR_URL` | `/login` (destino após erro no callback; em dev aponte para o front, ex.: `http://localhost:5173/login`) |
 | `AUTH_PASSWORD_ENABLED` | `true` |
 | `AUTH_PASSWORD_ARGON2_MEMORY` | `65536` (KiB; 64 MiB) |
 | `AUTH_PASSWORD_ARGON2_TIME` | `3` (iterações) |
