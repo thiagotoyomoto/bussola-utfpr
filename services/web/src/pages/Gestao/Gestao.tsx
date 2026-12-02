@@ -12,6 +12,8 @@ const EMPTY_FILTERS: SearchGraphFilters = {
   organizationalUnitIds: [],
   available: null,
   publicationTitle: '',
+  publicationYearMin: '',
+  publicationYearMax: '',
   professorName: '',
   themeTitle: '',
 }

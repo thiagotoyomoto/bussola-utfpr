@@ -199,6 +199,10 @@ export interface SearchGraphFilters {
   available: boolean | null
   /** Título da publicação (texto livre). Vazio = sem filtro. Enviado como `publication.title`. */
   publicationTitle: string
+  /** Ano mínimo da publicação (inclusive). Vazio = sem limite. Enviado como `publication.year.min`. */
+  publicationYearMin: string
+  /** Ano máximo da publicação (inclusive). Vazio = sem limite. Enviado como `publication.year.max`. */
+  publicationYearMax: string
   /** Nome do docente (texto livre). Vazio = sem filtro. Enviado como `professor.name`. */
   professorName: string
   /** Título do tema (texto livre). Vazio = sem filtro. Enviado como `theme.name`. */

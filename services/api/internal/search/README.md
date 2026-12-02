@@ -63,6 +63,8 @@ semântica de filtros/paginação; muda só o formato de `data`.
 | `organization` | UUID | sim | não | Organização raiz; valores repetidos são combinados com **OR** e cada organização inclui todas as unidades descendentes. Máximo de 20 valores. |
 | `organizational_unit` | UUID | sim | não | Unidade organizacional; valores repetidos são combinados com **OR** e cada unidade inclui suas descendentes. Máximo de 20 valores. |
 | `publication.title` | texto | não | não | Texto aberto buscado no título das publicações do professor (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `publications[]` de cada docente traz só as publicações com match; docentes sem nenhuma publicação com match são excluídos. |
+| `publication.year.min` | inteiro | não | não | Ano mínimo (inclusive) das publicações. Deve estar entre 1900 e o ano atual; espaços nas pontas são ignorados. Ausente ou vazio significa sem limite inferior. Quando só o `min` é informado, o `max` assume o ano atual. Mantém só docentes com ao menos uma publicação no intervalo e o `publications[]` traz só as publicações no intervalo (sem ano são descartadas). |
+| `publication.year.max` | inteiro | não | não | Ano máximo (inclusive) das publicações. Deve estar entre 1900 e o ano atual; ausente ou vazio significa sem limite superior (sem `min`, sem filtro). Combinado em **AND** com os demais filtros. |
 | `professor.name` | texto | não | não | Nome do docente (sem BM25): full text básico por tokens, case insensitive e ignorando acentos (mesma normalização do `bussola:normalizedName`). Máximo de 200 caracteres; espaços nas pontas são ignorados. Cada termo precisa aparecer no nome (`AND` de `CONTAINS` sobre o nome normalizado). Ausente ou vazio não filtra. |
 | `theme.name` | texto | não | não | Texto aberto buscado no título dos temas de TCC (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `themes[]` de cada docente traz só os temas com match; docentes sem nenhum tema com match são excluídos. |
 | `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
@@ -92,13 +94,21 @@ Regras de combinação e validação:
 - `theme.name` é texto livre (não precisa ser UUID) e é combinado em **AND**
   com os demais filtros, com a mesma semântica de match/filtragem do
   `publication.title`, mas sobre `registry.professor_tcc_themes(title)`.
+- `publication.year.min`/`max` são combinados em **AND** com os demais
+  filtros via SPARQL (`brcris:hasPublication` + `bussola:year` com `FILTER`):
+  o professor precisa ter ao menos uma publicação com ano no intervalo, e o
+  `publications[]` traz só as publicações no intervalo (sem ano são
+  descartadas; docentes que ficarem sem nenhuma são excluídos).
 - Parâmetros não repetíveis (`available`, `page`, `page_size`,
-  `publication.title`, `professor.name`, `theme.name`) rejeitam repetição
+  `publication.title`, `publication.year.min`, `publication.year.max`,
+  `professor.name`, `theme.name`) rejeitam repetição
   com `400`.
 - Parâmetros desconhecidos são ignorados nesta versão.
 - `page` deve ser `>= 1`; `page_size` deve estar entre `1` e
   `SEARCH_PAGE_SIZE_MAX`; `publication.title`, `professor.name` e
-  `theme.name` devem ter no máximo 200 caracteres. Valores fora da faixa
+  `theme.name` devem ter no máximo 200 caracteres. `publication.year.min` e
+  `publication.year.max` devem ser inteiros entre 1900 e o ano atual, com
+  `min <= max`. Valores fora da faixa
   retornam `400`.
 
 ### Resposta `/list` (e `/` alias)
@@ -254,7 +264,7 @@ Corpo:
 
 | Status | Quando |
 |---|---|
-| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; `publication.title` com mais de 200 caracteres; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
+| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; `publication.title` com mais de 200 caracteres; `publication.year.min`/`max` fora de 1900–ano atual ou `min > max`; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
 | `503 Service Unavailable` | Fuseki indisponível, credenciais inválidas, resposta malformada ou status 5xx do grafo; Postgres indisponível ou extensão/índice BM25 ausente na consulta de `publication.title`. |
 | `504 Gateway Timeout` | Timeout da consulta SPARQL, do cliente HTTP ou da consulta BM25 no Postgres. |
 | `500 Internal Server Error` | Erro inesperado ou consulta rejeitada pelo Fuseki por bug interno. |
@@ -291,6 +301,15 @@ curl --get 'http://localhost:8080/search/v1' \
 # Docentes com match no título de publicação (BM25, ordem por relevância)
 curl --get 'http://localhost:8080/search/v1/list' \
   --data-urlencode 'publication.title=dados abertos'
+
+# Docentes com publicação no intervalo de anos (SPARQL, AND com os demais filtros)
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'publication.year.min=2020' \
+  --data-urlencode 'publication.year.max=2024'
+
+# Só o mínimo: o máximo assume o ano atual
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'publication.year.min=2020'
 
 # Título de publicação + área + disponíveis (AND) + paginação
 curl --get 'http://localhost:8080/search/v1' \
@@ -408,11 +427,15 @@ precedidas de uma consulta BM25 quando há `publication.title`):
    retorna vazio sem consultar o Fuseki e o `/graph` só resolve os nós dos
    filtros de entidade, se houver;
 2. resolução do período letivo (quando não há override);
-3. total de professores distintos;
+3. total de professores distintos (com `publication.year.min`/`max`, o `WHERE`
+   exige `?professor brcris:hasPublication ?yearPublication .
+   ?yearPublication bussola:year ?yearValue` com `FILTER(?yearValue >= min)` e
+   `FILTER(?yearValue <= max)`);
 4. IRIs da página, ordenados por nome ou por `?publicationRank ?sortName`
    quando o filtro textual está ativo;
 5. detalhes da página em 5 consultas `VALUES ?professor` separadas
-   (core, áreas, temas, disponibilidade, publicações), agrupadas em Go.
+   (core, áreas, temas, disponibilidade, publicações), agrupadas em Go e com
+   `publications[]` filtrado em Go para o intervalo de anos.
    A divisão elimina o produto cartesiano da consulta única (áreas × temas ×
    publicações), que com ~100 publicações por professor gerava ~6 MB para
    1 professor e ~18 MB para 5, estourando o limite de 10 MiB e devolvendo

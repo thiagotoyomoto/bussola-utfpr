@@ -21,6 +21,8 @@ var nonRepeatableParams = []string{
 	"page",
 	"page_size",
 	"publication.title",
+	"publication.year.min",
+	"publication.year.max",
 	"professor.name",
 	"theme.name",
 }
@@ -144,6 +146,8 @@ func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 		Organizations:       append([]string(nil), query["organization"]...),
 		OrganizationalUnits: append([]string(nil), query["organizational_unit"]...),
 		PublicationTitle:    query.Get("publication.title"),
+		PublicationYearMin:  query.Get("publication.year.min"),
+		PublicationYearMax:  query.Get("publication.year.max"),
 		ProfessorName:       query.Get("professor.name"),
 		ThemeName:           query.Get("theme.name"),
 		Page:                valueOrDefault(query, "page", "1"),

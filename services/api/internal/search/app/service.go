@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -23,6 +24,8 @@ const (
 	maxPublicationTitleLength = 200
 	maxProfessorNameLength    = 200
 	maxThemeNameLength        = 200
+
+	minPublicationYear = 1900
 )
 
 type Config struct {
@@ -36,6 +39,10 @@ type Config struct {
 	// ThemeNames resolve theme.name em professores ranqueados por BM25.
 	// Obrigatório apenas quando o filtro é usado.
 	ThemeNames domain.ThemeNameStore
+
+	// Now retorna o instante usado para derivar o ano atual (limite e
+	// default de publication.year.max). Nil usa time.Now.
+	Now func() time.Time
 }
 
 type SearchInput struct {
@@ -44,6 +51,8 @@ type SearchInput struct {
 	Organizations       []string
 	OrganizationalUnits []string
 	PublicationTitle    string
+	PublicationYearMin  string
+	PublicationYearMax  string
 	ProfessorName       string
 	ThemeName           string
 	Page                string
@@ -56,6 +65,7 @@ type Service struct {
 	themeNames        domain.ThemeNameStore
 	pageSizeDefault   int
 	pageSizeMax       int
+	now               func() time.Time
 }
 
 func NewService(graph domain.Graph, cfg Config) *Service {
@@ -72,13 +82,27 @@ func NewService(graph domain.Graph, cfg Config) *Service {
 		pageSize = max
 	}
 
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+
 	return &Service{
 		graph:             graph,
 		publicationTitles: cfg.PublicationTitles,
 		themeNames:        cfg.ThemeNames,
 		pageSizeDefault:   pageSize,
 		pageSizeMax:       max,
+		now:               now,
 	}
+}
+
+func (s *Service) currentYear() int {
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	return now().Year()
 }
 
 func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result, error) {
@@ -101,6 +125,7 @@ func (s *Service) Search(ctx context.Context, input SearchInput) (domain.Result,
 	}
 	result = filterMatchedPublications(filters, result)
 	result = filterMatchedThemes(filters, result)
+	result = filterPublicationsByYear(filters, result)
 	if result.Items == nil {
 		result.Items = []domain.Professor{}
 	}
@@ -137,6 +162,7 @@ func (s *Service) SearchGraph(ctx context.Context, input SearchInput) (domain.Re
 	}
 	result = filterMatchedPublications(filters, result)
 	result = filterMatchedThemes(filters, result)
+	result = filterPublicationsByYear(filters, result)
 	if result.Items == nil {
 		result.Items = []domain.Professor{}
 	}
@@ -365,6 +391,13 @@ func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) 
 	}
 	filters.ThemeName = themeName
 
+	yearMin, yearMax, err := s.parsePublicationYearRange(input.PublicationYearMin, input.PublicationYearMax)
+	if err != nil {
+		return domain.Filters{}, domain.Page{}, err
+	}
+	filters.PublicationYearMin = yearMin
+	filters.PublicationYearMax = yearMax
+
 	if len(input.KnowledgeAreas) > maxKnowledgeAreas {
 		return domain.Filters{}, domain.Page{}, fmt.Errorf(
 			"%w: knowledge_area aceita no máximo %d valores",
@@ -460,11 +493,91 @@ func parseAvailable(raw string) (*bool, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	value, err := strconv.ParseBool(raw)
+	value, err := strconv.ParseBool(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, fmt.Errorf("%w: available deve ser true ou false", domain.ErrInvalidInput)
 	}
 	return &value, nil
+}
+
+// parsePublicationYearRange valida publication.year.min/max como inteiros
+// em [minPublicationYear, ano atual]. Ausentes significam sem limite, exceto
+// que min sem max usa o ano atual como max. min > max é inválido.
+func (s *Service) parsePublicationYearRange(rawMin, rawMax string) (*int, *int, error) {
+	currentYear := s.currentYear()
+
+	var min, max *int
+	if trimmed := strings.TrimSpace(rawMin); trimmed != "" {
+		value, err := strconv.Atoi(trimmed)
+		if err != nil || value < minPublicationYear || value > currentYear {
+			return nil, nil, fmt.Errorf(
+				"%w: publication.year.min deve ser um inteiro entre %d e %d",
+				domain.ErrInvalidInput, minPublicationYear, currentYear,
+			)
+		}
+		min = &value
+	}
+	if trimmed := strings.TrimSpace(rawMax); trimmed != "" {
+		value, err := strconv.Atoi(trimmed)
+		if err != nil || value < minPublicationYear || value > currentYear {
+			return nil, nil, fmt.Errorf(
+				"%w: publication.year.max deve ser um inteiro entre %d e %d",
+				domain.ErrInvalidInput, minPublicationYear, currentYear,
+			)
+		}
+		max = &value
+	}
+
+	if min == nil && max == nil {
+		return nil, nil, nil
+	}
+	if min != nil && max == nil {
+		max = &currentYear
+	}
+	if min != nil && max != nil && *min > *max {
+		return nil, nil, fmt.Errorf(
+			"%w: publication.year.min não pode ser maior que publication.year.max",
+			domain.ErrInvalidInput,
+		)
+	}
+	return min, max, nil
+}
+
+// filterPublicationsByYear mantém apenas as publicações com ano dentro de
+// [min, max]. Publicações sem ano são descartadas e professores que ficarem
+// sem nenhuma publicação são excluídos do resultado. Sem filtro devolve o
+// resultado intacto.
+func filterPublicationsByYear(filters domain.Filters, result domain.Result) domain.Result {
+	if filters.PublicationYearMin == nil && filters.PublicationYearMax == nil {
+		return result
+	}
+	filtered := make([]domain.Professor, 0, len(result.Items))
+	for _, professor := range result.Items {
+		kept := make([]domain.Publication, 0, len(professor.Publications))
+		for _, publication := range professor.Publications {
+			if publication.Year == nil {
+				continue
+			}
+			if filters.PublicationYearMin != nil && *publication.Year < *filters.PublicationYearMin {
+				continue
+			}
+			if filters.PublicationYearMax != nil && *publication.Year > *filters.PublicationYearMax {
+				continue
+			}
+			kept = append(kept, publication)
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		professor.Publications = kept
+		filtered = append(filtered, professor)
+	}
+	dropped := len(result.Items) - len(filtered)
+	result.Items = filtered
+	if dropped > 0 && result.Total >= dropped {
+		result.Total -= dropped
+	}
+	return result
 }
 
 func (s *Service) parsePage(rawPage, rawPageSize string) (domain.Page, error) {

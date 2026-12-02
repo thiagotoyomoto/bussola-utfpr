@@ -35,6 +35,8 @@ function stableFiltersKey(filters: SearchGraphFilters): string {
     [...filters.organizationalUnitIds].sort(),
     filters.available,
     filters.publicationTitle.trim(),
+    filters.publicationYearMin.trim(),
+    filters.publicationYearMax.trim(),
     filters.professorName.trim(),
     filters.themeTitle.trim(),
   ])

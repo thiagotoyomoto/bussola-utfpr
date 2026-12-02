@@ -480,6 +480,10 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 		blocks = append(blocks, professorNameBlock(filters.ProfessorName))
 	}
 
+	if filters.PublicationYearMin != nil || filters.PublicationYearMax != nil {
+		blocks = append(blocks, publicationYearBlock(filters.PublicationYearMin, filters.PublicationYearMax))
+	}
+
 	if len(filters.KnowledgeAreas) > 0 {
 		var areas strings.Builder
 		areas.WriteString("VALUES ?selectedArea {\n")
@@ -570,6 +574,23 @@ func themeProfessorsBlock(matches []domain.ThemeNameMatch) string {
 	}
 	builder.WriteString("}")
 	return builder.String()
+}
+
+// publicationYearBlock exige ao menos uma publicação do professor com ano
+// (bussola:year) dentro de [min, max]. Limites nil significam sem limite
+// naquele extremo. Publicações sem ano não satisfazem o filtro.
+func publicationYearBlock(min, max *int) string {
+	lines := []string{
+		"?professor brcris:hasPublication ?yearPublication .",
+		"?yearPublication bussola:year ?yearValue .",
+	}
+	if min != nil {
+		lines = append(lines, fmt.Sprintf("FILTER(?yearValue >= %d)", *min))
+	}
+	if max != nil {
+		lines = append(lines, fmt.Sprintf("FILTER(?yearValue <= %d)", *max))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // professorNameBlock filtra pelo nome do docente sem BM25: full text básico

@@ -19,6 +19,8 @@ const EMPTY_FILTERS: SearchGraphFilters = {
   organizationalUnitIds: [],
   available: null,
   publicationTitle: '',
+  publicationYearMin: '',
+  publicationYearMax: '',
   professorName: '',
   themeTitle: '',
 }
@@ -26,6 +28,25 @@ const EMPTY_FILTERS: SearchGraphFilters = {
 const PAGE_SIZE = 100
 const MAX_REPEATABLE = 20
 const MAX_TEXT_FILTER_LENGTH = 200
+const MIN_PUBLICATION_YEAR = 1900
+
+function getPublicationYearError(rawMin: string, rawMax: string, currentYear: number): string | null {
+  const trimmedMin = rawMin.trim()
+  const trimmedMax = rawMax.trim()
+  if (!trimmedMin && !trimmedMax) return null
+  const min = trimmedMin ? Number(trimmedMin) : null
+  const max = trimmedMax ? Number(trimmedMax) : null
+  if (trimmedMin && (!Number.isInteger(min) || (min as number) < MIN_PUBLICATION_YEAR || (min as number) > currentYear)) {
+    return `Ano mínimo deve ser um inteiro entre ${MIN_PUBLICATION_YEAR} e ${currentYear}.`
+  }
+  if (trimmedMax && (!Number.isInteger(max) || (max as number) < MIN_PUBLICATION_YEAR || (max as number) > currentYear)) {
+    return `Ano máximo deve ser um inteiro entre ${MIN_PUBLICATION_YEAR} e ${currentYear}.`
+  }
+  if (min !== null && max !== null && (min as number) > (max as number)) {
+    return 'Ano mínimo não pode ser maior que o ano máximo.'
+  }
+  return null
+}
 
 function orgLabel(org: { acronym: string; name: string }): string {
   if (org.acronym && org.name && org.acronym !== org.name) return `${org.acronym} — ${org.name}`
@@ -44,6 +65,8 @@ export default function SearchGraphPanel() {
   const [draftProfessorName, setDraftProfessorName] = useState('')
   const [draftThemeTitle, setDraftThemeTitle] = useState('')
   const [draftPublicationTitle, setDraftPublicationTitle] = useState('')
+  const [draftPublicationYearMin, setDraftPublicationYearMin] = useState('')
+  const [draftPublicationYearMax, setDraftPublicationYearMax] = useState('')
 
   const [appliedFilters, setAppliedFilters] = useState<SearchGraphFilters>(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
@@ -102,6 +125,9 @@ export default function SearchGraphPanel() {
     if (draftUnitIds.length > MAX_REPEATABLE) {
       return
     }
+    if (publicationYearError) {
+      return
+    }
     // Trocar filtro reseta para a página 1. O token garante que todo clique
     // em Buscar dispara uma requisição, mesmo sem mudança nos filtros.
     setAppliedFilters({
@@ -110,6 +136,8 @@ export default function SearchGraphPanel() {
       organizationalUnitIds: [...draftUnitIds],
       available: draftAvailable,
       publicationTitle: draftPublicationTitle.trim(),
+      publicationYearMin: draftPublicationYearMin.trim(),
+      publicationYearMax: draftPublicationYearMax.trim(),
       professorName: draftProfessorName.trim(),
       themeTitle: draftThemeTitle.trim(),
     })
@@ -126,6 +154,8 @@ export default function SearchGraphPanel() {
     setDraftProfessorName('')
     setDraftThemeTitle('')
     setDraftPublicationTitle('')
+    setDraftPublicationYearMin('')
+    setDraftPublicationYearMax('')
     setAppliedFilters(EMPTY_FILTERS)
     setPage(1)
     setReloadToken((token) => token + 1)
@@ -138,7 +168,13 @@ export default function SearchGraphPanel() {
 
   const currentPage = metadata.page || page
   const overLimit = draftUnitIds.length > MAX_REPEATABLE
-  const canSearch = draftOrgId !== null && !overLimit
+  const currentYear = new Date().getFullYear()
+  const publicationYearError = getPublicationYearError(
+    draftPublicationYearMin,
+    draftPublicationYearMax,
+    currentYear,
+  )
+  const canSearch = draftOrgId !== null && !overLimit && !publicationYearError
   const navigate = useNavigate()
 
   return (
@@ -332,6 +368,55 @@ export default function SearchGraphPanel() {
               value={draftPublicationTitle}
               onChange={(event) => setDraftPublicationTitle(event.target.value)}
             />
+          </div>
+          <div className="api-search-subfield">
+            <span className="api-search-subfield__label" id="api-publication-year-label">
+              Ano de publicação
+            </span>
+            <div
+              className="api-search-year-range"
+              role="group"
+              aria-labelledby="api-publication-year-label"
+            >
+              <div className="api-search-subfield">
+                <label htmlFor="api-publication-year-min">Mínimo</label>
+                <input
+                  id="api-publication-year-min"
+                  name="publication-year-min"
+                  type="number"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Ex.: 2020"
+                  min={MIN_PUBLICATION_YEAR}
+                  max={currentYear}
+                  value={draftPublicationYearMin}
+                  onChange={(event) => setDraftPublicationYearMin(event.target.value)}
+                />
+              </div>
+              <div className="api-search-subfield">
+                <label htmlFor="api-publication-year-max">Máximo</label>
+                <input
+                  id="api-publication-year-max"
+                  name="publication-year-max"
+                  type="number"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder={`Ex.: ${currentYear}`}
+                  min={MIN_PUBLICATION_YEAR}
+                  max={currentYear}
+                  value={draftPublicationYearMax}
+                  onChange={(event) => setDraftPublicationYearMax(event.target.value)}
+                />
+              </div>
+            </div>
+            <p className="api-search-hint">
+              Vazio = sem limite. Só o mínimo usa o ano atual ({currentYear}) como máximo.
+            </p>
+            {publicationYearError && (
+              <p role="alert" className="api-search-error">
+                {publicationYearError}
+              </p>
+            )}
           </div>
         </fieldset>
 

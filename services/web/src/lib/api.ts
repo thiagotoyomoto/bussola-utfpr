@@ -173,11 +173,14 @@ export interface SearchGraphQuery {
  * para chaves repetidas (`knowledge_area`, `organization`, `organizational_unit`).
  *
  * Os filtros textuais (`publication.title`, `professor.name`, `theme.name`)
- * usam `set()` (não repetíveis, como `available`): repetir no endpoint
+ * e de ano (`publication.year.min`, `publication.year.max`) usam `set()`
+ * (não repetíveis, como `available`): repetir no endpoint
  * retorna 400. `publication.title` e `theme.name` usam BM25 no Postgres;
  * `professor.name` é full text básico no grafo (case insensitive, sem acento).
+ * `publication.year.min/max` filtram por ano via SPARQL (`min <= max`,
+ * entre 1900 e o ano atual; só `min` assume `max` = ano atual).
  *
- * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&publication.title=dados&professor.name=maria&theme.name=busca&page=1&page_size=20`
+ * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&publication.title=dados&publication.year.min=2020&publication.year.max=2024&professor.name=maria&theme.name=busca&page=1&page_size=20`
  */
 export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQuery): string {
   const params = new URLSearchParams()
@@ -187,6 +190,10 @@ export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQu
   if (filters.available !== null) params.append('available', String(filters.available))
   const publicationTitle = filters.publicationTitle.trim()
   if (publicationTitle) params.set('publication.title', publicationTitle)
+  const publicationYearMin = filters.publicationYearMin.trim()
+  if (publicationYearMin) params.set('publication.year.min', publicationYearMin)
+  const publicationYearMax = filters.publicationYearMax.trim()
+  if (publicationYearMax) params.set('publication.year.max', publicationYearMax)
   const professorName = filters.professorName.trim()
   if (professorName) params.set('professor.name', professorName)
   const themeTitle = filters.themeTitle.trim()

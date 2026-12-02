@@ -30,6 +30,12 @@ type Filters struct {
 	// (trim). Vazio significa sem filtro textual.
 	ThemeName string
 
+	// PublicationYearMin e PublicationYearMax filtram professores por ano
+	// de publicação (bussola:year). Nil significa sem limite. Quando o
+	// filtro está ativo, publicações sem ano são descartadas.
+	PublicationYearMin *int
+	PublicationYearMax *int
+
 	// ThemeProfessors restringe a busca aos professores com match no nome
 	// do tema, ordenados pela relevância BM25 resolvida no Postgres. Vazio
 	// com ThemeName preenchido significa que nenhum professor teve match.
