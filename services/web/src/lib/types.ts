@@ -17,6 +17,7 @@ export type GraphNodeType =
   | 'knowledge_area'
   | 'tcc_theme'
   | 'publication'
+  | 'availability'
 
 export type GraphEdgeLabel =
   | 'facultyMemberIn'
@@ -24,6 +25,8 @@ export type GraphEdgeLabel =
   | 'hasKnowledgeArea'
   | 'broader'
   | 'subject'
+  | 'hasPublication'
+  | 'hasAvailability'
 
 export interface GraphNode {
   id: string

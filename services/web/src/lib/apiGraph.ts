@@ -15,6 +15,7 @@ export const API_NODE_COLORS: Record<GraphNodeType, string> = {
   knowledge_area: '#d8c3f4',
   tcc_theme: '#2e7d6f',
   publication: '#1d4ed8',
+  availability: '#16a34a',
 }
 
 export const API_NODE_LABELS_PT: Record<GraphNodeType, string> = {
@@ -24,6 +25,7 @@ export const API_NODE_LABELS_PT: Record<GraphNodeType, string> = {
   knowledge_area: 'Área de conhecimento',
   tcc_theme: 'Tema de TCC',
   publication: 'Publicação',
+  availability: 'Disponibilidade',
 }
 
 export interface EdgeLabelInfo {
@@ -35,10 +37,10 @@ export interface EdgeLabelInfo {
 
 /**
  * Dicionário dos rótulos de aresta da API (`GET /search/v1/graph`),
- * traduzidos para o português do Brasil. Cobre os 5 rótulos emitidos
+ * traduzidos para o português do Brasil. Cobre os rótulos emitidos
  * pelo back-end (ver `handler.go`/`result.go` em `services/api`):
  * `facultyMemberIn`, `organizationalUnitOf`, `hasKnowledgeArea`,
- * `broader` e `subject`.
+ * `broader`, `subject`, `hasPublication` e `hasAvailability`.
  */
 export const EDGE_LABELS_PT: Record<string, EdgeLabelInfo> = {
   facultyMemberIn: {
@@ -64,6 +66,10 @@ export const EDGE_LABELS_PT: Record<string, EdgeLabelInfo> = {
   hasPublication: {
     name: 'Publicação',
     purpose: 'Mostra as publicações do docente.',
+  },
+  hasAvailability: {
+    name: 'Disponibilidade',
+    purpose: 'Mostra a disponibilidade do docente para orientação de TCC no período letivo exibido.',
   },
 }
 
@@ -93,27 +99,53 @@ export interface ApiReagraphEdge {
   label: string
 }
 
+/** Rótulo bruto do status de disponibilidade vindo da API (`available`/`unavailable`). */
+export const AVAILABILITY_AVAILABLE_LABEL = 'available'
+export const AVAILABILITY_UNAVAILABLE_LABEL = 'unavailable'
+
+/** Cor do nó de disponibilidade quando o docente está disponível. */
+export const AVAILABILITY_FILL_AVAILABLE = '#16a34a'
+/** Cor do nó de disponibilidade quando o docente está indisponível. */
+export const AVAILABILITY_FILL_UNAVAILABLE = '#dc2626'
+
+/** Traduz o rótulo bruto do nó de disponibilidade para PT-BR. */
+export function availabilityNodeLabelPt(rawLabel: string): string {
+  if (rawLabel === AVAILABILITY_AVAILABLE_LABEL) return 'Disponível'
+  if (rawLabel === AVAILABILITY_UNAVAILABLE_LABEL) return 'Indisponível'
+  return rawLabel || 'Disponibilidade'
+}
+
 export function toApiReagraphNodes(nodes: GraphNode[]): ApiReagraphNode[] {
-  return (nodes ?? []).map((node) => ({
-    id: node.id,
-    label: node.label || node.id,
-    fill: (API_NODE_COLORS[node.type] ?? '#6b7280') as string,
-    size: node.type === 'professor' ? 18 : node.type === 'organization' ? 22 : 14,
-    labelVisible: true,
-    data: {
-      kind: node.type,
-      fullLabel: node.label || node.id,
-      nodeId: node.id,
-      level: levelForKind(node.type),
-    },
-  }))
+  return (nodes ?? []).map((node) => {
+    const isAvailability = node.type === 'availability'
+    const rawLabel = node.label || node.id
+    const label = isAvailability ? availabilityNodeLabelPt(rawLabel) : rawLabel
+    let fill = (API_NODE_COLORS[node.type] ?? '#6b7280') as string
+    if (isAvailability) {
+      if (rawLabel === AVAILABILITY_AVAILABLE_LABEL) fill = AVAILABILITY_FILL_AVAILABLE
+      else if (rawLabel === AVAILABILITY_UNAVAILABLE_LABEL) fill = AVAILABILITY_FILL_UNAVAILABLE
+    }
+    return {
+      id: node.id,
+      label,
+      fill,
+      size: node.type === 'professor' ? 18 : node.type === 'organization' ? 22 : 14,
+      labelVisible: true,
+      data: {
+        kind: node.type,
+        fullLabel: label,
+        nodeId: node.id,
+        level: levelForKind(node.type),
+      },
+    }
+  })
 }
 
 /**
  * Anel do `concentric2d` por tipo de nó (lido via `data.level`):
  * organização no centro (0), unidades no 1º raio, docentes no 2º,
- * áreas de conhecimento no 3º e temas de TCC e publicações
- * (ou tipos futuros) no 4º.
+ * áreas de conhecimento no 3º e temas de TCC, publicações,
+ * disponibilidades (ou tipos futuros) no 4º.
  */
 export function levelForKind(kind: string): number {
   switch (kind) {
@@ -125,7 +157,11 @@ export function levelForKind(kind: string): number {
       return 2
     case 'knowledge_area':
       return 3
+    case 'tcc_theme':
+      return 4
     case 'publication':
+      return 4
+    case 'availability':
       return 4
     default:
       return 4
@@ -152,6 +188,9 @@ export const PUBLICATION_EDGE_LABEL = 'hasPublication'
 
 /** Rótulo da aresta que liga um docente aos temas que orienta (`professor -> tcc_theme`). */
 export const THEME_EDGE_LABEL = 'subject'
+
+/** Rótulo da aresta que liga um docente à sua disponibilidade (`professor -> availability`). */
+export const AVAILABILITY_EDGE_LABEL = 'hasAvailability'
 
 /**
  * Mapeia cada publicação aos docentes ligados a ela via `hasPublication`.

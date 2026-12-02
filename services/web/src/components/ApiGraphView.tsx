@@ -16,13 +16,12 @@ import {
 } from '../lib/apiGraph'
 
 /**
- * Tipos com botão de filtro em "Nós". `publication` e `tcc_theme` ficam de fora
- * de propósito: começam ocultos e são expandidos/recolhidos por docente
- * via menu de seleção (clique no docente).
+ * Tipos com botão de filtro em "Nós". Todos os tipos conhecidos têm botão,
+ * incluindo `tcc_theme`, `publication` e `availability`. Temas e publicações
+ * continuam ocultos até serem expandidos por docente via menu de seleção
+ * (clique no docente); o botão apenas permite ocultar/mostrar o tipo no grafo.
  */
-const ALL_NODE_TYPES = (Object.keys(API_NODE_COLORS) as Array<GraphNodeType>).filter(
-  (type) => type !== 'publication' && type !== 'tcc_theme',
-)
+const ALL_NODE_TYPES = Object.keys(API_NODE_COLORS) as Array<GraphNodeType>
 
 const ReagraphCanvas = lazy(() => import('../pages/GrafoConhecimento/ReagraphCanvas'))
 
@@ -186,6 +185,10 @@ export default function ApiGraphView({
   // Nós expandidos (temas/publicações) + suas arestas ficam em `actives` para
   // não herdarem o `inactiveOpacity` (cinza) quando há seleção. Sem isso eles
   // aparecem apagados, como se já estivessem no grafo antes da seleção.
+  // Disponibilidade fica de fora de propósito: o Reagraph pinta todo nó em
+  // `actives` com `theme.node.activeFill`, o que apagaria o verde/vermelho
+  // do status. Como esses nós são sempre visíveis, seguem o padrão dos
+  // demais (cor própria, com dimming em seleção).
   const actives = useMemo(() => {
     const ids: string[] = []
     for (const node of visibleNodes) {
