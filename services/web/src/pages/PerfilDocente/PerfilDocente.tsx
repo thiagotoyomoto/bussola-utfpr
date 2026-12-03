@@ -140,22 +140,20 @@ function PerfilDocente({
                 </span>
                 <div>
                   <h2 id="faculty-name">{teacher.name}</h2>
-                  <p>Docente · orientação de TCC</p>
+                  <div className="faculty-badges">
+                    <span className="faculty-badge faculty-badge--type">Docente</span>
+                    <span
+                      className={`faculty-badge faculty-badge--${teacher.available === true ? 'available' : teacher.available === false ? 'unavailable' : 'unknown'}`}
+                    >
+                      {teacher.available === true
+                        ? 'Disponível para TCC'
+                        : teacher.available === false
+                          ? 'Indisponível para TCC'
+                          : 'Disponibilidade não informada'}
+                    </span>
+                  </div>
                 </div>
               </div>
-
-              <p className="faculty-availability">
-                <span
-                  className={`faculty-availability__dot${teacher.available === true ? ' is-available' : ''}`}
-                  aria-hidden="true"
-                />
-                Disponível para orientação de TCC:{' '}
-                {teacher.available === true
-                  ? 'Sim'
-                  : teacher.available === false
-                    ? 'Não'
-                    : 'Não informado'}
-              </p>
               {teacher.lattes_url && (
                 <a className="faculty-lattes-link" href={teacher.lattes_url} target="_blank" rel="noreferrer">
                   Currículo Lattes <span className="visually-hidden">(abre em nova aba)</span>
@@ -179,9 +177,7 @@ function PerfilDocente({
                 <div>
                   <h2 id="thesis-topics-title">Temas de TCC</h2>
                   <p>
-                    {isStudent
-                      ? `${topics.length} ${topics.length === 1 ? 'tema ativo' : 'temas ativos'}`
-                      : `${topics.length} ${topics.length === 1 ? 'tema disponível' : 'temas disponíveis'}`}
+                    {`${topics.length} ${topics.length === 1 ? 'tema encontrado' : 'temas encontrados'}`}
                   </p>
                 </div>
                 {isStudent && (
@@ -253,7 +249,7 @@ function PerfilDocente({
                   })}
                 </ul>
               ) : (
-                <p className="profile-section-empty">Nenhum tema ativo informado para este docente.</p>
+                <p className="profile-section-empty">Nenhum tema cadastrado por este docente.</p>
               )}
               {isStudent && topics.length > 0 && (
                 <p className="application-notice">

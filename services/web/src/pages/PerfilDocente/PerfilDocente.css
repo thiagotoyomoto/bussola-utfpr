@@ -124,7 +124,6 @@
 }
 
 .faculty-identity p,
-.faculty-availability,
 .thesis-topics-heading p,
 .faculty-thesis-topic p,
 .faculty-publication p,
@@ -132,25 +131,45 @@
   margin: 0.5rem 0 0;
 }
 
-.faculty-availability {
+.faculty-badges {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.faculty-badge {
+  border: 0.0625rem solid currentColor;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.75rem;
   font-weight: 700;
-  margin-top: 1rem;
+  padding: 0.25rem 0.625rem;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.faculty-availability__dot {
-  background: #c9c2d4;
-  border: 0.0625rem solid #321e4b;
-  border-radius: 50%;
-  display: inline-block;
-  height: 0.75rem;
-  width: 0.75rem;
+.faculty-badge--type {
+  background: #f1eaff;
+  border-color: #321e4b;
+  border-style: solid;
+  color: #321e4b;
 }
 
-.faculty-availability__dot.is-available {
-  background: #3ecf6e;
+.faculty-badge--available {
+  background: #e7f4e4;
+  color: #174b20;
+}
+
+.faculty-badge--unavailable {
+  background: #fce8e6;
+  color: #76211c;
+}
+
+.faculty-badge--unknown {
+  background: #fff3bd;
+  color: #5b4600;
 }
 
 .faculty-lattes-link {
