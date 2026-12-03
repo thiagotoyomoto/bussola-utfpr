@@ -9,14 +9,11 @@ services:
       - dbx-data:/app/data
 
   postgresql:
-    # postgres:18 (Debian) + pg_textsearch (BM25) via docker/postgres/Dockerfile.
-    # A variante alpine nao tem a extensao; o volume/PGDATA e o mesmo.
     build:
       context: ./docker/postgres
       dockerfile: Dockerfile
     hostname: postgresql
     mem_limit: 500m
-    # Usa o nosso postgresql.conf (defaults da imagem + conf.d).
     command:
       - "postgres"
       - "-c"
@@ -99,14 +96,6 @@ services:
       start_interval: 10s
 
   conduit:
-    # Formato segue o quickstart oficial (deploy/docker-compose/compose.yaml),
-    # mas com build local: o conector RabbitMQ e standalone (labs) e nao vem
-    # na imagem oficial, entao e embutido via docker/conduit/Dockerfile.
-    # A imagem escuta em 0.0.0.0, por isso exige CONDUIT_API_TOKEN e publica
-    # so no loopback do host.
-    #   export CONDUIT_API_TOKEN="$(openssl rand -hex 32)"
-    # Pin v0.21.2 (nao v0.21.0 do exemplo): v0.21.0 recusa pipelines sem
-    # bloco DLQ, e as nossas pipelines de outbox nao tem um.
     build:
       context: .
       dockerfile: docker/conduit/Dockerfile
@@ -132,7 +121,6 @@ services:
     stop_grace_period: 45s
     restart: unless-stopped
     healthcheck:
-      # /readyz: engine iniciou e atende (aberto sem token, por design).
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
       interval: 5s
       timeout: 3s
