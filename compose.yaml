@@ -67,6 +67,17 @@ services:
       - fuseki-data:/fuseki/databases
       - fuseki-run:/fuseki/run
 
+  webvowl:
+    build:
+      context: .
+      dockerfile: docker/webvowl/Dockerfile
+    ports:
+      - "127.0.0.1:${WEBVOWL_HTTP_PORT:-8090}:8080"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
   rabbitmq:
     build:
       context: ./docker/rabbitmq

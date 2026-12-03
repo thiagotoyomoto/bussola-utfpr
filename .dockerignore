@@ -13,3 +13,5 @@
 !docker/fuseki/**
 !docker/conduit/
 !docker/conduit/**
+!docker/webvowl/
+!docker/webvowl/**
