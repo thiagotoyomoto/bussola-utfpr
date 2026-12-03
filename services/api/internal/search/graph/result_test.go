@@ -207,7 +207,6 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 			"theme":             uriBinding(entityIRI(entityTccTheme, themeA)),
 			"themeTitle":        literalBinding("Busca semântica"),
 			"themeDescription":  literalBinding("Pesquisa"),
-			"themeActive":       typedBinding("true", xsdBoolean),
 			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeA)),
 		},
 		sparqlRow{
@@ -215,14 +214,12 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 			"name":        literalBinding("Maria Silva"),
 			"theme":       uriBinding(entityIRI(entityTccTheme, themeA)),
 			"themeTitle":  literalBinding("Busca semântica"),
-			"themeActive": typedBinding("true", xsdBoolean),
 		},
 		sparqlRow{
 			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
 			"name":              literalBinding("Maria Silva"),
 			"theme":             uriBinding(entityIRI(entityTccTheme, themeB)),
 			"themeTitle":        literalBinding("Tema inativo"),
-			"themeActive":       typedBinding("false", xsdBoolean),
 			"availabilityTheme": uriBinding(entityIRI(entityTccTheme, themeB)),
 		},
 		sparqlRow{
@@ -289,10 +286,10 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 		t.Fatalf("temas = %d, esperado 2 (sem repetição): %+v", len(maria.Themes), maria.Themes)
 	}
 	if maria.Themes[0].ID != themeA || maria.Themes[0].Title != "Busca semântica" ||
-		maria.Themes[0].Description != "Pesquisa" || !maria.Themes[0].Active {
+		maria.Themes[0].Description != "Pesquisa" {
 		t.Fatalf("primeiro tema inesperado: %+v", maria.Themes[0])
 	}
-	if maria.Themes[1].ID != themeB || maria.Themes[1].Active {
+	if maria.Themes[1].ID != themeB {
 		t.Fatalf("segundo tema inesperado: %+v", maria.Themes[1])
 	}
 	if maria.Available == nil || !*maria.Available {
@@ -519,14 +516,12 @@ func TestDecodeDetailsFiltersUnlinkedThemes(t *testing.T) {
 			"name":        literalBinding("Maria Silva"),
 			"theme":       uriBinding(entityIRI(entityTccTheme, themeA)),
 			"themeTitle":  literalBinding("Tema ofertado"),
-			"themeActive": typedBinding("true", xsdBoolean),
 		},
 		sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
 			"name":        literalBinding("Maria Silva"),
 			"theme":       uriBinding(entityIRI(entityTccTheme, themeB)),
 			"themeTitle":  literalBinding("Tema fora da oferta"),
-			"themeActive": typedBinding("true", xsdBoolean),
 		},
 		sparqlRow{
 			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
@@ -595,12 +590,6 @@ func TestDecodeDetailsMalformed(t *testing.T) {
 		{name: "tema da disponibilidade inválido", body: resultsJSON(t, sparqlRow{
 			"professor":         uriBinding(entityIRI(entityProfessor, professorA)),
 			"availabilityTheme": uriBinding("urn:bussola:professor:" + areaA.String()),
-		})},
-		{name: "tema ativo inválido", body: resultsJSON(t, sparqlRow{
-			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
-			"theme":       uriBinding(entityIRI(entityTccTheme, areaA)),
-			"themeTitle":  literalBinding("Tema"),
-			"themeActive": literalBinding("talvez"),
 		})},
 		{name: "publicação inválida", body: resultsJSON(t, sparqlRow{
 			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),

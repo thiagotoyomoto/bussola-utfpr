@@ -54,6 +54,7 @@ const (
 	vivoRelates       = "<http://vivoweb.org/ontology/core#relates>"
 	vivoRelatedBy     = "<http://vivoweb.org/ontology/core#relatedBy>"
 	vivoAbbreviation  = "<http://vivoweb.org/ontology/core#abbreviation>"
+	vivoOfferedBy     = "<http://vivoweb.org/ontology/core#offeredBy>"
 
 	skosConcept    = "<http://www.w3.org/2004/02/skos/core#Concept>"
 	skosPrefLabel  = "<http://www.w3.org/2004/02/skos/core#prefLabel>"
@@ -63,8 +64,6 @@ const (
 
 	dctermsIdentifier = "<http://purl.org/dc/terms/identifier>"
 	dctermsModified   = "<http://purl.org/dc/terms/modified>"
-
-	dctermsSubject = "<http://purl.org/dc/terms/subject>"
 
 	bussolaNormalizedName       = "<https://bussolautfpr.com.br/ontology/normalizedName>"
 	bussolaFacultyMemberIn      = "<https://bussolautfpr.com.br/ontology/facultyMemberIn>"
@@ -77,9 +76,9 @@ const (
 	bussolaKnowledgeArea        = "<https://bussolautfpr.com.br/ontology/KnowledgeArea>"
 	bussolaHasKnowledgeArea     = "<https://bussolautfpr.com.br/ontology/hasKnowledgeArea>"
 	bussolaTccTheme             = "<https://bussolautfpr.com.br/ontology/TccTheme>"
-	bussolaIsActive             = "<https://bussolautfpr.com.br/ontology/isActive>"
+	bussolaHasTccTheme          = "<https://bussolautfpr.com.br/ontology/hasTccTheme>"
+	bussolaForTccTheme          = "<https://bussolautfpr.com.br/ontology/forTccTheme>"
 	brcrisDegreeLevel           = "<https://brcris.ibict.br/ontology/degreeLevel>"
-	bussolaCourseOf             = "<https://bussolautfpr.com.br/ontology/courseOf>"
 	bussolaCategory             = "<https://bussolautfpr.com.br/ontology/category>"
 	bussolaYear                 = "<https://bussolautfpr.com.br/ontology/year>"
 	brcrisHasPublication        = "<https://brcris.ibict.br/ontology/hasPublication>"
@@ -391,7 +390,7 @@ func translateProfessorAvailability(graph string, data graph_events.ProfessorAva
 			continue
 		}
 		triples = append(triples,
-			triple(iri, dctermsSubject, entityIRI(entityTccTheme, themeID)),
+			triple(iri, bussolaForTccTheme, entityIRI(entityTccTheme, themeID)),
 		)
 	}
 	builder.insert(triples)
@@ -411,7 +410,7 @@ func translateTccTheme(graph string, data graph_events.TccThemeData, deleted boo
 	builder := newUpdateBuilder(graph)
 	builder.deleteSubject(iri)
 	if deleted {
-		builder.deletePattern(professor + " " + dctermsSubject + " " + iri + " .")
+		builder.deletePattern(professor + " " + bussolaHasTccTheme + " " + iri + " .")
 		return builder.String(), nil
 	}
 
@@ -422,12 +421,10 @@ func translateTccTheme(graph string, data graph_events.TccThemeData, deleted boo
 
 	triples := []string{
 		triple(iri, rdfType, bussolaTccTheme),
-		triple(iri, rdfType, skosConcept),
 		triple(iri, rdfsLabel, languageLiteral(data.Title, "pt-BR")),
 		triple(iri, skosPrefLabel, languageLiteral(data.Title, "pt-BR")),
-		triple(iri, bussolaIsActive, booleanLiteral(data.Active)),
 		triple(iri, dctermsModified, modified),
-		triple(professor, dctermsSubject, iri),
+		triple(professor, bussolaHasTccTheme, iri),
 	}
 	if data.Description != "" {
 		triples = append(triples,
@@ -462,8 +459,7 @@ func translateCourse(graph string, data graph_events.CourseData, deleted bool) (
 		triple(iri, rdfType, vivoCourse),
 		triple(iri, rdfsLabel, languageLiteral(data.Name, "pt-BR")),
 		triple(iri, brcrisDegreeLevel, literal(data.DegreeLevel)),
-		triple(iri, bussolaCourseOf, entityIRI(entityOrganizationalUnit, data.OrganizationalUnitID)),
-		triple(iri, bussolaIsActive, booleanLiteral(data.Active)),
+		triple(iri, vivoOfferedBy, entityIRI(entityOrganizationalUnit, data.OrganizationalUnitID)),
 		triple(iri, dctermsModified, modified),
 	}
 	triples = append(triples, abbreviationTriples(iri, data.Acronym)...)

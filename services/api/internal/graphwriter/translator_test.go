@@ -195,7 +195,7 @@ func TestSPARQLTranslatorDeletedRemovesTriples(t *testing.T) {
 			)),
 			iri: "<urn:bussola:tcc-theme:" + translatorThemeID.String() + ">",
 			extra: []string{
-				professorIRI() + " " + dctermsSubject + " <urn:bussola:tcc-theme:" + translatorThemeID.String() + "> .",
+				professorIRI() + " " + bussolaHasTccTheme + " <urn:bussola:tcc-theme:" + translatorThemeID.String() + "> .",
 			},
 		},
 	}
@@ -335,7 +335,7 @@ func TestSPARQLTranslatorAvailabilityMapping(t *testing.T) {
 		triple(iri, vivoRelates, professorIRI()),
 		triple(iri, bussolaForAcademicTerm, "<urn:bussola:academic-term:"+translatorTermID.String()+">"),
 		triple(iri, bussolaIsAvailable, booleanLiteral(true)),
-		triple(iri, dctermsSubject, "<urn:bussola:tcc-theme:"+translatorThemeID.String()+">"),
+		triple(iri, bussolaForTccTheme, "<urn:bussola:tcc-theme:"+translatorThemeID.String()+">"),
 		triple(professorIRI(), vivoRelatedBy, iri),
 		triple(iri, dctermsModified, `"2026-11-08T12:34:56Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>`),
 	)
@@ -559,11 +559,9 @@ func TestSPARQLTranslatorTccThemeMapping(t *testing.T) {
 
 	requireContains(t, update,
 		triple(iri, rdfType, bussolaTccTheme),
-		triple(iri, rdfType, skosConcept),
 		triple(iri, skosPrefLabel, languageLiteral("Computação em nuvem", "pt-BR")),
 		triple(iri, skosDefinition, languageLiteral("Estudo de ambientes de nuvem", "pt-BR")),
-		triple(iri, bussolaIsActive, booleanLiteral(true)),
-		triple(professorIRI(), dctermsSubject, iri),
+		triple(professorIRI(), bussolaHasTccTheme, iri),
 	)
 }
 
@@ -589,9 +587,8 @@ func TestSPARQLTranslatorCourseMapping(t *testing.T) {
 		triple(iri, rdfType, vivoCourse),
 		triple(iri, rdfsLabel, languageLiteral("Engenharia de Computação", "pt-BR")),
 		triple(iri, brcrisDegreeLevel, literal("UNDERGRADUATE")),
-		triple(iri, bussolaCourseOf, "<urn:bussola:organizational-unit:"+translatorUnitID.String()+">"),
+		triple(iri, vivoOfferedBy, "<urn:bussola:organizational-unit:"+translatorUnitID.String()+">"),
 		triple(iri, vivoAbbreviation, literal("EC")),
-		triple(iri, bussolaIsActive, booleanLiteral(true)),
 	)
 }
 

@@ -361,8 +361,8 @@ SELECT * WHERE {
                ?availability a bussola:AdvisingAvailability ;
                              bussola:forAcademicTerm ?term ;
                              bussola:isAvailable ?available }
-    OPTIONAL { ?p dcterms:subject ?theme .
-               ?theme a bussola:TccTheme ; bussola:isActive ?active }
+    OPTIONAL { ?p bussola:hasTccTheme ?theme .
+               ?theme a bussola:TccTheme }
     OPTIONAL { ?p brcris:hasPublication ?publication .
                ?publication a bibo:Document ; rdfs:label ?publicationLabel }
   }

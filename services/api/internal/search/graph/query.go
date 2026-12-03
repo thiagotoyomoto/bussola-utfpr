@@ -57,11 +57,10 @@ const organizationDetailsBlock = `OPTIONAL {
 }`
 
 const themeDetailsBlock = `OPTIONAL {
-    ?professor dcterms:subject ?theme .
+    ?professor bussola:hasTccTheme ?theme .
     ?theme a bussola:TccTheme ;
            rdfs:label ?themeTitle .
     OPTIONAL { ?theme skos:definition ?themeDescription . }
-    OPTIONAL { ?theme bussola:isActive ?themeActive . }
 }`
 
 const lattesDetailsBlock = `OPTIONAL { ?professor bussola:lattesURL ?lattesURL . }`
@@ -121,7 +120,7 @@ func knowledgeAreaDetailsBlock(selected []uuid.UUID) string {
 }`
 }
 
-const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI ?availability ?term ?available ?availabilityTheme ?lattesURL`
+const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI ?availability ?term ?available ?availabilityTheme ?lattesURL`
 
 type QueryBuilder struct {
 	graph string
@@ -278,7 +277,7 @@ func (b *QueryBuilder) DetailsAreasQuery(professors []uuid.UUID, selectedAreas [
 
 func (b *QueryBuilder) DetailsThemesQuery(professors []uuid.UUID) string {
 	return b.detailsSplitQuery(
-		"SELECT DISTINCT ?professor ?theme ?themeTitle ?themeDescription ?themeActive",
+		"SELECT DISTINCT ?professor ?theme ?themeTitle ?themeDescription",
 		professors,
 		[]string{themeDetailsBlock},
 	)
@@ -634,7 +633,7 @@ func availabilityDetailsBlock(term uuid.UUID) string {
 		"                  bussola:isAvailable ?available ;",
 		"                  bussola:forAcademicTerm ?term .",
 		"    OPTIONAL {",
-		"        ?availability dcterms:subject ?availabilityTheme .",
+		"        ?availability bussola:forTccTheme ?availabilityTheme .",
 		"        ?availabilityTheme a bussola:TccTheme .",
 		"    }",
 		"}",

@@ -233,7 +233,6 @@ type themeResponse struct {
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
-	Active      bool   `json:"active"`
 }
 
 type publicationResponse struct {
@@ -311,7 +310,6 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 			ID:          theme.ID.String(),
 			Title:       theme.Title,
 			Description: theme.Description,
-			Active:      theme.Active,
 		})
 	}
 
@@ -352,7 +350,7 @@ const (
 	graphEdgeFacultyMemberIn      = "facultyMemberIn"
 	graphEdgeOrganizationalUnitOf = "organizationalUnitOf"
 	graphEdgeHasKnowledgeArea     = "hasKnowledgeArea"
-	graphEdgeSubject              = "subject"
+	graphEdgeHasTccTheme          = "hasTccTheme"
 	graphEdgeHasAvailability      = "hasAvailability"
 	graphEdgeHasPublication       = "hasPublication"
 )
@@ -453,7 +451,7 @@ func newGraphData(result domain.Result) graphData {
 				Type:  graphNodeTccTheme,
 				Label: theme.Title,
 			})
-			addEdge(professorID, themeID, graphEdgeSubject)
+			addEdge(professorID, themeID, graphEdgeHasTccTheme)
 		}
 
 		for _, publication := range professor.Publications {

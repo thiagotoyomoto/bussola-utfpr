@@ -487,7 +487,6 @@ func TestSearchSerializesProfessors(t *testing.T) {
 					ID:          testTheme,
 					Title:       "Busca semântica",
 					Description: "Pesquisa",
-					Active:      true,
 				}},
 				Publications: []domain.Publication{
 					{
@@ -612,7 +611,6 @@ func TestSearchSerializesProfessors(t *testing.T) {
 		ID          string `json:"id"`
 		Title       string `json:"title"`
 		Description string `json:"description"`
-		Active      bool   `json:"active"`
 	}
 	if err := json.Unmarshal(first["themes"], &themes); err != nil {
 		t.Fatalf("themes inválidos: %v", err)
@@ -620,8 +618,7 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	if len(themes) != 1 ||
 		themes[0].ID != testTheme.String() ||
 		themes[0].Title != "Busca semântica" ||
-		themes[0].Description != "Pesquisa" ||
-		!themes[0].Active {
+		themes[0].Description != "Pesquisa" {
 		t.Errorf("theme = %+v", themes)
 	}
 
@@ -865,7 +862,6 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 				Themes: []domain.Theme{{
 					ID:     testTheme,
 					Title:  "Busca semântica",
-					Active: true,
 				}},
 				Publications: []domain.Publication{{
 					ID:    testPublication,
@@ -1014,7 +1010,7 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 		testOrganizationalUnit.String() + "-" + testOrganization.String():  "organizationalUnitOf",
 		testOrganizationalUnitB.String() + "-" + testOrganization.String(): "organizationalUnitOf",
 		testProfessor.String() + "-" + testAreaA.String():                  "hasKnowledgeArea",
-		testProfessor.String() + "-" + testTheme.String():                  "subject",
+		testProfessor.String() + "-" + testTheme.String():                  "hasTccTheme",
 		testProfessor.String() + "-" + testPublication.String():            "hasPublication",
 		testProfessor2.String() + "-" + testOrganizationalUnit.String():    "facultyMemberIn",
 		testProfessor2.String() + "-" + testAreaA.String():                 "hasKnowledgeArea",

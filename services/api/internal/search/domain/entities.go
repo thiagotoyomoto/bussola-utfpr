@@ -93,7 +93,6 @@ type Theme struct {
 	ID          uuid.UUID
 	Title       string
 	Description string
-	Active      bool
 }
 
 // Publication é a produção científica do professor materializada no grafo
@@ -120,7 +119,7 @@ const (
 // Availability é a disponibilidade do professor no período letivo de
 // exibição: o ID é o do registro no grafo (urn:bussola:availability:<uuid>),
 // o status deriva de bussola:isAvailable e os temas são os vinculados ao
-// registro via dcterms:subject.
+// registro via bussola:forTccTheme.
 type Availability struct {
 	ID             uuid.UUID
 	AcademicTermID uuid.UUID

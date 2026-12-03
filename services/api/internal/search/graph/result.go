@@ -302,13 +302,6 @@ func (a *detailsAccumulator) applyThemes(data []byte) error {
 				theme := domain.Theme{ID: themeID}
 				theme.Title, _ = bindingValue(row, "themeTitle")
 				theme.Description, _ = bindingValue(row, "themeDescription")
-				if rawActive, ok := bindingValue(row, "themeActive"); ok {
-					active, err := strconv.ParseBool(strings.TrimSpace(rawActive))
-					if err != nil {
-						return malformedResult("tema ativo inválido %q", rawActive)
-					}
-					theme.Active = active
-				}
 				professor.Themes = append(professor.Themes, theme)
 			}
 		}
