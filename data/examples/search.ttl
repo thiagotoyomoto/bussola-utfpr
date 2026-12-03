@@ -31,7 +31,7 @@
 @prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix vivo:    <http://vivoweb.org/ontology/core#> .
 @prefix brcris:  <https://brcris.ibict.br/ontology/> .
-@prefix bussola: <https://bussola.utfpr.edu.br/ontology/> .
+@prefix bussola: <https://bussolautfpr.com.br/ontology/> .
 @prefix bibo:    <http://purl.org/ontology/bibo/> .
 
 # ---------------------------------------------------------------------------

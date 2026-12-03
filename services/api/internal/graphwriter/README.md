@@ -340,7 +340,7 @@ Pré-requisitos: Postgres e Fuseki de pé, migrações aplicadas, API rodando
 2. Confira as triplas no grafo:
 
 ```sparql
-PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
+PREFIX bussola: <https://bussolautfpr.com.br/ontology/>
 PREFIX vivo:    <http://vivoweb.org/ontology/core#>
 PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX dcterms: <http://purl.org/dc/terms/>

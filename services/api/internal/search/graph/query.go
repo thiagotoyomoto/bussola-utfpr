@@ -27,7 +27,7 @@ const (
 	entityPublication        = "publication"
 )
 
-const queryPrefixes = `PREFIX bussola: <https://bussola.utfpr.edu.br/ontology/>
+const queryPrefixes = `PREFIX bussola: <https://bussolautfpr.com.br/ontology/>
 PREFIX vivo:    <http://vivoweb.org/ontology/core#>
 PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
