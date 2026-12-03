@@ -103,7 +103,6 @@ export interface SearchListProfessor {
   themes: SearchListTheme[]
   publications: SearchListPublication[]
   available: boolean | null
-  max_students: number | null
   availability: SearchListAvailability | null
   lattes_url?: string | null
 }

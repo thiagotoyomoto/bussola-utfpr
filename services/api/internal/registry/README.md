@@ -405,8 +405,7 @@ do período — `id`, `name`, `starts_on`, `ends_on`, sem `organization_id` —,
 `professor_id` não aparece na resposta (já está no path). `availability` é `[]` quando o professor não tem registros. Para criar ou
 atualizar uma disponibilidade, envie
 o `academic_term_id` correspondente no `PATCH /registry/v1/professor/{professor_id}`;
-`academic_term_id` é obrigatório dentro de `availability` e `max_students` não
-pode ser negativo quando informado.
+`academic_term_id` é obrigatório dentro de `availability`.
 
 ### Temas de TCC
 

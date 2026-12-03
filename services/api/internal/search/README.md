@@ -163,7 +163,6 @@ Content-Type: application/json; charset=utf-8
         }
       ],
       "available": true,
-      "max_students": 3,
       "availability": {
         "id": "018f4f2a-3c1b-7d2e-9a4f-555555555555",
         "academic_term_id": "018f4f2a-3c1b-7d2e-9a4f-333333333333",
@@ -185,7 +184,6 @@ Campos:
 - `available`: `true`, `false` ou `null`. `null` significa que não há registro
   de disponibilidade no período considerado — por exemplo, um professor
   retornado por `available=false` que nunca registrou disponibilidade.
-- `max_students`: `null` quando não há disponibilidade registrada.
 - `availability`: objeto com o registro do período de exibição (`id` do
   `urn:bussola:availability:<uuid>`, `academic_term_id`, `status` em
   `available|unavailable` derivado de `bussola:isAvailable`, `available` e
@@ -415,7 +413,7 @@ A hierarquia organizacional usa `bussola:organizationalUnitOf` (filho → pai) e
 hierarquia de áreas usa `skos:broader` e é percorrida com
 `skos:broader* ?areaSelecionada`: a área selecionada inclui suas descendentes.
 A disponibilidade usa `bussola:AdvisingAvailability`,
-`bussola:forAcademicTerm`, `bussola:isAvailable` e `bussola:maxStudents`; os
+`bussola:forAcademicTerm` e `bussola:isAvailable`; os
 detalhes trazem `?availability` (IRI do registro), `?term` (período de
 exibição) e `?availabilityTheme` (temas via `dcterms:subject` do registro).
 

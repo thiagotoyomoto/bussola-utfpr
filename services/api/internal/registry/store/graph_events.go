@@ -175,7 +175,6 @@ type availabilitySnapshot struct {
 	ProfessorID    uuid.UUID
 	AcademicTermID uuid.UUID
 	Available      bool
-	MaxStudents    int
 	Notes          string
 	CreatedAt      time.Time
 	UpdatedAt      *time.Time
@@ -186,7 +185,6 @@ func (a availabilitySnapshot) domain() domain.ProfessorAvailability {
 	return domain.ProfessorAvailability{
 		AcademicTermID: &termID,
 		Available:      a.Available,
-		MaxStudents:    a.MaxStudents,
 		Notes:          a.Notes,
 	}
 }

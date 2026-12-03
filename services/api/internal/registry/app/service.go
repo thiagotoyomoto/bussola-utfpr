@@ -626,9 +626,6 @@ func validateAvailability(patch *domain.ProfessorAvailabilityPatch) error {
 	if patch.AcademicTermID == nil || *patch.AcademicTermID == uuid.Nil {
 		return fmt.Errorf("%w: academic_term_id é obrigatório na disponibilidade", domain.ErrInvalidInput)
 	}
-	if patch.MaxStudents != nil && *patch.MaxStudents < 0 {
-		return fmt.Errorf("%w: max_students não pode ser negativo", domain.ErrInvalidInput)
-	}
 	if patch.Notes != nil {
 		notes := strings.TrimSpace(*patch.Notes)
 		patch.Notes = &notes

@@ -231,15 +231,13 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 			"availability": uriBinding(entityIRI(entityAvailability, availabilityID)),
 			"term":         uriBinding(entityIRI(entityAcademicTerm, term)),
 			"available":    typedBinding("true", xsdBoolean),
-			"maxStudents":  typedBinding("3", xsdInteger),
 			"lattesURL":    literalBinding("http://lattes.cnpq.br/1234567890123456"),
 			"start":        typedBinding("2026-08-03T00:00:00", xsdDate),
 		},
 		sparqlRow{
-			"professor":   uriBinding(entityIRI(entityProfessor, professorB)),
-			"name":        literalBinding("João da Silva"),
-			"available":   typedBinding("false", xsdBoolean),
-			"maxStudents": typedBinding("0", xsdInteger),
+			"professor": uriBinding(entityIRI(entityProfessor, professorB)),
+			"name":      literalBinding("João da Silva"),
+			"available": typedBinding("false", xsdBoolean),
 		},
 		sparqlRow{
 			"professor": uriBinding(entityIRI(entityProfessor, term)),
@@ -300,9 +298,6 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if maria.Available == nil || !*maria.Available {
 		t.Fatalf("available = %v, esperado true", maria.Available)
 	}
-	if maria.MaxStudents == nil || *maria.MaxStudents != 3 {
-		t.Fatalf("max_students = %v, esperado 3", maria.MaxStudents)
-	}
 	if maria.LattesURL != "http://lattes.cnpq.br/1234567890123456" {
 		t.Fatalf("lattesURL = %q", maria.LattesURL)
 	}
@@ -311,16 +306,13 @@ func TestDecodeDetailsGroupsAndPreservesPageOrder(t *testing.T) {
 	if joao.Available == nil || *joao.Available {
 		t.Fatalf("available = %v, esperado false", joao.Available)
 	}
-	if joao.MaxStudents == nil || *joao.MaxStudents != 0 {
-		t.Fatalf("max_students = %v, esperado 0", joao.MaxStudents)
-	}
 	if joao.LattesURL != "" || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 || len(joao.Themes) != 0 || len(joao.Publications) != 0 {
 		t.Fatalf("campos opcionais deveriam estar vazios: %+v", joao)
 	}
 
 	semRegistro := items[2]
-	if semRegistro.Available != nil || semRegistro.MaxStudents != nil {
-		t.Fatalf("professor sem registro deveria ter available/max_students nulos: %+v", semRegistro)
+	if semRegistro.Available != nil {
+		t.Fatalf("professor sem registro deveria ter available nulo: %+v", semRegistro)
 	}
 
 	fallback := items[3]
@@ -561,22 +553,6 @@ func TestDecodeDetailsFiltersUnlinkedThemes(t *testing.T) {
 	}
 }
 
-func TestDecodeDetailsMaxStudentsSemAvailable(t *testing.T) {
-	body := resultsJSON(t, sparqlRow{
-		"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
-		"name":        literalBinding("Maria"),
-		"maxStudents": typedBinding("5", xsdInteger),
-	})
-
-	items, err := decodeDetails(body, []pageRow{{ID: professorA, Name: "Maria"}})
-	if err != nil {
-		t.Fatalf("decodeDetails erro = %v", err)
-	}
-	if items[0].Available != nil || items[0].MaxStudents != nil {
-		t.Fatalf("max_students deveria ser nulo sem disponibilidade: %+v", items[0])
-	}
-}
-
 func TestDecodeDetailsMalformed(t *testing.T) {
 	cases := []struct {
 		name string
@@ -590,11 +566,6 @@ func TestDecodeDetailsMalformed(t *testing.T) {
 		{name: "disponibilidade inválida", body: resultsJSON(t, sparqlRow{
 			"professor": uriBinding(entityIRI(entityProfessor, professorA)),
 			"available": literalBinding("talvez"),
-		})},
-		{name: "maxStudents inválido", body: resultsJSON(t, sparqlRow{
-			"professor":   uriBinding(entityIRI(entityProfessor, professorA)),
-			"available":   typedBinding("true", xsdBoolean),
-			"maxStudents": literalBinding("muitos"),
 		})},
 		{name: "organização inválida", body: resultsJSON(t, sparqlRow{
 			"professor":    uriBinding(entityIRI(entityProfessor, professorA)),

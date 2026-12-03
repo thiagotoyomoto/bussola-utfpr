@@ -781,7 +781,6 @@ func TestProfessorRoutes(t *testing.T) {
 			Availabilities: []domain.ProfessorAvailability{{
 				AcademicTermID: &academicTermID,
 				Available:      true,
-				MaxStudents:    2,
 				Notes:          "TCC 1",
 			}},
 			Availability: []domain.Availability{{
@@ -857,7 +856,6 @@ func TestProfessorRoutes(t *testing.T) {
 		strings.NewReader(`{"availability":{
 			"academic_term_id":"`+academicTermID.String()+`",
 			"available":false,
-			"max_students":1,
 			"notes":"Semestre reduzido"
 		}}`),
 	))
@@ -868,7 +866,6 @@ func TestProfessorRoutes(t *testing.T) {
 	if availability == nil || availability.AcademicTermID == nil ||
 		*availability.AcademicTermID != academicTermID ||
 		availability.Available == nil || *availability.Available ||
-		availability.MaxStudents == nil || *availability.MaxStudents != 1 ||
 		availability.Notes == nil || *availability.Notes != "Semestre reduzido" {
 		t.Fatalf("availability patch = %+v", availability)
 	}

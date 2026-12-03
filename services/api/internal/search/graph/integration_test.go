@@ -84,9 +84,6 @@ func TestFusekiIntegration(t *testing.T) {
 		if maria.Available == nil || !*maria.Available {
 			t.Fatalf("available = %v, esperado true", maria.Available)
 		}
-		if maria.MaxStudents == nil || *maria.MaxStudents != 3 {
-			t.Fatalf("max_students = %v, esperado 3", maria.MaxStudents)
-		}
 		if len(maria.Organizations) != 1 {
 			t.Fatalf("organizações = %+v, esperada 1", maria.Organizations)
 		}
@@ -115,13 +112,10 @@ func TestFusekiIntegration(t *testing.T) {
 		if joao.Available == nil || *joao.Available {
 			t.Fatalf("available de João = %v, esperado false", joao.Available)
 		}
-		if joao.MaxStudents == nil || *joao.MaxStudents != 0 {
-			t.Fatalf("max_students de João = %v, esperado 0", joao.MaxStudents)
-		}
 
 		ana := requireIntegrationProfessor(t, result, integrationAna)
-		if ana.Available != nil || ana.MaxStudents != nil {
-			t.Fatalf("Ana deveria ter available/max_students nulos: %+v", ana)
+		if ana.Available != nil {
+			t.Fatalf("Ana deveria ter available nulo: %+v", ana)
 		}
 		if ana.LattesURL != "" {
 			t.Fatalf("lattes_url de Ana = %q, esperado vazio", ana.LattesURL)

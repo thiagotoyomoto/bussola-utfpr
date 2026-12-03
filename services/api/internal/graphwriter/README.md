@@ -360,8 +360,7 @@ SELECT * WHERE {
     OPTIONAL { ?p vivo:relatedBy ?availability .
                ?availability a bussola:AdvisingAvailability ;
                              bussola:forAcademicTerm ?term ;
-                             bussola:isAvailable ?available ;
-                             bussola:maxStudents ?max }
+                             bussola:isAvailable ?available }
     OPTIONAL { ?p dcterms:subject ?theme .
                ?theme a bussola:TccTheme ; bussola:isActive ?active }
     OPTIONAL { ?p brcris:hasPublication ?publication .
@@ -386,7 +385,7 @@ curl --get 'http://localhost:8080/search/v1' \
   --data-urlencode 'knowledge_area=<uuid-da-area>'
 ```
 
-4. Faça update (renomear, trocar `available`/`max_students`) e confirme que o
+4. Faça update (renomear, trocar `available`) e confirme que o
    grafo muda em segundos (propagação CDC + aplicação).
 5. Faça soft-delete e confirme que o professor some de `available=true` e
    continua retornando em `available=false` pelo `FILTER NOT EXISTS` de

@@ -1704,7 +1704,7 @@ func scanTheme(row pgx.Row) (domain.Theme, error) {
 
 func (s *Postgres) listAvailabilities(ctx context.Context, professorIDs []string) (map[uuid.UUID][]domain.ProfessorAvailability, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT professor_id, academic_term_id, available, max_students, notes
+		SELECT professor_id, academic_term_id, available, notes
 		  FROM registry."professor_tcc_availability"
 		 WHERE professor_id = ANY($1::uuid[])
 		   AND deleted_at IS NULL
@@ -1720,18 +1720,16 @@ func (s *Postgres) listAvailabilities(ctx context.Context, professorIDs []string
 			professorID  uuid.UUID
 			academicTerm sql.NullString
 			available    bool
-			maxStudents  int32
 			notes        string
 		)
 		if err := rows.Scan(
-			&professorID, &academicTerm, &available, &maxStudents, &notes,
+			&professorID, &academicTerm, &available, &notes,
 		); err != nil {
 			return nil, fmt.Errorf("registry: scan availability: %w", err)
 		}
 		availability := domain.ProfessorAvailability{
-			Available:   available,
-			MaxStudents: int(maxStudents),
-			Notes:       notes,
+			Available: available,
+			Notes:     notes,
 		}
 		if academicTerm.Valid {
 			termID, err := uuid.Parse(academicTerm.String)
@@ -1800,21 +1798,15 @@ func applyAvailabilityPatch(availability *domain.ProfessorAvailability, patch *d
 	if patch.Available != nil {
 		availability.Available = *patch.Available
 	}
-	if patch.MaxStudents != nil {
-		availability.MaxStudents = *patch.MaxStudents
-	}
 	if patch.Notes != nil {
 		availability.Notes = *patch.Notes
 	}
 }
 
 func upsertAvailability(ctx context.Context, tx pgx.Tx, newID, professorID uuid.UUID, patch *domain.ProfessorAvailabilityPatch) (availabilitySnapshot, error) {
-	var available, maxStudents, notes any
+	var available, notes any
 	if patch.Available != nil {
 		available = *patch.Available
-	}
-	if patch.MaxStudents != nil {
-		maxStudents = *patch.MaxStudents
 	}
 	if patch.Notes != nil {
 		notes = *patch.Notes
@@ -1823,25 +1815,23 @@ func upsertAvailability(ctx context.Context, tx pgx.Tx, newID, professorID uuid.
 	var stored availabilitySnapshot
 	err := tx.QueryRow(ctx, `
 		INSERT INTO registry."professor_tcc_availability"
-			(id, professor_id, academic_term_id, available, max_students, notes, created_at, updated_at)
+			(id, professor_id, academic_term_id, available, notes, created_at, updated_at)
 		VALUES (
 			$1, $2, $3,
 			COALESCE($4::boolean, false),
-			COALESCE($5::integer, 0),
-			COALESCE($6::text, ''),
+			COALESCE($5::text, ''),
 			now(), now()
 		)
 		ON CONFLICT (professor_id, academic_term_id) DO UPDATE
 		   SET available = COALESCE($4::boolean, registry."professor_tcc_availability".available),
-		       max_students = COALESCE($5::integer, registry."professor_tcc_availability".max_students),
-		       notes = COALESCE($6::text, registry."professor_tcc_availability".notes),
+		       notes = COALESCE($5::text, registry."professor_tcc_availability".notes),
 		       updated_at = now(),
 		       deleted_at = NULL
-		RETURNING id, professor_id, academic_term_id, available, max_students, notes, created_at, updated_at`,
-		newID, professorID, *patch.AcademicTermID, available, maxStudents, notes,
+		RETURNING id, professor_id, academic_term_id, available, notes, created_at, updated_at`,
+		newID, professorID, *patch.AcademicTermID, available, notes,
 	).Scan(
 		&stored.ID, &stored.ProfessorID, &stored.AcademicTermID,
-		&stored.Available, &stored.MaxStudents, &stored.Notes,
+		&stored.Available, &stored.Notes,
 		&stored.CreatedAt, &stored.UpdatedAt,
 	)
 	if err != nil {

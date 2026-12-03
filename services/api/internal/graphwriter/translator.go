@@ -74,7 +74,6 @@ const (
 	bussolaAdvisingAvailability = "<https://bussola.utfpr.edu.br/ontology/AdvisingAvailability>"
 	bussolaForAcademicTerm      = "<https://bussola.utfpr.edu.br/ontology/forAcademicTerm>"
 	bussolaIsAvailable          = "<https://bussola.utfpr.edu.br/ontology/isAvailable>"
-	bussolaMaxStudents          = "<https://bussola.utfpr.edu.br/ontology/maxStudents>"
 	bussolaKnowledgeArea        = "<https://bussola.utfpr.edu.br/ontology/KnowledgeArea>"
 	bussolaHasKnowledgeArea     = "<https://bussola.utfpr.edu.br/ontology/hasKnowledgeArea>"
 	bussolaTccTheme             = "<https://bussola.utfpr.edu.br/ontology/TccTheme>"

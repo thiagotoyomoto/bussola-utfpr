@@ -121,7 +121,7 @@ func knowledgeAreaDetailsBlock(selected []uuid.UUID) string {
 }`
 }
 
-const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI ?availability ?term ?available ?maxStudents ?availabilityTheme ?lattesURL`
+const detailsSelect = `SELECT DISTINCT ?professor ?name ?organization ?organizationName ?organizationAbbreviation ?institution ?institutionName ?area ?areaName ?areaPath ?theme ?themeTitle ?themeDescription ?themeActive ?publication ?publicationTitle ?publicationDetails ?publicationCategory ?publicationYear ?publicationDOI ?availability ?term ?available ?availabilityTheme ?lattesURL`
 
 type QueryBuilder struct {
 	graph string
@@ -286,7 +286,7 @@ func (b *QueryBuilder) DetailsThemesQuery(professors []uuid.UUID) string {
 
 func (b *QueryBuilder) DetailsAvailabilityQuery(professors []uuid.UUID, displayTerm uuid.UUID) string {
 	return b.detailsSplitQuery(
-		"SELECT DISTINCT ?professor ?availability ?term ?available ?maxStudents ?availabilityTheme",
+		"SELECT DISTINCT ?professor ?availability ?term ?available ?availabilityTheme",
 		professors,
 		[]string{availabilityDetailsBlock(displayTerm)},
 	)
@@ -633,7 +633,6 @@ func availabilityDetailsBlock(term uuid.UUID) string {
 		"    ?availability a bussola:AdvisingAvailability ;",
 		"                  bussola:isAvailable ?available ;",
 		"                  bussola:forAcademicTerm ?term .",
-		"    OPTIONAL { ?availability bussola:maxStudents ?maxStudents . }",
 		"    OPTIONAL {",
 		"        ?availability dcterms:subject ?availabilityTheme .",
 		"        ?availabilityTheme a bussola:TccTheme .",

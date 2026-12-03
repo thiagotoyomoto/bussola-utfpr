@@ -362,13 +362,6 @@ func (a *detailsAccumulator) applyAvailability(data []byte) error {
 			}
 			a.seenAvailabilityThemes[id][themeID] = struct{}{}
 		}
-		if rawMaxStudents, ok := bindingValue(row, "maxStudents"); ok && professor.Available != nil {
-			maxStudents, err := strconv.Atoi(strings.TrimSpace(rawMaxStudents))
-			if err != nil {
-				return malformedResult("maxStudents inválido %q", rawMaxStudents)
-			}
-			professor.MaxStudents = &maxStudents
-		}
 	}
 	return nil
 }

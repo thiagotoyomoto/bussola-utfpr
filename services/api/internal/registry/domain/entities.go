@@ -84,14 +84,12 @@ type AcademicTerm struct {
 type ProfessorAvailability struct {
 	AcademicTermID *uuid.UUID
 	Available      bool
-	MaxStudents    int
 	Notes          string
 }
 
 type ProfessorAvailabilityPatch struct {
 	AcademicTermID *uuid.UUID
 	Available      *bool
-	MaxStudents    *int
 	Notes          *string
 }
 

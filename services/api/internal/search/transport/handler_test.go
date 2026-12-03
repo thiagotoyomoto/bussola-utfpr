@@ -459,7 +459,6 @@ func TestSearchAppliesConfiguredPageSizeDefault(t *testing.T) {
 
 func TestSearchSerializesProfessors(t *testing.T) {
 	available := true
-	maxStudents := 3
 	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
 	availabilityTerm := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
 	publicationID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000001")
@@ -506,8 +505,7 @@ func TestSearchSerializesProfessors(t *testing.T) {
 						Category: "Artigos completos publicados em periódicos",
 					},
 				},
-				Available:   &available,
-				MaxStudents: &maxStudents,
+				Available: &available,
 				Availability: &domain.Availability{
 					ID:             availabilityID,
 					AcademicTermID: availabilityTerm,
@@ -553,9 +551,6 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 	if got := string(first["available"]); got != "true" {
 		t.Errorf("data[0].available = %s, esperado true", got)
-	}
-	if got := string(first["max_students"]); got != "3" {
-		t.Errorf("data[0].max_students = %s, esperado 3", got)
 	}
 	var availability struct {
 		ID             string   `json:"id"`
@@ -664,9 +659,6 @@ func TestSearchSerializesProfessors(t *testing.T) {
 	}
 	if got := string(second["available"]); got != "null" {
 		t.Errorf("data[1].available = %s, esperado null", got)
-	}
-	if got := string(second["max_students"]); got != "null" {
-		t.Errorf("data[1].max_students = %s, esperado null", got)
 	}
 	if got := string(second["availability"]); got != "null" {
 		t.Errorf("data[1].availability = %s, esperado null", got)
@@ -840,7 +832,6 @@ func TestListRouteMatchesRoot(t *testing.T) {
 
 func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	available := true
-	maxStudents := 2
 	availabilityID := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-555555555555")
 	availabilityTerm := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-333333333333")
 	testPublication := uuid.MustParse("018f4f2a-3c1b-7d2e-9a4f-a00000000001")
@@ -880,8 +871,7 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 					ID:    testPublication,
 					Title: "Dados abertos no setor público",
 				}},
-				Available:   &available,
-				MaxStudents: &maxStudents,
+				Available: &available,
 				Availability: &domain.Availability{
 					ID:             availabilityID,
 					AcademicTermID: availabilityTerm,
@@ -948,7 +938,7 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 	if got := rawString(t, professor, "label"); got != "Maria Silva" {
 		t.Errorf("nó professor label = %q, esperado nome completo", got)
 	}
-	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id", "name", "lattes_url", "available", "max_students"} {
+	for _, forbidden := range []string{"organizations", "knowledge_areas", "institution_id", "organization_id", "area_id", "name", "lattes_url", "available"} {
 		if _, ok := professor[forbidden]; ok {
 			t.Errorf("nó professor contém %q, esperado ausente", forbidden)
 		}

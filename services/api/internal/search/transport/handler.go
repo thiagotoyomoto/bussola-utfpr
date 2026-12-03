@@ -253,7 +253,6 @@ type professorResponse struct {
 	Themes         []themeResponse         `json:"themes"`
 	Publications   []publicationResponse   `json:"publications"`
 	Available      *bool                   `json:"available"`
-	MaxStudents    *int                    `json:"max_students"`
 	Availability   *availabilityResponse   `json:"availability"`
 	LattesURL      string                  `json:"lattes_url,omitempty"`
 }
@@ -336,7 +335,6 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		Themes:         themes,
 		Publications:   publications,
 		Available:      professor.Available,
-		MaxStudents:    professor.MaxStudents,
 		Availability:   newAvailabilityResponse(professor.Availability),
 		LattesURL:      professor.LattesURL,
 	}

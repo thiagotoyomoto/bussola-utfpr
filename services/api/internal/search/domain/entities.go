@@ -139,8 +139,6 @@ type Professor struct {
 
 	Available *bool
 
-	MaxStudents *int
-
 	// Availability é o registro de disponibilidade no período de exibição.
 	// Nil quando não há registro no período considerado.
 	Availability *Availability

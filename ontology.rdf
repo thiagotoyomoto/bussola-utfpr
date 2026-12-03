@@ -2840,22 +2840,6 @@ A serial publication is associated with a single ISSN-L.</obo:IAO_0000115>
     
 
 
-    <!-- https://bussola.utfpr.edu.br/ontology/maxStudents -->
-
-
-    <owl:DatatypeProperty rdf:about="https://bussola.utfpr.edu.br/ontology/maxStudents">
-        <rdfs:domain rdf:resource="https://bussola.utfpr.edu.br/ontology/AdvisingAvailability"/>
-        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
-        <obo:IAO_0000115>The maximum number of TCC students a faculty member is available to advise in an academic term</obo:IAO_0000115>
-        <vitro:hiddenFromDisplayBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <vitro:hiddenFromPublishBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <vitro:inPropertyGroupAnnot rdf:resource="http://vivoweb.org/ontology#vitroPropertyGroupoverview"/>
-        <vitro:prohibitedFromUpdateBelowRoleLevelAnnot rdf:resource="http://vitro.mannlib.cornell.edu/ns/vitro/role#public"/>
-        <rdfs:label>maximum students</rdfs:label>
-    </owl:DatatypeProperty>
-    
-
-
     <!-- https://bussola.utfpr.edu.br/ontology/normalizedName -->
 
 

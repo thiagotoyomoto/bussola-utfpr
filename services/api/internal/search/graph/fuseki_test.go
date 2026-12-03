@@ -42,7 +42,6 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	}
 	maria1 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaA, "Engenharia de Software", "exatas/comp/eng")
 	maria1["available"] = typedBinding("true", xsdBoolean)
-	maria1["maxStudents"] = typedBinding("3", xsdInteger)
 	maria1["lattesURL"] = literalBinding("http://lattes.cnpq.br/1234567890123456")
 	maria1["organizationAbbreviation"] = literalBinding("DAINF")
 	maria1["availability"] = uriBinding(entityIRI(entityAvailability, availabilityID))
@@ -50,7 +49,6 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	maria1["availabilityTheme"] = uriBinding(entityIRI(entityTccTheme, mariaTheme))
 	maria2 := detailsRow(professorA, "Maria Silva", unit, "Departamento de Informática", organization, "UTFPR", areaB, "Ciência da Computação", "exatas/comp")
 	maria2["available"] = typedBinding("true", xsdBoolean)
-	maria2["maxStudents"] = typedBinding("3", xsdInteger)
 	maria2["availability"] = uriBinding(entityIRI(entityAvailability, availabilityID))
 	maria2["term"] = uriBinding(entityIRI(entityAcademicTerm, term))
 	joaoRow := detailsRow(professorB, "João da Silva", uuid.Nil, "", uuid.Nil, "", uuid.Nil, "", "")
@@ -97,7 +95,7 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	if maria.Organizations[0].Abbreviation != "DAINF" {
 		t.Fatalf("abreviação da unidade de Maria = %q, esperado DAINF", maria.Organizations[0].Abbreviation)
 	}
-	if maria.Available == nil || !*maria.Available || maria.MaxStudents == nil || *maria.MaxStudents != 3 {
+	if maria.Available == nil || !*maria.Available {
 		t.Fatalf("disponibilidade de Maria inesperada: %+v", maria)
 	}
 	if maria.Availability == nil {
@@ -117,7 +115,7 @@ func TestFusekiSearchProfessorsWithAcademicTerm(t *testing.T) {
 	}
 
 	joao := result.Items[0]
-	if joao.Available != nil || joao.MaxStudents != nil || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 {
+	if joao.Available != nil || len(joao.Organizations) != 0 || len(joao.KnowledgeAreas) != 0 {
 		t.Fatalf("detalhes de João inesperados: %+v", joao)
 	}
 
@@ -322,8 +320,8 @@ func TestFusekiWithoutTermsInGraph(t *testing.T) {
 			if result.Total != 1 || len(result.Items) != 1 {
 				t.Fatalf("resultado inesperado: %+v", result)
 			}
-			if result.Items[0].Available != nil || result.Items[0].MaxStudents != nil || result.Items[0].Availability != nil {
-				t.Fatalf("sem período, available/max_students/availability deveriam ser nulos: %+v", result.Items[0])
+			if result.Items[0].Available != nil || result.Items[0].Availability != nil {
+				t.Fatalf("sem período, available/availability deveriam ser nulos: %+v", result.Items[0])
 			}
 
 			queries := fake.recordedQueries()

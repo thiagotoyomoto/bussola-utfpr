@@ -1237,7 +1237,6 @@ func newAcademicTermResponse(term domain.AcademicTerm) academicTermResponse {
 type professorAvailabilityRequest struct {
 	AcademicTermID *uuid.UUID `json:"academic_term_id"`
 	Available      *bool      `json:"available"`
-	MaxStudents    *int       `json:"max_students"`
 	Notes          *string    `json:"notes"`
 }
 
@@ -1248,7 +1247,6 @@ func (a *professorAvailabilityRequest) toPatch() *domain.ProfessorAvailabilityPa
 	return &domain.ProfessorAvailabilityPatch{
 		AcademicTermID: a.AcademicTermID,
 		Available:      a.Available,
-		MaxStudents:    a.MaxStudents,
 		Notes:          a.Notes,
 	}
 }
