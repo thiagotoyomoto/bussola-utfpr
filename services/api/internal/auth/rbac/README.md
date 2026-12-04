@@ -4,9 +4,8 @@ Infraestrutura RBAC do Bússola com [Casbin v2](https://github.com/casbin/casbin
 persistida no Postgres (schema `auth`, tabela `auth.casbin_rule`).
 
 Esta etapa entrega a fundação (construção do `Enforcer`, carregamento de
-policies, gestão de roles e porta `Authorizer`), a atribuição automática de
-`student`/`professor` no login, a gestão manual por `admin` e o middleware
-`transport.RequireRole`. Nenhuma rota de negócio passa a chamar `Enforce`
+policies, gestão de roles e porta `Authorizer`), a gestão manual por `admin` e o
+middleware `transport.RequireRole`. Nenhuma rota de negócio passa a chamar `Enforce`
 ainda.
 
 ## Modelo
@@ -41,16 +40,13 @@ Roles conhecidas: `guest`, `student`, `professor`, `tcc-professor`,
 
 ## Atribuição de roles
 
-No login (OIDC ou senha local), `BaseRoleForEmail` normaliza o e-mail com
-`lower(trim)` e aplica a heurística:
+No primeiro login (OIDC ou senha local), se o usuário não tiver nenhuma role,
+`BaseRoleForEmail` deriva a base do domínio (`alunos.utfpr.edu.br` → `student`,
+demais `utfpr.edu.br` → `professor`) e concede via `Grant`. Se já houver
+qualquer role, o login não altera nada.
 
-- `alunos.utfpr.edu.br` e subdomínios (`foo.alunos.utfpr.edu.br`) → `student`;
-- demais domínios institucionais válidos (`utfpr.edu.br` e subdomínios fora de
-  `alunos.*`) → `professor`.
-
-`EnsureBaseRole` garante a base e remove a base oposta (`student` ↔
-`professor`); roles manuais nunca são tocadas. `tcc-professor`, `coordinator` e
-`admin` são concedidas manualmente via `/auth/v1/admin/roles/*` (exigem `admin`).
+`tcc-professor`, `coordinator` e `admin` são sempre concedidas manualmente via
+`/auth/v1/admin/roles/*` (exigem `admin`).
 
 Invariantes da gestão manual:
 

@@ -81,10 +81,6 @@ func (a *bootstrapAuthorizer) RolesFor(context.Context, string) ([]string, error
 	return nil, nil
 }
 
-func (a *bootstrapAuthorizer) EnsureBaseRole(context.Context, string, string) error {
-	return nil
-}
-
 func TestParseAdminEmailsNormalizesAndIgnoresEmpty(t *testing.T) {
 	got := ParseAdminEmails(" Admin@UTFPR.edu.br , faltante@utfpr.edu.br, fora@gmail.com, ,ADMIN@utfpr.edu.br,")
 	want := []string{

@@ -39,7 +39,14 @@ func (f *fakeRoleUsers) GetByID(_ context.Context, id uuid.UUID) (*domain.User, 
 	return &user, nil
 }
 
-func (f *fakeRoleUsers) GetByEmail(context.Context, string) (*domain.User, error) {
+func (f *fakeRoleUsers) GetByEmail(_ context.Context, email string) (*domain.User, error) {
+	want := strings.ToLower(strings.TrimSpace(email))
+	for _, user := range f.users {
+		if strings.ToLower(strings.TrimSpace(user.Email)) == want {
+			u := user
+			return &u, nil
+		}
+	}
 	return nil, domain.ErrNotFound
 }
 
@@ -50,6 +57,28 @@ func (f *fakeRoleUsers) GetPasswordHash(context.Context, uuid.UUID) (string, err
 func (f *fakeRoleUsers) SetPasswordHash(context.Context, uuid.UUID, string, time.Time) error {
 	return nil
 }
+
+func (f *fakeRoleUsers) UpsertPasswordUser(_ context.Context, email, name string, newUserID uuid.UUID, hash string, now time.Time) (domain.User, bool, error) {
+	_ = hash
+	if existing, err := f.GetByEmail(context.Background(), email); err == nil && existing != nil {
+		return domain.User{}, false, nil
+	}
+	user := domain.User{ID: newUserID, Email: strings.ToLower(strings.TrimSpace(email)), Name: name, CreatedAt: now}
+	if f.users == nil {
+		f.users = make(map[uuid.UUID]domain.User)
+	}
+	f.users[user.ID] = user
+	return user, true, nil
+}
+
+type stubRoleHasher struct{}
+
+func (stubRoleHasher) Hash(password string) (string, error) { return "hash:" + password, nil }
+func (stubRoleHasher) Verify(hash, password string) error { return nil }
+
+type stubRoleIDs struct{ id uuid.UUID }
+
+func (s stubRoleIDs) New() uuid.UUID { return s.id }
 
 type fakeRoleAuthorizer struct {
 	roles map[string]map[string]struct{}
@@ -95,11 +124,6 @@ func (f *fakeRoleAuthorizer) RolesFor(_ context.Context, subject string) ([]stri
 	return f.snapshot(subject), nil
 }
 
-func (f *fakeRoleAuthorizer) EnsureBaseRole(_ context.Context, subject, baseRole string) error {
-	f.subjectRoles(subject)[baseRole] = struct{}{}
-	return nil
-}
-
 func (f *fakeRoleAuthorizer) snapshot(subject string) []string {
 	set := f.subjectRoles(subject)
 	roles := make([]string, 0, len(set))
@@ -121,6 +145,7 @@ func newRolesTestHandler(t *testing.T, users domain.UserRepository, authz rbac.A
 	if err != nil {
 		t.Fatalf("NewRoleService: %v", err)
 	}
+	roles.WithCreation(stubRoleHasher{}, stubRoleIDs{id: uuid.MustParse("00000000-0000-0000-0000-0000000000c9")}, []string{"utfpr.edu.br"})
 	handler := NewHandler(svc, nil, roles, authz, Config{
 		PostLoginURL:    "/app",
 		PostErrorURL:    "/login",
@@ -367,5 +392,124 @@ func TestAdminRoleEndpointsValidateInput(t *testing.T) {
 			}
 			assertRoleSet(t, authz.snapshot(roleTargetID.String()), before...)
 		})
+	}
+}
+
+func decodeAdminUser(t *testing.T, rec *httptest.ResponseRecorder) adminUserResponse {
+	t.Helper()
+	var payload adminUserResponse
+	if err := decodeJSON(rec, &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	return payload
+}
+
+func TestAdminCreateUserRequiresAuthentication(t *testing.T) {
+	users := &fakeRoleUsers{users: map[uuid.UUID]domain.User{
+		roleCallerID: {ID: roleCallerID, Email: "admin@utfpr.edu.br", Name: "Admin"},
+	}}
+	authz := newFakeRoleAuthorizer()
+	authz.set(roleCallerID.String(), rbac.RoleAdmin)
+	mux := newRolesTestHandler(t, users, authz, nil)
+
+	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users",
+		`{"name":"Novo","email":"novo@utfpr.edu.br","password":"senha-correta-123","role":"student"}`)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusUnauthorized, rec.Body.String())
+	}
+}
+
+func TestAdminCreateUserRequiresAdmin(t *testing.T) {
+	users := &fakeRoleUsers{users: map[uuid.UUID]domain.User{
+		roleCallerID: {ID: roleCallerID, Email: "professor@utfpr.edu.br", Name: "Prof"},
+	}}
+	authz := newFakeRoleAuthorizer()
+	authz.set(roleCallerID.String(), rbac.RoleProfessor)
+	caller := &domain.User{ID: roleCallerID, Email: "professor@utfpr.edu.br", Name: "Prof"}
+	mux := newRolesTestHandler(t, users, authz, caller)
+
+	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users",
+		`{"name":"Novo","email":"novo@utfpr.edu.br","password":"senha-correta-123","role":"student"}`)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusForbidden, rec.Body.String())
+	}
+}
+
+func TestAdminCreateUserSuccess(t *testing.T) {
+	_, authz, mux := rolesFixture(t)
+
+	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users",
+		`{"name":"Novo Aluno","email":"novo@alunos.utfpr.edu.br","password":"senha-correta-123","role":"student"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	payload := decodeAdminUser(t, rec)
+	if payload.Email != "novo@alunos.utfpr.edu.br" || payload.Name != "Novo Aluno" {
+		t.Fatalf("payload inesperado: %+v", payload)
+	}
+	assertRoleSet(t, payload.Roles, rbac.RoleStudent)
+	assertRoleSet(t, authz.snapshot(payload.UserID), rbac.RoleStudent)
+
+	if _, err := uuid.Parse(payload.UserID); err != nil {
+		t.Fatalf("user_id inválido: %q", payload.UserID)
+	}
+}
+
+func TestAdminCreateUserTCCProfessorImpliesProfessor(t *testing.T) {
+	_, authz, mux := rolesFixture(t)
+
+	rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users",
+		`{"name":"TCC Prof","email":"tcc@utfpr.edu.br","password":"senha-correta-123","role":"tcc-professor"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	payload := decodeAdminUser(t, rec)
+	assertRoleSet(t, payload.Roles, rbac.RoleProfessor, rbac.RoleTCCProfessor)
+	assertRoleSet(t, authz.snapshot(payload.UserID), rbac.RoleProfessor, rbac.RoleTCCProfessor)
+}
+
+func TestAdminCreateUserValidatesInput(t *testing.T) {
+	_, authz, mux := rolesFixture(t)
+
+	cases := []struct {
+		name string
+		body string
+		want int
+	}{
+		{name: "malformed json", body: `{`, want: http.StatusBadRequest},
+		{name: "trailing data", body: `{"name":"N","email":"n1@utfpr.edu.br","password":"senha-correta-123","role":"student"}x`, want: http.StatusBadRequest},
+		{name: "missing email", body: `{"name":"N","password":"senha-correta-123","role":"student"}`, want: http.StatusBadRequest},
+		{name: "missing password", body: `{"name":"N","email":"n2@utfpr.edu.br","role":"student"}`, want: http.StatusBadRequest},
+		{name: "missing role", body: `{"name":"N","email":"n3@utfpr.edu.br","password":"senha-correta-123"}`, want: http.StatusBadRequest},
+		{name: "weak password", body: `{"name":"N","email":"n4@utfpr.edu.br","password":"curta","role":"student"}`, want: http.StatusBadRequest},
+		{name: "unknown role", body: `{"name":"N","email":"n5@utfpr.edu.br","password":"senha-correta-123","role":"superuser"}`, want: http.StatusBadRequest},
+		{name: "guest role", body: `{"name":"N","email":"n6@utfpr.edu.br","password":"senha-correta-123","role":"guest"}`, want: http.StatusBadRequest},
+		{name: "outside domain", body: `{"name":"N","email":"n7@gmail.com","password":"senha-correta-123","role":"student"}`, want: http.StatusBadRequest},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users", tc.body)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tc.want, rec.Body.String())
+			}
+		})
+	}
+
+	_ = authz
+}
+
+func TestAdminCreateUserConflictOnExistingEmail(t *testing.T) {
+	_, _, mux := rolesFixture(t)
+
+	first := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users",
+		`{"name":"Duplo","email":"duplo@utfpr.edu.br","password":"senha-correta-123","role":"professor"}`)
+	if first.Code != http.StatusCreated {
+		t.Fatalf("primeira criação: status = %d, want %d; body=%s", first.Code, http.StatusCreated, first.Body.String())
+	}
+	second := doRoleRequest(t, mux, http.MethodPost, "/auth/v1/admin/users",
+		`{"name":"Duplo","email":"Duplo@utfpr.edu.br","password":"outra-senha-123","role":"professor"}`)
+	if second.Code != http.StatusConflict {
+		t.Fatalf("segunda criação: status = %d, want %d; body=%s", second.Code, http.StatusConflict, second.Body.String())
 	}
 }

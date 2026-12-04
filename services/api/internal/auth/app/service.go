@@ -144,7 +144,7 @@ func (s *Service) Complete(ctx context.Context, in CompleteInput) (CompleteResul
 		return CompleteResult{}, err
 	}
 
-	if err := s.ensureBaseRole(ctx, user); err != nil {
+	if err := s.ensureBaseRoleIfMissing(ctx, user); err != nil {
 		return CompleteResult{}, err
 	}
 
@@ -189,7 +189,7 @@ func (s *Service) LoginWithPassword(ctx context.Context, email, password string)
 		return domain.User{}, domain.ErrInvalidCredentials
 	}
 
-	if err := s.ensureBaseRole(ctx, *user); err != nil {
+	if err := s.ensureBaseRoleIfMissing(ctx, *user); err != nil {
 		return domain.User{}, err
 	}
 
@@ -200,17 +200,23 @@ func (s *Service) LoginWithPassword(ctx context.Context, email, password string)
 	return *user, nil
 }
 
-func (s *Service) ensureBaseRole(ctx context.Context, user domain.User) error {
+func (s *Service) ensureBaseRoleIfMissing(ctx context.Context, user domain.User) error {
 	if s.authorizer == nil {
 		return nil
 	}
-
+	roles, err := s.authorizer.RolesFor(ctx, user.ID.String())
+	if err != nil {
+		return fmt.Errorf("auth: list roles: %w", err)
+	}
+	if len(roles) > 0 {
+		return nil
+	}
 	baseRole, err := rbac.BaseRoleForEmail(user.Email)
 	if err != nil {
 		return fmt.Errorf("auth: resolve base role: %w", err)
 	}
-	if err := s.authorizer.EnsureBaseRole(ctx, user.ID.String(), baseRole); err != nil {
-		return fmt.Errorf("auth: ensure base role: %w", err)
+	if err := s.authorizer.Grant(ctx, user.ID.String(), baseRole); err != nil {
+		return fmt.Errorf("auth: grant base role: %w", err)
 	}
 	return nil
 }

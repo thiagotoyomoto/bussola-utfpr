@@ -130,6 +130,9 @@ func New(
 		if err != nil {
 			return nil, err
 		}
+		if cfg.PasswordHasher != nil {
+			roleService.WithCreation(cfg.PasswordHasher, id.Generator{}, cfg.AllowedEmailDomains)
+		}
 		roles = roleService
 	}
 

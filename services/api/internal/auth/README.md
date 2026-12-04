@@ -26,6 +26,7 @@ Endpoints autenticados aceitam cookie de sessão (`scs`) ou
 | `GET` | `/auth/v1/admin/roles?user_id=UUID` | admin | Lista as roles do usuário alvo, ordenadas |
 | `POST` | `/auth/v1/admin/roles/grant` | admin | Concede uma role manual ou base ao usuário alvo |
 | `POST` | `/auth/v1/admin/roles/revoke` | admin | Revoga uma role respeitando as invariantes |
+| `POST` | `/auth/v1/admin/users` | admin | Cria usuário com senha e role inicial |
 
 Para Google: `/auth/v1/google/login` e `/auth/v1/google/callback`.
 
@@ -115,23 +116,21 @@ nunca o e-mail.
 | Role | Origem | Persistida? |
 |---|---|---|
 | `guest` | ausência de sessão/Bearer válido | **não** |
-| `student` | heurística de e-mail no login | sim (`g, <uuid>, student`) |
-| `professor` | heurística de e-mail no login | sim (`g, <uuid>, professor`) |
+| `student` | auto no 1º login se sem roles (`alunos.utfpr.edu.br`), depois manual | sim (`g, <uuid>, student`) |
+| `professor` | auto no 1º login se sem roles (`utfpr.edu.br`), depois manual | sim (`g, <uuid>, professor`) |
 | `tcc-professor` | gestão manual por `admin` | sim |
 | `coordinator` | gestão manual por `admin` | sim |
 | `admin` | gestão manual por `admin` ou `AUTH_ADMIN_EMAILS` | sim |
 
-### Heurística de role base
+### Atribuição inicial no login
 
-No login (Google/OIDC ou senha local), o e-mail é normalizado com
-`lower(trim(email))` e a base é derivada do domínio:
+No login (Google/OIDC ou senha local), se o usuário não tiver nenhuma role em
+`auth.casbin_rule`, a base é derivada do domínio (`alunos.utfpr.edu.br` →
+`student`, demais `utfpr.edu.br` → `professor`) e concedida via `Grant`.
 
-- `alunos.utfpr.edu.br` e subdomínios (`foo.alunos.utfpr.edu.br`) → `student`;
-- demais domínios permitidos (`utfpr.edu.br` e subdomínios fora de `alunos.*`)
-  → `professor`.
-
-A base oposta é removida no mesmo login (`student` ↔ `professor`), enquanto
-roles manuais são preservadas. `guest` nunca é gravada em `auth.casbin_rule`.
+Se o usuário já tiver qualquer role, o login não altera nada: edições manuais
+via `/auth/v1/admin/roles/*` ou `psql` persistem. `guest` nunca é gravada em
+`auth.casbin_rule`.
 
 ### Contrato de `/auth/v1/me` e `/auth/v1/roles/me`
 
@@ -189,6 +188,30 @@ ordenado. Invariantes aplicadas pelo caso de uso:
 O primeiro `admin` em banco vazio vem de `AUTH_ADMIN_EMAILS` (seção
 [Bootstrap do primeiro `admin`](#bootstrap-do-primeiro-admin-auth_admin_emails)).
 `guest` não é atribuível.
+
+### Criação de usuário (`POST /auth/v1/admin/users`)
+
+Exige `admin` (cookie ou Bearer). Sem autenticação → `401`; sem `admin` → `403`.
+
+```http
+POST /auth/v1/admin/users
+Content-Type: application/json
+
+{"name":"Novo Aluno","email":"novo@alunos.utfpr.edu.br","password":"<12+ caracteres>","role":"student"}
+```
+
+Sucesso (`201`):
+
+```json
+{"user_id":"...","email":"novo@alunos.utfpr.edu.br","name":"Novo Aluno","roles":["student"]}
+```
+
+Regras: e-mail `lower(trim)` dentro de `@utfpr.edu.br`; senha com mínimo de 12
+runas (mesma regra do `cmd/auth-passwd`); `role` em
+`student|professor|tcc-professor|coordinator|admin` (`guest` → `400`);
+`tcc-professor` implica `professor`. E-mail já existente → `409`; corpo inválido
+→ `400`. A conta local é criada em `auth.users` + `auth.user_passwords` e já sai
+com a role concedida em `auth.casbin_rule`, pronta para `POST /auth/v1/password/login`.
 
 ### `model.conf`, `auth.casbin_rule` e auditoria
 

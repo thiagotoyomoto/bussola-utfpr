@@ -218,56 +218,6 @@ func TestPostgresEnforcerConcurrentGrantIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestPostgresEnsureBaseRoleIsIdempotentAndSwitchesClass(t *testing.T) {
-	pool := rbacTestPool(t)
-	truncateCasbinRules(t, pool)
-	ctx := context.Background()
-	subject := uuid.Must(uuid.NewV7()).String()
-
-	enforcer, err := NewEnforcer(ctx, pool)
-	if err != nil {
-		t.Fatalf("NewEnforcer: %v", err)
-	}
-	if err := enforcer.Grant(ctx, subject, RoleAdmin); err != nil {
-		t.Fatalf("Grant(admin): %v", err)
-	}
-
-	for i := 0; i < 2; i++ {
-		if err := enforcer.EnsureBaseRole(ctx, subject, RoleStudent); err != nil {
-			t.Fatalf("EnsureBaseRole(student) #%d: %v", i+1, err)
-		}
-	}
-	if count := countGroupingRules(t, pool, subject, RoleStudent); count != 1 {
-		t.Fatalf("linhas de student = %d; esperava 1", count)
-	}
-
-	if err := enforcer.EnsureBaseRole(ctx, subject, RoleProfessor); err != nil {
-		t.Fatalf("EnsureBaseRole(professor): %v", err)
-	}
-	if count := countGroupingRules(t, pool, subject, RoleStudent); count != 0 {
-		t.Fatalf("linhas de student após troca = %d; esperava 0", count)
-	}
-	if count := countGroupingRules(t, pool, subject, RoleProfessor); count != 1 {
-		t.Fatalf("linhas de professor = %d; esperava 1", count)
-	}
-	if count := countGroupingRules(t, pool, subject, RoleAdmin); count != 1 {
-		t.Fatalf("role manual admin foi removida: %d linha(s)", count)
-	}
-
-	reloaded, err := NewEnforcer(ctx, pool)
-	if err != nil {
-		t.Fatalf("NewEnforcer após troca: %v", err)
-	}
-	roles, err := reloaded.RolesFor(ctx, subject)
-	if err != nil {
-		t.Fatalf("RolesFor: %v", err)
-	}
-	want := []string{RoleAdmin, RoleProfessor}
-	if len(roles) != len(want) || roles[0] != want[0] || roles[1] != want[1] {
-		t.Fatalf("roles = %v; esperava %v", roles, want)
-	}
-}
-
 func TestAuthorizerValidation(t *testing.T) {
 	enforcer := &Enforcer{}
 	ctx := context.Background()

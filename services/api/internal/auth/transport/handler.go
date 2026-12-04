@@ -73,6 +73,7 @@ type RoleService interface {
 	List(ctx context.Context, userID uuid.UUID) ([]string, error)
 	Grant(ctx context.Context, userID uuid.UUID, role string) ([]string, error)
 	Revoke(ctx context.Context, userID uuid.UUID, role string) ([]string, error)
+	Create(ctx context.Context, name, email, password, role string) (domain.User, []string, error)
 }
 
 type Handler struct {
@@ -126,6 +127,7 @@ func (h *Handler) registerV1(r chi.Router) {
 			r.With(h.RequireRole(rbac.RoleAdmin)).Get("/admin/roles", h.listUserRoles)
 			r.With(h.RequireRole(rbac.RoleAdmin)).Post("/admin/roles/grant", h.grantUserRole)
 			r.With(h.RequireRole(rbac.RoleAdmin)).Post("/admin/roles/revoke", h.revokeUserRole)
+			r.With(h.RequireRole(rbac.RoleAdmin)).Post("/admin/users", h.createUser)
 		}
 	})
 }
@@ -407,6 +409,35 @@ func (h *Handler) revokeUserRole(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newAdminRolesResponse(userID, roles))
 }
 
+func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+
+	var in userCreateRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRoleBody))
+	if err := dec.Decode(&in); err != nil {
+		h.writeError(w, http.StatusBadRequest)
+		return
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		h.writeError(w, http.StatusBadRequest)
+		return
+	}
+
+	user, roles, err := h.roles.Create(
+		r.Context(),
+		strings.TrimSpace(in.Name),
+		strings.TrimSpace(in.Email),
+		in.Password,
+		strings.TrimSpace(in.Role),
+	)
+	if err != nil {
+		h.writeRoleError(w, err)
+		return
+	}
+
+	h.writeJSON(w, http.StatusCreated, newAdminUserResponse(&user, roles))
+}
+
 func (h *Handler) decodeRoleChange(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, bool) {
 	var in roleChangeRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRoleBody))
@@ -440,6 +471,8 @@ func (h *Handler) writeRoleError(w http.ResponseWriter, err error) {
 		h.writeError(w, http.StatusUnauthorized)
 	case errors.Is(err, domain.ErrForbidden):
 		h.writeError(w, http.StatusForbidden)
+	case errors.Is(err, domain.ErrConflict):
+		h.writeError(w, http.StatusConflict)
 	case errors.Is(err, domain.ErrInvalidInput), errors.Is(err, domain.ErrRoleInvariant):
 		h.writeError(w, http.StatusBadRequest)
 	default:
@@ -581,6 +614,29 @@ func newAdminRolesResponse(userID uuid.UUID, roles []string) adminRolesResponse 
 type roleChangeRequest struct {
 	UserID string `json:"user_id"`
 	Role   string `json:"role"`
+}
+
+type userCreateRequest struct {
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Role     string `json:"role"`
+}
+
+type adminUserResponse struct {
+	UserID string   `json:"user_id"`
+	Email  string   `json:"email"`
+	Name   string   `json:"name"`
+	Roles  []string `json:"roles"`
+}
+
+func newAdminUserResponse(user *domain.User, roles []string) adminUserResponse {
+	return adminUserResponse{
+		UserID: user.ID.String(),
+		Email:  user.Email,
+		Name:   user.Name,
+		Roles:  normalizeRoles(roles),
+	}
 }
 
 func normalizeRoles(roles []string) []string {

@@ -35,8 +35,6 @@ var (
 	ErrRoleRequired = errors.New("rbac: role is required")
 
 	ErrPoolRequired = errors.New("rbac: pgx pool is required")
-
-	ErrInvalidBaseRole = errors.New("rbac: invalid base role")
 )
 
 type Authorizer interface {
@@ -44,8 +42,6 @@ type Authorizer interface {
 	Grant(ctx context.Context, subject, role string) error
 	Revoke(ctx context.Context, subject, role string) error
 	RolesFor(ctx context.Context, subject string) ([]string, error)
-
-	EnsureBaseRole(ctx context.Context, subject, baseRole string) error
 }
 
 type Enforcer struct {
@@ -133,52 +129,6 @@ func (e *Enforcer) Revoke(ctx context.Context, subject, role string) error {
 		return fmt.Errorf("rbac: revoke role: %w", err)
 	}
 	return nil
-}
-
-func (e *Enforcer) EnsureBaseRole(ctx context.Context, subject, baseRole string) error {
-	if err := validateSubjectRole(ctx, subject, baseRole); err != nil {
-		return err
-	}
-	opposite, err := oppositeBaseRole(baseRole)
-	if err != nil {
-		return err
-	}
-
-	lock := e.enforcer.GetLock()
-	lock.Lock()
-	defer lock.Unlock()
-
-	has, err := e.enforcer.Enforcer.HasGroupingPolicy(subject, baseRole)
-	if err != nil {
-		return fmt.Errorf("rbac: check base role: %w", err)
-	}
-	if !has {
-		if _, err := e.enforcer.Enforcer.AddGroupingPolicy(subject, baseRole); err != nil {
-			return fmt.Errorf("rbac: ensure base role: %w", err)
-		}
-	}
-
-	hasOpposite, err := e.enforcer.Enforcer.HasGroupingPolicy(subject, opposite)
-	if err != nil {
-		return fmt.Errorf("rbac: check opposite base role: %w", err)
-	}
-	if hasOpposite {
-		if _, err := e.enforcer.Enforcer.RemoveGroupingPolicy(subject, opposite); err != nil {
-			return fmt.Errorf("rbac: remove opposite base role: %w", err)
-		}
-	}
-	return nil
-}
-
-func oppositeBaseRole(role string) (string, error) {
-	switch role {
-	case RoleStudent:
-		return RoleProfessor, nil
-	case RoleProfessor:
-		return RoleStudent, nil
-	default:
-		return "", fmt.Errorf("%w: %q", ErrInvalidBaseRole, role)
-	}
 }
 
 func CurrentRoles(ctx context.Context, authorizer Authorizer) ([]string, error) {
