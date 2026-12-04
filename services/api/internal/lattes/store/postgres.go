@@ -161,6 +161,10 @@ func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, co
 	if err != nil {
 		return fmt.Errorf("lattes: %w", err)
 	}
+	orientations, err := parseCurriculumOrientations(content)
+	if err != nil {
+		return fmt.Errorf("lattes: %w", err)
+	}
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -194,6 +198,10 @@ func (s *Postgres) SaveCurriculum(ctx context.Context, professorID uuid.UUID, co
 	persistedPublications, err := replacePublications(ctx, tx, professorID, publications, s.newID)
 	if err != nil {
 		return fmt.Errorf("lattes: atualizar publicações do professor: %w", err)
+	}
+
+	if err := replaceOrientations(ctx, tx, professorID, orientations, s.newID); err != nil {
+		return fmt.Errorf("lattes: atualizar orientações do professor: %w", err)
 	}
 
 	occurredAt := eventTime(curriculumCreatedAt, curriculumUpdatedAt)

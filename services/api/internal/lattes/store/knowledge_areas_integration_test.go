@@ -33,7 +33,8 @@ func truncateLattes(t *testing.T, pool *pgxpool.Pool) {
 		         lattes.professor_lattes_curriculum,
 		         lattes.professor_lattes_curriculum_knowledge_areas,
 		         lattes.lattes_knowledge_areas,
-		         lattes.professor_publication
+		         lattes.professor_publication,
+		         lattes.professor_orientation
 		CASCADE`)
 	if err != nil {
 		t.Fatalf("limpar tabelas: %v", err)

@@ -102,6 +102,15 @@ func runBackfill(
 		persisted.Curricula, persisted.Publications,
 	)
 
+	oriented, err := lattesstore.NewPostgres(pool, nil).BackfillOrientations(ctx)
+	if err != nil {
+		return err
+	}
+	log.Printf(
+		"graph-writer: backfill professor_orientation: %d currículo(s), %d orientação(ões) normalizada(s)",
+		oriented.Curricula, oriented.Orientations,
+	)
+
 	source := graphwriter.NewBackfillStore(pool)
 	runner, err := graphwriter.NewBackfill(
 		source,

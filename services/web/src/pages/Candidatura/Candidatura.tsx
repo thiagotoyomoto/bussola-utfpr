@@ -4,13 +4,12 @@ import { useLocation } from 'react-router-dom'
 import './Candidatura.css'
 import type { NavigateToPage, NavigationState } from '../../types'
 import type { SearchGraphFilters } from '../../lib/types'
+import type { AuthUser } from '../../lib/auth'
 import { useSearchList } from '../../hooks/useSearchList'
 
 interface GeneratedProposal {
   studentName: string
-  studentId: string
   course: string
-  period: string
   studentEmail: string
   provisionalTitle: string
   research: string
@@ -34,25 +33,12 @@ const EMPTY_FILTERS: SearchGraphFilters = {
   themeTitle: '',
 }
 
-const DEMONSTRATION_VALUES = {
-  studentName: 'Estudante Exemplo',
-  studentId: 'DEMO-2026-001',
-  course: 'Ciências Sociais',
-  period: '7º período',
-  studentEmail: 'estudante@example.invalid',
-  provisionalTitle: 'Narrativas sobre educação em comunidades de redes sociais',
-  research:
-    'Quero investigar como estudantes constroem sentidos sobre a experiência universitária em redes sociais. Pretendo delimitar um corpus de publicações públicas e analisá-lo com métodos qualitativos e análise de discurso.',
-  motivation:
-    'Tenho interesse em pesquisa qualitativa e cultura digital. Busco orientação para formular o problema, definir critérios éticos de coleta e desenvolver uma análise de discurso consistente.',
-}
-
 function getFormValue(formData: FormData, name: string): string {
   const value = formData.get(name)
   return typeof value === 'string' ? value.trim() : ''
 }
 
-function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
+function Candidatura({ onNavigate, user }: { onNavigate: NavigateToPage; user?: AuthUser | null }) {
   const location = useLocation()
   const navigationState: NavigationState | null =
     typeof location.state === 'object' && location.state !== null
@@ -83,9 +69,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const studentName = getFormValue(formData, 'student_name')
-    const studentId = getFormValue(formData, 'student_id')
     const course = getFormValue(formData, 'course')
-    const period = getFormValue(formData, 'period')
     const studentEmail = getFormValue(formData, 'student_email')
     const provisionalTitle = getFormValue(formData, 'provisional_title')
     const research = getFormValue(formData, 'research')
@@ -96,7 +80,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
     const message = [
       `Prezada professora ${resolvedTeacherName},`,
       '',
-      `Sou ${studentName}, estudante de ${course}, ${period}, matrícula ${studentId}. Gostaria de apresentar minha candidatura para orientação de TCC no tema “${topic}”.`,
+      `Sou ${studentName}, estudante de ${course}. Gostaria de apresentar minha candidatura para orientação de TCC no tema “${topic}”.`,
       '',
       'Título provisório da proposta',
       provisionalTitle,
@@ -113,16 +97,13 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
       '',
       'Atenciosamente,',
       studentName,
-      `${course} · ${period}`,
-      `Matrícula: ${studentId}`,
+      course,
       studentEmail,
     ].join('\n')
 
     setProposal({
       studentName,
-      studentId,
       course,
-      period,
       studentEmail,
       provisionalTitle,
       research,
@@ -191,7 +172,6 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
             <ArrowLeft aria-hidden="true" focusable="false" />
             Voltar ao perfil
           </button>
-          <span className="application-demo-badge">Dados demonstrativos</span>
         </div>
       </header>
 
@@ -226,6 +206,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
 
       <div className="application-layout">
         <form
+          key={user?.id ?? 'guest'}
           className="application-form"
           aria-labelledby="academic-info-title"
           onSubmit={handleGenerate}
@@ -234,7 +215,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
           <section className="application-section" aria-labelledby="academic-info-title">
             <div className="application-section__heading">
               <h2 id="academic-info-title">Identificação acadêmica</h2>
-              <p><span aria-hidden="true">*</span> Campos obrigatórios · dados fictícios</p>
+              <p><span aria-hidden="true">*</span> Campos obrigatórios</p>
             </div>
 
             <div className="academic-fields">
@@ -246,20 +227,12 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
                   type="text"
                   autoComplete="name"
                   required
-                  defaultValue={DEMONSTRATION_VALUES.studentName}
+                  defaultValue={user?.name ?? ''}
                 />
               </div>
               <div className="application-field">
-                <label htmlFor="student-id">Matrícula <span aria-hidden="true">*</span></label>
-                <input id="student-id" name="student_id" type="text" required defaultValue={DEMONSTRATION_VALUES.studentId} />
-              </div>
-              <div className="application-field">
                 <label htmlFor="student-course">Curso <span aria-hidden="true">*</span></label>
-                <input id="student-course" name="course" type="text" required defaultValue={DEMONSTRATION_VALUES.course} />
-              </div>
-              <div className="application-field">
-                <label htmlFor="student-period">Período <span aria-hidden="true">*</span></label>
-                <input id="student-period" name="period" type="text" required defaultValue={DEMONSTRATION_VALUES.period} />
+                <input id="student-course" name="course" type="text" required defaultValue="" />
               </div>
               <div className="application-field">
                 <label htmlFor="student-email">E-mail acadêmico <span aria-hidden="true">*</span></label>
@@ -269,7 +242,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
                   type="email"
                   autoComplete="email"
                   required
-                  defaultValue={DEMONSTRATION_VALUES.studentEmail}
+                  defaultValue={user?.email ?? ''}
                 />
               </div>
             </div>
@@ -291,7 +264,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
                 name="provisional_title"
                 type="text"
                 required
-                defaultValue={DEMONSTRATION_VALUES.provisionalTitle}
+                defaultValue=""
               />
             </div>
             <div className="application-field">
@@ -303,7 +276,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
                 name="research"
                 rows={4}
                 required
-                defaultValue={DEMONSTRATION_VALUES.research}
+                defaultValue=""
               />
             </div>
             <div className="application-field">
@@ -315,7 +288,7 @@ function Candidatura({ onNavigate }: { onNavigate: NavigateToPage }) {
                 name="motivation"
                 rows={4}
                 required
-                defaultValue={DEMONSTRATION_VALUES.motivation}
+                defaultValue=""
               />
             </div>
           </section>

@@ -133,9 +133,11 @@ function ProtectedPage({ page, profile, children, onSignIn }: ProtectedPageProps
 
 function AppRoutes({
   profile,
+  user,
   onLogin,
 }: {
   profile: UserProfile
+  user: AuthUser | null
   onLogin: (user: AuthUser) => void
 }) {
   const navigate = useNavigate()
@@ -173,7 +175,7 @@ function AppRoutes({
         path="/candidatura"
         element={
           <ProtectedPage page="candidatura" profile={profile} onSignIn={goToLogin}>
-            <Candidatura onNavigate={goTo} />
+            <Candidatura onNavigate={goTo} user={user} />
           </ProtectedPage>
         }
       />
@@ -302,7 +304,7 @@ function App() {
       />
 
       <div className="page-content-wrapper">
-        <AppRoutes profile={profile} onLogin={handleLogin} />
+        <AppRoutes profile={profile} user={authUser} onLogin={handleLogin} />
       </div>
     </div>
   )

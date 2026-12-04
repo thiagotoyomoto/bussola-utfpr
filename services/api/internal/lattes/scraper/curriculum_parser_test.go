@@ -125,6 +125,57 @@ func TestCurriculumParserReturnsEmptyPublicationsWithoutSection(t *testing.T) {
 	}
 }
 
+func TestCurriculumParserExtractsOrientationsRaw(t *testing.T) {
+	orientations := parseOrientationsHTML(t, "577")
+	if len(orientations) != 12 {
+		t.Fatalf("orientations = %d, quer 12", len(orientations))
+	}
+	first := orientations[0]
+	assertOrientationField(t, first, "status", "Orientações e supervisões concluídas")
+	assertOrientationField(t, first, "category", "Trabalho de conclusão de curso de graduação")
+	got, _ := first["text"].(string)
+	wantPrefix := "Marcelo Augusto Cardoso Coelho. SISTEMA DE CONTINGÊNCIA"
+	if len(got) < len(wantPrefix) || got[:len(wantPrefix)] != wantPrefix {
+		t.Fatalf("text = %q, quer prefixo %q", got, wantPrefix)
+	}
+}
+
+func TestCurriculumParserReturnsEmptyOrientationsWithoutSection(t *testing.T) {
+	orientations := parseOrientationsHTMLText(t, "<html><body><div>sem orientações</div></body></html>")
+	if orientations == nil {
+		t.Fatal("orientations = nil, quer lista vazia")
+	}
+	if len(orientations) != 0 {
+		t.Fatalf("orientations = %v, quer lista vazia", orientations)
+	}
+}
+
+func TestCurriculumParserExtractsOngoingAndConcludedOrientations(t *testing.T) {
+	orientations := parseOrientationsHTMLText(t, `<html><body>
+		<div class="title-wrapper"><a name="Orientacoes"></a>
+			<div class="layout-cell layout-cell-12 data-cell">
+				<a name="Orientacoesemandamento"></a><br class="clear">
+				<div class="inst_back"><b>Orientações e supervisões em andamento</b></div>
+				<div class="cita-artigos"><b>Dissertação de mestrado</b></div><br class="clear">
+				<div class="layout-cell layout-cell-1"><div class="layout-cell-pad-6"><b>1. </b></div></div>
+				<div class="layout-cell layout-cell-11"><span class="transform">Paulo Cardoso Pinto Neto. Evolução e enriquecimento de Grafos de Conhecimento. Início: 2026. Dissertação (Mestrado Profissional em Computação Aplicada) - Universidade Tecnológica Federal do Paraná. (Orientador).</span></div>
+				<a name="Orientacoesconcluidas"></a><br class="clear">
+				<div class="inst_back"><b>Orientações e supervisões concluídas</b></div>
+				<div class="cita-artigos"><b>Dissertação de mestrado</b></div><br class="clear">
+				<div class="layout-cell layout-cell-1"><div class="layout-cell-pad-6"><b>1. </b></div></div>
+				<div class="layout-cell layout-cell-11"><span class="transform">Rodgers Fritoli. INFRAESTRUTURA PARA A GOVERNANÇA DE GRAFOS DE CONHECIMENTO. 2026. Dissertação (Mestrado Profissional em Computação Aplicada) - Universidade Tecnológica Federal do Paraná. Orientador: Rita Cristina Galarraga Berardi.</span></div>
+			</div>
+		</div>
+	</body></html>`)
+	if len(orientations) != 2 {
+		t.Fatalf("orientations = %v, quer 2 registros", orientations)
+	}
+	assertOrientationField(t, orientations[0], "status", "Orientações e supervisões em andamento")
+	assertOrientationField(t, orientations[0], "category", "Dissertação de mestrado")
+	assertOrientationField(t, orientations[1], "status", "Orientações e supervisões concluídas")
+	assertOrientationField(t, orientations[1], "category", "Dissertação de mestrado")
+}
+
 func TestCurriculumParserPublicationTitleFallback(t *testing.T) {
 	publications := parsePublicationsHTML(t, `<html><body>
 		<div class="title-wrapper"><a name="ProducoesCientificas"></a>
@@ -170,6 +221,44 @@ func assertPublicationField(t *testing.T, publication map[string]any, key, want 
 	got, ok := publication[key].(string)
 	if !ok {
 		t.Fatalf("campo %q ausente ou não textual em %v", key, publication)
+	}
+	if got != want {
+		t.Fatalf("campo %q = %q, quer %q", key, got, want)
+	}
+}
+
+func parseOrientationsHTML(t *testing.T, fixture string) []map[string]any {
+	t.Helper()
+	html, err := os.ReadFile(filepath.Join("testdata", fixture+".html"))
+	if err != nil {
+		t.Fatalf("ler fixture HTML: %v", err)
+	}
+	return parseOrientationsHTMLText(t, string(html))
+}
+
+func parseOrientationsHTMLText(t *testing.T, html string) []map[string]any {
+	t.Helper()
+	raw, err := NewCurriculumParser().Parse(html)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	var parsed struct {
+		Orientations []map[string]any `json:"orientations"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("decodificar orientations: %v", err)
+	}
+	if parsed.Orientations == nil {
+		t.Fatal("orientations = nil, quer lista (mesmo que vazia)")
+	}
+	return parsed.Orientations
+}
+
+func assertOrientationField(t *testing.T, orientation map[string]any, key, want string) {
+	t.Helper()
+	got, ok := orientation[key].(string)
+	if !ok {
+		t.Fatalf("campo %q ausente ou não textual em %v", key, orientation)
 	}
 	if got != want {
 		t.Fatalf("campo %q = %q, quer %q", key, got, want)

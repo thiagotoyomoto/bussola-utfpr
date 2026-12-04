@@ -285,6 +285,9 @@ func TestPostgresSaveCurriculumPublicationsFailureRollsBack(t *testing.T) {
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_publication`); got != 0 {
 		t.Fatalf("publicações após rollback = %d; esperava 0", got)
 	}
+	if got := countRows(t, pool, `SELECT count(*) FROM lattes.professor_orientation`); got != 0 {
+		t.Fatalf("orientações após rollback = %d; esperava 0", got)
+	}
 	if got := countRows(t, pool, `SELECT count(*) FROM lattes.outbox`); got != 0 {
 		t.Fatalf("outbox após rollback = %d; esperava 0", got)
 	}

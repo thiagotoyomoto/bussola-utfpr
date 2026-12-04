@@ -74,6 +74,7 @@ func extractCurriculum(document *goquery.Document) map[string]any {
 	linesSection := sectionByName(document, "LinhaPesquisa")
 	areasSection := sectionByName(document, "AreasAtuacao")
 	productionSection := sectionByName(document, "ProducoesCientificas")
+	orientationsSection := sectionByName(document, "Orientacoes")
 
 	productionRecords := parseTransformRecords(productionSection, false, false)
 	publications := make([]map[string]any, 0, len(productionRecords))
@@ -92,6 +93,7 @@ func extractCurriculum(document *goquery.Document) map[string]any {
 		"research_areas": parseAreas(areasSection),
 		"projects":       parseProjects(document),
 		"publications":   publications,
+		"orientations":   parseOrientations(orientationsSection),
 	}
 }
 
@@ -402,6 +404,32 @@ func parseTransformRecords(section *goquery.Selection, statusFromInstitution, ca
 			}
 		}
 		records = append(records, record)
+	})
+	return records
+}
+
+// parseOrientations extrai a versão raw das orientações e supervisões do
+// docente (seção Orientacoes do HTML público). Cada registro preserva o
+// texto integral da citação (text), o status (em andamento / concluídas,
+// vindo do div.inst_back mais próximo) e a categoria (tipo de orientação,
+// vindo do div.cita-artigos mais próximo). Nenhuma normalização é feita
+// nesta etapa; a separação em tabela própria é uma task futura.
+func parseOrientations(section *goquery.Selection) []map[string]any {
+	if section == nil || section.Length() == 0 {
+		return []map[string]any{}
+	}
+
+	records := make([]map[string]any, 0)
+	section.Find("span.transform").Each(func(_ int, transform *goquery.Selection) {
+		text := cleanText(transform)
+		if text == "" {
+			return
+		}
+		records = append(records, map[string]any{
+			"status":   cleanText(previousMatching(section, transform, "div.inst_back")),
+			"category": cleanText(previousMatching(section, transform, "div.cita-artigos")),
+			"text":     text,
+		})
 	})
 	return records
 }

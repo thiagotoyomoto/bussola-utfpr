@@ -81,6 +81,12 @@ permite extrair o módulo para um microsserviço próprio.
   professor substituída a cada `SaveCurriculum` (migração `0008`). O `details`
   recebe o restante da citação; no fallback do parser antigo, `title` e
   `details` recebem o texto completo da citação.
+- `lattes.professor_orientation`: orientações normalizadas do currículo
+  (`type` em EN: `MASTER`, `PHD`, `SPECIALIZATION`, `UNDERGRAD`, `RESEARCH`,
+  `POSTDOC`, `OTHER`; `status` em EN: `IN_PROGRESS`, `COMPLETED`; `details`
+  com o texto integral da citação; `position`), uma lista por professor
+  substituída a cada `SaveCurriculum` (migração `0010`). Sem CHECK em
+  `type`/`status`; o mapeamento PT-BR -> EN acontece no parse do store.
 - `lattes.lattes_knowledge_areas`: catálogo hierárquico normalizado das áreas
   informadas nos currículos (`name`, `name_normalized`, `parent_id`, `level`,
   `path`).
@@ -102,6 +108,14 @@ reextrai as publicações do JSONB `content` com o mesmo parser do
 `SaveCurriculum` (fallback `title` = texto da citação) e substitui as linhas
 por professor; a operação é idempotente. Detalhes operacionais no
 [README do graph-writer](../graphwriter/README.md).
+
+### Backfill de orientações
+
+Currículos gravados antes da migração `0010` não têm linhas em
+`lattes.professor_orientation`. `go run ./cmd/api backfill` reextrai as
+orientações do JSONB `content` com o mesmo parser do `SaveCurriculum`
+(mapeamento PT-BR -> EN em `type`/`status`) e substitui as linhas por
+professor; idempotente. Sem evento de grafo por enquanto.
 
 Dois chains, aplicados **separadamente** da aplicação (`cmd/api` não executa
 migrations no boot):
@@ -226,7 +240,9 @@ VALUES (gen_random_uuid(), 'lattes_identity_request', '<professor_id>',
   dígitos.
 - Currículo: `preview.do?id={ID10}` + `abreCV()`; o HTML é convertido no JSON
   estruturado do `tcc-ideas/scripts/extract_lattes.py` (identification, education,
-  research_lines, research_areas, projects, publications).
+  research_lines, research_areas, projects, publications) mais `orientations`
+  (versão raw: `status`, `category`, `text` da seção `Orientacoes`; sem
+  normalização — a separação em tabela própria é uma task futura).
 - Imagens, fontes e mídia são bloqueadas para acelerar as páginas.
 - O parser foi testado contra fixtures reais do Lattes em
   `scraper/testdata/`.
