@@ -61,7 +61,7 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
   })
   const availableCount = professors.filter((professor) => professor.available === true).length
   const topicCount = professors.reduce(
-    (total, professor) => total + (professor.themes?.filter((theme) => theme.active).length ?? 0),
+    (total, professor) => total + (professor.themes?.filter((theme) => theme.active !== false).length ?? 0),
     0,
   )
   const totalCount = metadata.total
@@ -188,7 +188,7 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
               </thead>
               <tbody>
                 {filteredProfessors.map((professor) => {
-                  const activeTopics = professor.themes?.filter((theme) => theme.active).length ?? 0
+                  const activeTopics = professor.themes?.filter((theme) => theme.active !== false).length ?? 0
                   const available = professor.available === true
                   const unavailable = professor.available === false
                   return (

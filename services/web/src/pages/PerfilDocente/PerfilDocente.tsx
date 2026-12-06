@@ -48,7 +48,7 @@ function PerfilDocente({
   const teacher = activeTeacherId
     ? professors.find((professor) => professor.id === activeTeacherId)
     : undefined
-  const topics = teacher?.themes?.filter((topic) => topic.active) ?? []
+  const topics = teacher?.themes?.filter((topic) => topic.active !== false) ?? []
   const knowledgeAreas = teacher?.knowledge_areas ?? []
   const publications = teacher?.publications ?? []
 

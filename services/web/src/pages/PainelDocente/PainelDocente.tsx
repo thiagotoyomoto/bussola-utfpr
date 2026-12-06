@@ -32,7 +32,7 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
 
   const selectedTeacher =
     professors.find((professor) => professor.id === selectedTeacherId) ?? professors[0]
-  const topics = selectedTeacher?.themes?.filter((topic) => topic.active) ?? []
+  const topics = selectedTeacher?.themes?.filter((topic) => topic.active !== false) ?? []
 
   return (
     <main className="docentes-dashboard" id="main-content" tabIndex={-1}>

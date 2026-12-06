@@ -75,7 +75,8 @@ export interface SearchListTheme {
   id: string
   title: string
   description: string
-  active: boolean
+  /** Opcional: `/search/v1/list` ainda não envia; ausente = considerar listado. */
+  active?: boolean
 }
 
 export interface SearchListPublication {
