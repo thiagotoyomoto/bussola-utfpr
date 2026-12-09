@@ -80,6 +80,22 @@ services:
       RABBITMQ_URL: amqp://graph-writer:${GRAPH_WRITER_RABBITMQ_PASSWORD:-change-me-graph-writer}@rabbitmq:5672/
       LATTES_RABBITMQ_URL: amqp://lattes:${LATTES_RABBITMQ_PASSWORD:-change-me-lattes}@rabbitmq:5672/
 
+  # Migrations sob demanda (profile `migrate`, não sobe com `up -d`):
+  #   docker compose -f compose.prod.yaml run --rm migrate                  # todos os chains
+  #   docker compose -f compose.prod.yaml run --rm migrate auth             # só o auth
+  #   docker compose -f compose.prod.yaml run --rm migrate lattes version   # ação no chain
+  migrate:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/migrate:${IMAGE_TAG:-latest}
+    profiles: ["migrate"]
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_DEFAULT_HOST: postgresql
+      DATABASE_DEFAULT_PORT: "5432"
+
   dbx:
     image: t8y2/dbx:latest
     environment:
