@@ -17,8 +17,9 @@
 #
 # Notas:
 # - api/web expostos só via traefik (mesma origem: / -> web, /api -> api).
-# - LATTES_ENABLED=false por padrão: a imagem api é distroless, sem
-#   Chromium/Playwright para o worker de Lattes.
+# - LATTES_ENABLED=false por padrão. A imagem api já traz Node, o driver
+#   Playwright e o Chromium headless shell; para ligar o worker de Lattes,
+#   troque para "true".
 # - RABBITMQ_URL usa o usuário `graph-writer` (guest é loopback-only e
 #   não autentica entre containers). Garanta que
 #   GRAPH_WRITER_RABBITMQ_PASSWORD/LATTES_RABBITMQ_PASSWORD no .env
@@ -55,6 +56,8 @@ services:
 
   api:
     image: ghcr.io/thiagotoyomoto/bussola-utfpr/api:${IMAGE_TAG:-latest}
+    # Reaper de processos: o Chromium do worker de Lattes cria subprocessos.
+    init: true
     depends_on:
       postgresql:
         condition: service_healthy
@@ -76,7 +79,6 @@ services:
       FUSEKI_UPDATE_URL: http://fuseki:3030/bussola/update
       RABBITMQ_URL: amqp://graph-writer:${GRAPH_WRITER_RABBITMQ_PASSWORD:-change-me-graph-writer}@rabbitmq:5672/
       LATTES_RABBITMQ_URL: amqp://lattes:${LATTES_RABBITMQ_PASSWORD:-change-me-lattes}@rabbitmq:5672/
-    # Sem healthcheck: imagem distroless, sem shell/wget.
 
   dbx:
     image: t8y2/dbx:latest
