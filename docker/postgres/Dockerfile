@@ -1,7 +1,7 @@
 ARG POSTGRES_IMAGE=postgres:18-trixie
 FROM ${POSTGRES_IMAGE}
 
-ARG PG_TEXTSEARCH_VERSION=1.6.0-1.pgdg13+1
+ARG PG_TEXTSEARCH_VERSION=1.6.0+dfsg-2.pgdg13+1
 
 RUN set -eux; \
     apt-get update; \
