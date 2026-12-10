@@ -96,6 +96,19 @@ services:
       DATABASE_DEFAULT_HOST: postgresql
       DATABASE_DEFAULT_PORT: "5432"
 
+  # Seed da coleção Bruno `Bussola Seed` sob demanda (profile `seed`).
+  # Fala direto com a api na rede interna (rotas sem o prefixo /api, que o
+  # traefik remove). Rode depois das migrations, com a api no ar:
+  #   docker compose -f compose.prod.yaml run --rm seed
+  #   docker compose -f compose.prod.yaml run --rm seed --bail
+  seed:
+    image: ghcr.io/thiagotoyomoto/bussola-utfpr/seed:${IMAGE_TAG:-latest}
+    profiles: ["seed"]
+    depends_on:
+      - api
+    environment:
+      BASE_URL: http://api:8080
+
   dbx:
     image: t8y2/dbx:latest
     environment:

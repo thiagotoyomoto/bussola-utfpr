@@ -1,8 +1,8 @@
 # Contexto de build das imagens com contexto na raiz (docker/fuseki/Dockerfile,
-# docker/conduit/Dockerfile).
+# docker/conduit/Dockerfile, docker/webvowl/Dockerfile, docker/seed/Dockerfile).
 # O repositorio inteiro tem centenas de MB (node_modules, .devenv, target),
 # mas as imagens so precisam das ontologias, da ontologia BrCris, dos configs
-# e das pipelines do Conduit.
+# e das pipelines do Conduit, além da coleção Bruno de seed.
 **
 !data/
 !data/ontologies/
@@ -15,3 +15,8 @@
 !docker/conduit/**
 !docker/webvowl/
 !docker/webvowl/**
+!docker/seed/
+!docker/seed/**
+!bruno/
+!bruno/Bussola Seed/
+!bruno/Bussola Seed/**

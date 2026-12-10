@@ -1,6 +1,6 @@
 # Build das imagens próprias e push para o GitHub Container Registry.
 #
-# Imagens: ghcr.io/<owner>/<repo>/api, /migrate, /web, /fuseki, /postgres, /conduit, /rabbitmq
+# Imagens: ghcr.io/<owner>/<repo>/api, /migrate, /seed, /web, /fuseki, /postgres, /conduit, /rabbitmq
 # Tags: latest (main), <branch>, <tag>, <sha>.
 # Em PR só faz build (sem push).
 name: docker
@@ -30,6 +30,10 @@ jobs:
           - image: migrate
             context: services/api
             dockerfile: services/api/migrate.Dockerfile
+            platforms: linux/amd64,linux/arm64
+          - image: seed
+            context: .
+            dockerfile: docker/seed/Dockerfile
             platforms: linux/amd64,linux/arm64
           - image: web
             context: services/web
