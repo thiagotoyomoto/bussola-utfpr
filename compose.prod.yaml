@@ -20,10 +20,6 @@
 # - LATTES_ENABLED=false por padrão. A imagem api já traz Node, o driver
 #   Playwright e o Chromium headless shell; para ligar o worker de Lattes,
 #   troque para "true".
-# - RABBITMQ_URL usa o usuário `graph-writer` (guest é loopback-only e
-#   não autentica entre containers). Garanta que
-#   GRAPH_WRITER_RABBITMQ_PASSWORD/LATTES_RABBITMQ_PASSWORD no .env
-#   confiram com o definitions.json baked na imagem rabbitmq.
 # - Pipelines do conduit e confs do postgres são mounts de repo,
 #   como no compose.yaml de dev.
 
@@ -178,6 +174,11 @@ services:
       - "5672:5672"
     environment:
       - RABBITMQ_ENABLED_PLUGINS_FILE=/etc/rabbitmq/extensions.conf
+      - RABBITMQ_ADMIN_USER=${RABBITMQ_ADMIN_USER:?RABBITMQ_ADMIN_USER não definido no .env}
+      - RABBITMQ_ADMIN_PASSWORD=${RABBITMQ_ADMIN_PASSWORD:?RABBITMQ_ADMIN_PASSWORD não definido no .env}
+      - CONDUIT_RABBITMQ_PASSWORD=change-me-conduit
+      - GRAPH_WRITER_RABBITMQ_PASSWORD=${GRAPH_WRITER_RABBITMQ_PASSWORD:-change-me-graph-writer}
+      - LATTES_RABBITMQ_PASSWORD=${LATTES_RABBITMQ_PASSWORD:-change-me-lattes}
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq:z
     healthcheck:

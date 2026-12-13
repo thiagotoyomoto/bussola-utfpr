@@ -85,6 +85,12 @@ services:
       - "5672:5672"
     environment:
       - RABBITMQ_ENABLED_PLUGINS_FILE=/etc/rabbitmq/extensions.conf
+      - RABBITMQ_ADMIN_USER=${RABBITMQ_ADMIN_USER:-admin}
+      - RABBITMQ_ADMIN_PASSWORD=${RABBITMQ_ADMIN_PASSWORD:-admin}
+      - RABBITMQ_GUEST_ENABLED=true
+      - CONDUIT_RABBITMQ_PASSWORD=change-me-conduit
+      - GRAPH_WRITER_RABBITMQ_PASSWORD=${GRAPH_WRITER_RABBITMQ_PASSWORD:-change-me-graph-writer}
+      - LATTES_RABBITMQ_PASSWORD=${LATTES_RABBITMQ_PASSWORD:-change-me-lattes}
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq:z
     healthcheck:
