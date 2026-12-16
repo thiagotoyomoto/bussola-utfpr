@@ -28,6 +28,7 @@ var nonRepeatableParams = []string{
 	"publication.year.min",
 	"publication.year.max",
 	"professor.name",
+	"professor.id",
 	"sort",
 	"theme.count.max",
 	"theme.count.min",
@@ -46,6 +47,7 @@ type searchQueryForm struct {
 	PublicationYearMin  string   `form:"publication.year.min"`
 	PublicationYearMax  string   `form:"publication.year.max"`
 	ProfessorName       string   `form:"professor.name"`
+	ProfessorID         string   `form:"professor.id"`
 	ThemeName           string   `form:"theme.name"`
 	ThemeCountMin       string   `form:"theme.count.min"`
 	ThemeCountMax       string   `form:"theme.count.max"`
@@ -67,6 +69,7 @@ var knownQueryParams = []string{
 	"publication.year.min",
 	"publication.year.max",
 	"professor.name",
+	"professor.id",
 	"theme.name",
 	"theme.count.min",
 	"theme.count.max",
@@ -208,6 +211,7 @@ func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 		PublicationYearMin:  formValues.PublicationYearMin,
 		PublicationYearMax:  formValues.PublicationYearMax,
 		ProfessorName:       formValues.ProfessorName,
+		ProfessorID:         formValues.ProfessorID,
 		ThemeName:           formValues.ThemeName,
 		ThemeCountMin:       formValues.ThemeCountMin,
 		ThemeCountMax:       formValues.ThemeCountMax,

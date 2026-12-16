@@ -97,6 +97,7 @@ type Professor struct {
 	ID                   uuid.UUID
 	OrganizationalUnitID uuid.UUID
 	FullName             string
+	Email                string
 	Availabilities       []ProfessorAvailability
 	// Availability carrega as disponibilidades no modelo novo
 	// (status available|unavailable|not_informed + theme_ids), vindas de
@@ -181,11 +182,13 @@ type AcademicTermPatch struct {
 type ProfessorCreate struct {
 	OrganizationalUnitID uuid.UUID
 	FullName             string
+	Email                string
 }
 
 type ProfessorPatch struct {
 	OrganizationalUnitID *uuid.UUID
 	FullName             *string
+	Email                *string
 	Availability         *ProfessorAvailabilityPatch
 }
 

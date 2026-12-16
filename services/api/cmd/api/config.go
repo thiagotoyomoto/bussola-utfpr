@@ -60,6 +60,9 @@ type APIConfig struct {
 
 	RegistryKnowledgeAreaEnabled bool   `env:"REGISTRY_KNOWLEDGE_AREA_ENABLED"`
 	RegistryKnowledgeAreaQueue   string `env:"REGISTRY_KNOWLEDGE_AREA_QUEUE"`
+	// URL interna da API do registry para o contrato ProfessorLookup do auth.
+	// Vazio usa http://127.0.0.1:<HTTPPort>.
+	RegistryAPIURL string `env:"REGISTRY_API_URL"`
 }
 
 // DefaultAPIConfig retorna os defaults históricos do binário da API.
@@ -130,6 +133,7 @@ var apiEnvSchema = z.Struct(z.Shape{
 
 	"RegistryKnowledgeAreaEnabled": z.Bool(),
 	"RegistryKnowledgeAreaQueue":   z.String().Trim().Min(1, z.Message("REGISTRY_KNOWLEDGE_AREA_QUEUE é obrigatória")),
+	"RegistryAPIURL":               z.String().Trim(),
 })
 
 // ConfigFromEnv carrega a configuração do binário da API a partir do ambiente.

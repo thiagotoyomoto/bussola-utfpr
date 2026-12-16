@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"br.edu.utfpr.bussola/api/internal/contracts"
 	"br.edu.utfpr.bussola/api/internal/registry/app"
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
@@ -70,6 +71,11 @@ type fakeService struct {
 	gotOrganizationalUnitID     uuid.UUID
 	gotOrganizationalUnitTypeID uuid.UUID
 	gotProfessorID              uuid.UUID
+	gotProfessorEmail           string
+	gotProfessorUserID          uuid.UUID
+	linkedProfessorID           uuid.UUID
+	linkedUserID                uuid.UUID
+	linkUserCalls               int
 	gotThemeID                  uuid.UUID
 	gotAvailabilityID           uuid.UUID
 	gotCourseID                 uuid.UUID
@@ -169,6 +175,11 @@ func (f *fakeService) GetProfessor(_ context.Context, id uuid.UUID) (*domain.Pro
 	return f.professor, f.err
 }
 
+func (f *fakeService) GetProfessorByEmail(_ context.Context, email string) (*domain.Professor, error) {
+	f.gotProfessorEmail = email
+	return f.professor, f.err
+}
+
 func (f *fakeService) CreateProfessor(_ context.Context, input domain.ProfessorCreate) (*domain.Professor, error) {
 	f.createProfessorInput = input
 	return f.professor, f.err
@@ -182,6 +193,18 @@ func (f *fakeService) UpdateProfessor(_ context.Context, id uuid.UUID, patch dom
 
 func (f *fakeService) DeleteProfessor(_ context.Context, id uuid.UUID) error {
 	f.gotProfessorID = id
+	return f.err
+}
+
+func (f *fakeService) GetProfessorByUserID(_ context.Context, userID uuid.UUID) (*domain.Professor, error) {
+	f.gotProfessorUserID = userID
+	return f.professor, f.err
+}
+
+func (f *fakeService) LinkProfessorUser(_ context.Context, professorID, userID uuid.UUID) error {
+	f.linkUserCalls++
+	f.linkedProfessorID = professorID
+	f.linkedUserID = userID
 	return f.err
 }
 
@@ -783,6 +806,7 @@ func TestProfessorRoutes(t *testing.T) {
 	svc := &fakeService{
 		professor: &domain.Professor{
 			ID: professorID, OrganizationalUnitID: organizationalUnitID, FullName: "Ada Lovelace",
+			Email: "ada@utfpr.edu.br",
 			Availabilities: []domain.ProfessorAvailability{{
 				AcademicTermID: &academicTermID,
 				Available:      true,
@@ -808,13 +832,14 @@ func TestProfessorRoutes(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/registry/v1/professor", strings.NewReader(`{
 		"organizational_unit_id":"`+organizationalUnitID.String()+`",
-		"full_name":"Ada Lovelace"
+		"full_name":"Ada Lovelace",
+		"email":"ada@utfpr.edu.br"
 	}`))
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST status = %d (body=%s)", rec.Code, rec.Body)
 	}
-	if svc.createProfessorInput.OrganizationalUnitID != organizationalUnitID || svc.createProfessorInput.FullName != "Ada Lovelace" {
+	if svc.createProfessorInput.OrganizationalUnitID != organizationalUnitID || svc.createProfessorInput.FullName != "Ada Lovelace" || svc.createProfessorInput.Email != "ada@utfpr.edu.br" {
 		t.Fatalf("input = %+v", svc.createProfessorInput)
 	}
 
@@ -829,6 +854,9 @@ func TestProfessorRoutes(t *testing.T) {
 	}
 	if professor.OrganizationalUnitID != organizationalUnitID.String() {
 		t.Fatalf("organizational_unit_id = %q", professor.OrganizationalUnitID)
+	}
+	if professor.Email != "ada@utfpr.edu.br" {
+		t.Fatalf("email = %q", professor.Email)
 	}
 	if len(professor.Availability) != 1 {
 		t.Fatalf("availability = %+v, esperado 1 item", professor.Availability)
@@ -846,13 +874,16 @@ func TestProfessorRoutes(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodPatch, "/registry/v1/professor/"+professorID.String(),
-		strings.NewReader(`{"full_name":"Ada L."}`),
+		strings.NewReader(`{"full_name":"Ada L.","email":"ada.lovelace@utfpr.edu.br"}`),
 	))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PATCH status = %d (body=%s)", rec.Code, rec.Body)
 	}
 	if svc.gotProfessorID != professorID || svc.updateProfessorPatch.FullName == nil || *svc.updateProfessorPatch.FullName != "Ada L." {
 		t.Fatalf("patch = %s/%+v", svc.gotProfessorID, svc.updateProfessorPatch)
+	}
+	if svc.updateProfessorPatch.Email == nil || *svc.updateProfessorPatch.Email != "ada.lovelace@utfpr.edu.br" {
+		t.Fatalf("email patch = %v", svc.updateProfessorPatch.Email)
 	}
 
 	rec = httptest.NewRecorder()
@@ -884,6 +915,143 @@ func TestProfessorRoutes(t *testing.T) {
 	}
 	if svc.gotProfessorID != professorID {
 		t.Fatalf("DELETE professor id = %s", svc.gotProfessorID)
+	}
+}
+
+func TestGetProfessorByEmailRoute(t *testing.T) {
+	svc := &fakeService{
+		professor: &domain.Professor{
+			ID:                   professorID,
+			OrganizationalUnitID: organizationalUnitID,
+			FullName:             "Ada Lovelace",
+			Email:                "ada@utfpr.edu.br",
+			Availability:         []domain.Availability{},
+			CreatedAt:            now,
+		},
+	}
+	mux := newTestMux(svc)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodGet,
+		"/registry/v1/professor/by-email?email=Ada%40UTFPR.edu.br",
+		nil,
+	))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET by-email status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	if svc.gotProfessorEmail != "Ada@UTFPR.edu.br" {
+		t.Fatalf("email consultado = %q", svc.gotProfessorEmail)
+	}
+	var payload struct {
+		ID    string `json:"id"`
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if payload.ID != professorID.String() || payload.Email != "ada@utfpr.edu.br" {
+		t.Fatalf("payload = %+v", payload)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodGet, "/registry/v1/professor/by-email?email=", nil,
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("GET by-email sem email status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost, "/registry/v1/professor",
+		strings.NewReader(`{"organizational_unit_id":"`+organizationalUnitID.String()+`","full_name":"Ada Lovelace"}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST sem email status = %d", rec.Code)
+	}
+}
+
+func TestGetProfessorByUserRoute(t *testing.T) {
+	userID := uuid.MustParse("00000000-0000-0000-0000-0000000000b1")
+	svc := &fakeService{
+		professor: &domain.Professor{
+			ID:                   professorID,
+			OrganizationalUnitID: organizationalUnitID,
+			FullName:             "Ada Lovelace",
+			Email:                "ada@utfpr.edu.br",
+			Availability:         []domain.Availability{},
+			CreatedAt:            now,
+		},
+	}
+	authMiddleware := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := contracts.WithAuthenticatedUser(r.Context(), contracts.AuthenticatedUser{ID: userID})
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+	mux := chi.NewRouter()
+	NewHandler(svc, authMiddleware).Register(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/professor/by-user", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET by-user status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	if svc.gotProfessorUserID != userID {
+		t.Fatalf("userID = %s, esperava %s", svc.gotProfessorUserID, userID)
+	}
+	var payload professorResponse
+	if err := json.NewDecoder(rec.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if payload.ID != professorID.String() || payload.Email != "ada@utfpr.edu.br" {
+		t.Fatalf("payload = %+v", payload)
+	}
+
+	rec = httptest.NewRecorder()
+	unauthenticated := chi.NewRouter()
+	NewHandler(&fakeService{}).Register(unauthenticated)
+	unauthenticated.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/professor/by-user", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("GET by-user sem usuário status = %d", rec.Code)
+	}
+
+	notFound := chi.NewRouter()
+	NewHandler(&fakeService{err: domain.ErrNotFound}, authMiddleware).Register(notFound)
+	rec = httptest.NewRecorder()
+	notFound.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/registry/v1/professor/by-user", nil))
+	if rec.Code != http.StatusNotFound || rec.Body.Len() != 0 {
+		t.Fatalf("GET by-user sem vínculo status = %d body = %q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLinkProfessorUserRoute(t *testing.T) {
+	svc := &fakeService{}
+	mux := newTestMux(svc)
+	userID := uuid.New()
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost,
+		"/registry/v1/professor/"+professorID.String()+"/user",
+		strings.NewReader(`{"user_id":"`+userID.String()+`"}`),
+	))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("POST link user status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	if svc.linkUserCalls != 1 || svc.linkedProfessorID != professorID || svc.linkedUserID != userID {
+		t.Fatalf("link = %d/%s/%s", svc.linkUserCalls, svc.linkedProfessorID, svc.linkedUserID)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodPost,
+		"/registry/v1/professor/"+professorID.String()+"/user",
+		strings.NewReader(`{}`),
+	))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST link user sem user_id status = %d", rec.Code)
 	}
 }
 

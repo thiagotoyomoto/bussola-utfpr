@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
+	"br.edu.utfpr.bussola/api/internal/contracts"
 )
 
 type ApiKeyService interface {
@@ -43,7 +44,13 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 				return
 			}
 
-			next.ServeHTTP(w, r.WithContext(domain.WithUser(r.Context(), user)))
+			ctx := domain.WithUser(r.Context(), user)
+			ctx = contracts.WithAuthenticatedUser(ctx, contracts.AuthenticatedUser{
+				ID:    user.ID,
+				Email: user.Email,
+				Name:  user.Name,
+			})
+			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
 
@@ -61,8 +68,20 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(w, r.WithContext(domain.WithUser(r.Context(), user)))
+		ctx := domain.WithUser(r.Context(), user)
+		ctx = contracts.WithAuthenticatedUser(ctx, contracts.AuthenticatedUser{
+			ID:    user.ID,
+			Email: user.Email,
+			Name:  user.Name,
+		})
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// Authenticate expõe o middleware de sessão/Bearer para rotas autenticadas de
+// outros módulos (ex.: GET /registry/v1/professor/by-user).
+func (h *Handler) Authenticate(next http.Handler) http.Handler {
+	return h.authenticate(next)
 }
 
 func (h *Handler) RequireRole(role string) func(http.Handler) http.Handler {

@@ -3,6 +3,7 @@ import type { OrganizationalUnit } from './types'
 export interface ImportedTeacherRow {
   line: number
   fullName: string
+  email?: string
   status?: 'success' | 'error'
   message?: string
 }
@@ -22,6 +23,23 @@ const NAME_HEADERS = new Set([
   'docente',
   'name',
 ])
+
+const EMAIL_HEADERS = new Set([
+  'email',
+  'e_mail',
+  'mail',
+  'email_institucional',
+  'e_mail_institucional',
+])
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function isValidTeacherEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase()
+  if (!EMAIL_PATTERN.test(normalized)) return false
+  const domain = normalized.slice(normalized.lastIndexOf('@') + 1)
+  return domain === 'utfpr.edu.br' || domain.endsWith('.utfpr.edu.br')
+}
 
 function normalizeKey(value: unknown): string {
   return String(value ?? '')
@@ -77,12 +95,14 @@ export async function parseTeacherFile(file: File): Promise<ImportedTeacherRow[]
       'A primeira linha deve conter uma coluna de nome, como "nome" ou "full_name".',
     )
   }
+  const emailIndex = headers.findIndex((header) => EMAIL_HEADERS.has(header))
   const rows: ImportedTeacherRow[] = []
   for (let index = headerIndex + 1; index < matrix.length; index += 1) {
     const row = matrix[index] ?? []
     if (!row.some((cell) => cellText(cell) !== '')) continue
     const fullName = cellText(row[nameIndex])
-    rows.push({ line: index + 1, fullName })
+    const email = emailIndex === -1 ? '' : cellText(row[emailIndex])
+    rows.push({ line: index + 1, fullName, email })
     if (rows.length > MAX_IMPORT_ROWS) {
       throw new Error(`O arquivo pode conter no máximo ${MAX_IMPORT_ROWS} docentes por lote.`)
     }
@@ -102,14 +122,23 @@ export function resolveTeacherRows(
   const unit = units.find((item) => item.id === defaultUnitId)
   return rows.map((row) => {
     const fullName = row.fullName.trim()
+    const email = row.email?.trim() ?? ''
     if (!fullName) {
       return { ...row, validationError: 'Nome completo não informado.' }
+    }
+    if (!email) {
+      return { ...row, email, validationError: 'E-mail institucional não informado.' }
+    }
+    if (!isValidTeacherEmail(email)) {
+      return { ...row, email, validationError: 'E-mail institucional inválido.' }
     }
     if (!unit) {
       return { ...row, validationError: 'Selecione uma unidade organizacional.' }
     }
     return {
       ...row,
+      fullName,
+      email,
       unitId: unit.id,
       unitLabel: unit.acronym ? `${unit.acronym} — ${unit.name}` : unit.name,
     }

@@ -15,6 +15,7 @@ import { useOrganizations } from '../../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../../hooks/useOrganizationalUnits'
 import { useRegistryProfessors } from '../../hooks/useRegistryProfessors'
 import { useSearchList } from '../../hooks/useSearchList'
+import { isValidTeacherEmail } from '../../lib/teacherImport'
 import type { RegistryProfessor, SearchGraphFilters } from '../../lib/types'
 
 const TABLE_SKELETON_ROWS = 10
@@ -37,6 +38,7 @@ function isDainfUnit(unit: { acronym: string; name: string }): boolean {
 
 function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
   const [lattesUrl, setLattesUrl] = useState('')
   const [unitId, setUnitId] = useState('')
   const [query, setQuery] = useState('')
@@ -110,6 +112,11 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
       return
     }
     setNameError(false)
+    if (!email.trim() || !isValidTeacherEmail(email)) {
+      setOperationError('Informe um e-mail institucional válido (domínio utfpr.edu.br).')
+      document.getElementById('faculty-email')?.focus()
+      return
+    }
     if (lattesUrl.trim()) {
       setOperationError(
         'O cadastro de URL do Lattes ainda não está disponível na API. O docente não foi cadastrado para evitar perder esse dado.',
@@ -126,10 +133,12 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           full_name: name.trim(),
+          email: email.trim(),
           organizational_unit_id: selectedUnitId,
         }),
       })
       setName('')
+      setEmail('')
       setLattesUrl('')
       setStatus(`${created.full_name} foi cadastrado como docente.`)
       reload()
@@ -218,6 +227,22 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
               )}
             </div>
             <div className="faculty-management__field">
+              <label htmlFor="faculty-email">E-mail institucional <span aria-hidden="true">*</span></label>
+              <input
+                autoComplete="email"
+                id="faculty-email"
+                name="email"
+                type="email"
+                required
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+                  setOperationError(null)
+                }}
+                placeholder="docente@utfpr.edu.br"
+              />
+            </div>
+            <div className="faculty-management__field">
               <label htmlFor="faculty-lattes">URL do Lattes (opcional)</label>
               <input
                 autoComplete="url"
@@ -264,7 +289,7 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
             <button
               className="faculty-management__add"
               type="submit"
-              disabled={saving || departmentLoading || !selectedUnitId || Boolean(departmentError)}
+              disabled={saving || departmentLoading || !selectedUnitId || Boolean(departmentError) || email.trim() === ''}
             >
               {saving ? 'Adicionando...' : 'Adicionar docente'}
             </button>

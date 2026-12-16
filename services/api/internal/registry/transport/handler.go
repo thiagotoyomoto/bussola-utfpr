@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"br.edu.utfpr.bussola/api/internal/contracts"
 	"br.edu.utfpr.bussola/api/internal/registry/domain"
 )
 
@@ -40,9 +41,12 @@ type Service interface {
 
 	ListProfessors(ctx context.Context) ([]domain.Professor, error)
 	GetProfessor(ctx context.Context, id uuid.UUID) (*domain.Professor, error)
+	GetProfessorByEmail(ctx context.Context, email string) (*domain.Professor, error)
+	GetProfessorByUserID(ctx context.Context, userID uuid.UUID) (*domain.Professor, error)
 	CreateProfessor(ctx context.Context, input domain.ProfessorCreate) (*domain.Professor, error)
 	UpdateProfessor(ctx context.Context, id uuid.UUID, patch domain.ProfessorPatch) (*domain.Professor, error)
 	DeleteProfessor(ctx context.Context, id uuid.UUID) error
+	LinkProfessorUser(ctx context.Context, professorID, userID uuid.UUID) error
 
 	ListThemes(ctx context.Context, professorID uuid.UUID) ([]domain.Theme, error)
 	GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*domain.Theme, error)
@@ -64,11 +68,16 @@ type Service interface {
 }
 
 type Handler struct {
-	svc Service
+	svc          Service
+	authenticate func(http.Handler) http.Handler
 }
 
-func NewHandler(svc Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc Service, authenticate ...func(http.Handler) http.Handler) *Handler {
+	var middleware func(http.Handler) http.Handler
+	if len(authenticate) > 0 {
+		middleware = authenticate[0]
+	}
+	return &Handler{svc: svc, authenticate: middleware}
 }
 
 func (h *Handler) Register(r chi.Router) {
@@ -106,9 +115,12 @@ func (h *Handler) registerV1(r chi.Router) {
 
 		r.Get("/professor", h.listProfessors)
 		r.Post("/professor", h.createProfessor)
+		r.Get("/professor/by-email", h.getProfessorByEmail)
+		r.With(h.withAuthentication).Get("/professor/by-user", h.getProfessorByUser)
 		r.Get("/professor/{professor_id}", h.getProfessor)
 		r.Patch("/professor/{professor_id}", h.updateProfessor)
 		r.Delete("/professor/{professor_id}", h.deleteProfessor)
+		r.Post("/professor/{professor_id}/user", h.linkProfessorUser)
 
 		r.Get("/professor/{professor_id}/theme", h.listThemes)
 		r.Post("/professor/{professor_id}/theme", h.createTheme)
@@ -548,6 +560,50 @@ func (h *Handler) getProfessor(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, newProfessorResponse(*professor))
 }
 
+func (h *Handler) getProfessorByEmail(w http.ResponseWriter, r *http.Request) {
+	email := strings.TrimSpace(r.URL.Query().Get("email"))
+	if email == "" {
+		h.writeError(w, fmt.Errorf("%w: email é obrigatório", domain.ErrInvalidInput))
+		return
+	}
+	professor, err := h.svc.GetProfessorByEmail(r.Context(), email)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, contracts.Professor{
+		ID:                   professor.ID,
+		OrganizationalUnitID: professor.OrganizationalUnitID,
+		FullName:             professor.FullName,
+		Email:                professor.Email,
+	})
+}
+
+func (h *Handler) withAuthentication(next http.Handler) http.Handler {
+	if h.authenticate == nil {
+		return next
+	}
+	return h.authenticate(next)
+}
+
+func (h *Handler) getProfessorByUser(w http.ResponseWriter, r *http.Request) {
+	user, ok := contracts.AuthenticatedUserFromContext(r.Context())
+	if !ok || user.ID == uuid.Nil {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": http.StatusText(http.StatusUnauthorized)})
+		return
+	}
+	professor, err := h.svc.GetProfessorByUserID(r.Context(), user.ID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, newProfessorResponse(*professor))
+}
+
 func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
 	var request professorCreateRequest
 	if err := decodeJSON(r, &request); err != nil {
@@ -562,9 +618,14 @@ func (h *Handler) createProfessor(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, fmt.Errorf("%w: full_name é obrigatório", domain.ErrInvalidInput))
 		return
 	}
+	if request.Email == nil || strings.TrimSpace(*request.Email) == "" {
+		h.writeError(w, fmt.Errorf("%w: email é obrigatório", domain.ErrInvalidInput))
+		return
+	}
 	professor, err := h.svc.CreateProfessor(r.Context(), domain.ProfessorCreate{
 		OrganizationalUnitID: *request.OrganizationalUnitID,
 		FullName:             *request.FullName,
+		Email:                *request.Email,
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -588,6 +649,7 @@ func (h *Handler) updateProfessor(w http.ResponseWriter, r *http.Request) {
 	professor, err := h.svc.UpdateProfessor(r.Context(), professorID, domain.ProfessorPatch{
 		OrganizationalUnitID: request.OrganizationalUnitID,
 		FullName:             request.FullName,
+		Email:                request.Email,
 		Availability:         request.Availability.toPatch(),
 	})
 	if err != nil {
@@ -604,6 +666,28 @@ func (h *Handler) deleteProfessor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.DeleteProfessor(r.Context(), professorID); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) linkProfessorUser(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	var request professorUserLinkRequest
+	if err := decodeJSON(r, &request); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if request.UserID == nil || *request.UserID == uuid.Nil {
+		h.writeError(w, fmt.Errorf("%w: user_id é obrigatório", domain.ErrInvalidInput))
+		return
+	}
+	if err := h.svc.LinkProfessorUser(r.Context(), professorID, *request.UserID); err != nil {
 		h.writeError(w, err)
 		return
 	}
@@ -1269,18 +1353,25 @@ func (a *professorAvailabilityRequest) toPatch() *domain.ProfessorAvailabilityPa
 type professorCreateRequest struct {
 	OrganizationalUnitID *uuid.UUID `json:"organizational_unit_id"`
 	FullName             *string    `json:"full_name"`
+	Email                *string    `json:"email"`
 }
 
 type professorRequest struct {
 	OrganizationalUnitID *uuid.UUID                    `json:"organizational_unit_id"`
 	FullName             *string                       `json:"full_name"`
+	Email                *string                       `json:"email"`
 	Availability         *professorAvailabilityRequest `json:"availability"`
+}
+
+type professorUserLinkRequest struct {
+	UserID *uuid.UUID `json:"user_id"`
 }
 
 type professorResponse struct {
 	ID                   string `json:"id"`
 	OrganizationalUnitID string `json:"organizational_unit_id"`
 	FullName             string `json:"full_name"`
+	Email                string `json:"email"`
 	// Availability expõe as disponibilidades no modelo novo (status +
 	// theme_ids), o mesmo que alimenta o grafo e o /search.
 	Availability []availabilityResponse `json:"availability"`
@@ -1293,6 +1384,7 @@ func newProfessorResponse(professor domain.Professor) professorResponse {
 		ID:                   professor.ID.String(),
 		OrganizationalUnitID: professor.OrganizationalUnitID.String(),
 		FullName:             professor.FullName,
+		Email:                professor.Email,
 		Availability:         make([]availabilityResponse, 0, len(professor.Availability)),
 		CreatedAt:            professor.CreatedAt,
 		UpdatedAt:            professor.UpdatedAt,

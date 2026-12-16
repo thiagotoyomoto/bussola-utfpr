@@ -2,6 +2,7 @@ package registry
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,14 +16,14 @@ type Module struct {
 	handler *transport.Handler
 }
 
-func New(pool *pgxpool.Pool) (*Module, error) {
+func New(pool *pgxpool.Pool, authenticate ...func(http.Handler) http.Handler) (*Module, error) {
 	if pool == nil {
 		return nil, errors.New("registry: pool Postgres é obrigatório")
 	}
 
 	repository := store.NewPostgres(pool, nil)
 	service := app.NewService(repository)
-	return &Module{handler: transport.NewHandler(service)}, nil
+	return &Module{handler: transport.NewHandler(service, authenticate...)}, nil
 }
 
 func (m *Module) Mount(r chi.Router) {

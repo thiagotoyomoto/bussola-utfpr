@@ -18,6 +18,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/provider"
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 	"br.edu.utfpr.bussola/api/internal/auth/transport"
+	"br.edu.utfpr.bussola/api/internal/contracts"
 	"br.edu.utfpr.bussola/api/internal/shared/id"
 )
 
@@ -36,6 +37,12 @@ type Config struct {
 	ApiKeys domain.ApiKeyRepository
 
 	Authorizer rbac.Authorizer
+
+	// ProfessorLookup resolve o docente vinculado ao e-mail institucional do
+	// usuário com role professor. A implementação padrão chama a API do registry.
+	ProfessorLookup contracts.ProfessorLookup
+	// ProfessorUserLinker cria o vínculo professor_user no registry via API.
+	ProfessorUserLinker contracts.ProfessorUserLinker
 }
 
 type ProviderConfig struct {
@@ -113,6 +120,8 @@ func New(
 		id.Generator{},
 		time.Now,
 		cfg.Authorizer,
+		cfg.ProfessorLookup,
+		cfg.ProfessorUserLinker,
 	)
 
 	var apiKeys transport.ApiKeyService
@@ -157,6 +166,10 @@ func (m *Module) Register(r chi.Router) {
 
 func (m *Module) Authorizer() rbac.Authorizer {
 	return m.authorizer
+}
+
+func (m *Module) Authenticate() func(http.Handler) http.Handler {
+	return m.handler.Authenticate
 }
 
 func (m *Module) RequireRole(role string) func(http.Handler) http.Handler {

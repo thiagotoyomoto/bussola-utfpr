@@ -64,6 +64,7 @@ export function useSearchList({
     filters.publicationYearMin.trim(),
     filters.publicationYearMax.trim(),
     filters.professorName.trim(),
+    filters.professorId?.trim() ?? '',
     filters.themeTitle.trim(),
     filters.themeCountMin?.trim() ?? '',
     filters.themeCountMax?.trim() ?? '',

@@ -200,6 +200,8 @@ export function buildSearchGraphQuery({ filters, page, pageSize, sort, order }: 
   if (publicationYearMax) params.set('publication.year.max', publicationYearMax)
   const professorName = filters.professorName.trim()
   if (professorName) params.set('professor.name', professorName)
+  const professorId = filters.professorId?.trim() ?? ''
+  if (professorId) params.set('professor.id', professorId)
   const themeTitle = filters.themeTitle.trim()
   if (themeTitle) params.set('theme.name', themeTitle)
   const themeCountMin = filters.themeCountMin?.trim() ?? ''

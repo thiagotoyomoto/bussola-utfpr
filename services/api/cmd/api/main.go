@@ -18,6 +18,7 @@ import (
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
 	"br.edu.utfpr.bussola/api/internal/auth/session"
 	"br.edu.utfpr.bussola/api/internal/auth/store"
+	"br.edu.utfpr.bussola/api/internal/contracts"
 	"br.edu.utfpr.bussola/api/internal/graphwriter"
 	"br.edu.utfpr.bussola/api/internal/httpapi"
 	"br.edu.utfpr.bussola/api/internal/lattes"
@@ -151,6 +152,12 @@ func runServe() error {
 		}
 	}
 
+	registryAPIURL := strings.TrimSpace(cfg.RegistryAPIURL)
+	if registryAPIURL == "" {
+		registryAPIURL = "http://127.0.0.1:" + strings.TrimSpace(cfg.HTTPPort)
+	}
+	professorLookup := contracts.NewProfessorHTTPClient(registryAPIURL, nil)
+
 	authModule, err := auth.New(ctx, auth.Config{
 		BaseURL:              baseURL,
 		CookieSecure:         cookieSecure,
@@ -162,6 +169,8 @@ func runServe() error {
 		PasswordHasher:       passwordHasher,
 		ApiKeys:              authStore,
 		Authorizer:           rbacEnforcer,
+		ProfessorLookup:      professorLookup,
+		ProfessorUserLinker:  professorLookup,
 		Providers: []auth.ProviderConfig{{
 			Name:         "google",
 			Issuer:       "https://accounts.google.com",
@@ -202,7 +211,7 @@ func runServe() error {
 		)
 	}
 
-	registryModule, err := registry.New(pool)
+	registryModule, err := registry.New(pool, authModule.Authenticate())
 	if err != nil {
 		return err
 	}

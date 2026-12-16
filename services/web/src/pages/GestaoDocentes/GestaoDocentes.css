@@ -92,7 +92,7 @@
   align-items: end;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 1fr) minmax(12rem, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 1fr) minmax(14rem, 1fr) minmax(12rem, 1fr) auto;
 }
 
 .faculty-management__field {

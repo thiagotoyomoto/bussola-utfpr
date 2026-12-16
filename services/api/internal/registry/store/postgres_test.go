@@ -171,9 +171,13 @@ func TestPostgresCreateProfessorPublishesGraphEvents(t *testing.T) {
 	professor, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unit.ID,
 		FullName:             "Ana Beatriz Conceição",
+		Email:                "ana@utfpr.edu.br",
 	})
 	if err != nil {
 		t.Fatalf("CreateProfessor: %v", err)
+	}
+	if professor.Email != "ana@utfpr.edu.br" {
+		t.Fatalf("email = %q", professor.Email)
 	}
 
 	events := loadOutboxEvents(t, pool)
@@ -426,11 +430,16 @@ func TestPostgresUpdateProfessorPublishesPostWriteSnapshot(t *testing.T) {
 	truncateOutbox(t, pool)
 
 	newName := "Ana Beatriz Conceição Silva"
+	newEmail := "ana.silva@utfpr.edu.br"
 	updated, err := store.UpdateProfessor(context.Background(), professor.ID, domain.ProfessorPatch{
 		FullName: &newName,
+		Email:    &newEmail,
 	})
 	if err != nil {
 		t.Fatalf("UpdateProfessor: %v", err)
+	}
+	if updated.Email != newEmail {
+		t.Fatalf("email = %q; esperava %q", updated.Email, newEmail)
 	}
 
 	events := loadOutboxEvents(t, pool)
@@ -451,5 +460,61 @@ func TestPostgresUpdateProfessorPublishesPostWriteSnapshot(t *testing.T) {
 	}
 	if updated.UpdatedAt == nil || !data.UpdatedAt.Equal(*updated.UpdatedAt) {
 		t.Fatalf("updated_at do evento = %v; esperava %v", data.UpdatedAt, updated.UpdatedAt)
+	}
+}
+
+func TestPostgresLinkProfessorUser(t *testing.T) {
+	pool := registryTestPool(t)
+	truncateRegistryTables(t, pool)
+
+	store := newRegistryTestStore(pool)
+	_, unit, _ := createRegistryFixtures(t, store)
+	professor, err := store.CreateProfessor(context.Background(), domain.ProfessorCreate{
+		OrganizationalUnitID: unit.ID,
+		FullName:             "Ana Beatriz Conceição",
+		Email:                "ana@utfpr.edu.br",
+	})
+	if err != nil {
+		t.Fatalf("CreateProfessor: %v", err)
+	}
+
+	ctx := context.Background()
+	userID := uuid.MustParse("00000000-0000-0000-0000-0000000000a1")
+	otherUserID := uuid.MustParse("00000000-0000-0000-0000-0000000000a2")
+	if err := store.LinkProfessorUser(ctx, professor.ID, userID); err != nil {
+		t.Fatalf("LinkProfessorUser: %v", err)
+	}
+	if err := store.LinkProfessorUser(ctx, professor.ID, userID); err != nil {
+		t.Fatalf("LinkProfessorUser idempotente: %v", err)
+	}
+	if err := store.LinkProfessorUser(ctx, professor.ID, otherUserID); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("conflito de professor error = %v", err)
+	}
+	otherProfessor, err := store.CreateProfessor(ctx, domain.ProfessorCreate{
+		OrganizationalUnitID: unit.ID,
+		FullName:             "Outro Docente",
+		Email:                "outro@utfpr.edu.br",
+	})
+	if err != nil {
+		t.Fatalf("CreateProfessor outro: %v", err)
+	}
+	if err := store.LinkProfessorUser(ctx, otherProfessor.ID, userID); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("conflito de usuário error = %v", err)
+	}
+	if err := store.LinkProfessorUser(ctx, uuid.New(), uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("professor inexistente error = %v", err)
+	}
+	if got := countRows(t, pool, `SELECT count(*) FROM registry."professor_user"`); got != 1 {
+		t.Fatalf("professor_user = %d; esperava 1", got)
+	}
+	found, err := store.GetProfessorByUserID(ctx, userID)
+	if err != nil {
+		t.Fatalf("GetProfessorByUserID: %v", err)
+	}
+	if found.ID != professor.ID || found.Email != "ana@utfpr.edu.br" {
+		t.Fatalf("professor por usuário = %+v", found)
+	}
+	if _, err := store.GetProfessorByUserID(ctx, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("usuário sem vínculo error = %v", err)
 	}
 }

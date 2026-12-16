@@ -828,7 +828,7 @@ func (s *Postgres) UpdateOrganizationalUnit(ctx context.Context, organizationID,
 }
 
 const professorSelect = `
-	SELECT p.id, p.organizational_unit_id, p.full_name, p.created_at, p.updated_at
+	SELECT p.id, p.organizational_unit_id, p.full_name, COALESCE(p.email, ''), p.created_at, p.updated_at
 	  FROM registry."professors" p`
 
 func (s *Postgres) ListProfessors(ctx context.Context) ([]domain.Professor, error) {
@@ -891,6 +891,45 @@ func (s *Postgres) GetProfessor(ctx context.Context, id uuid.UUID) (*domain.Prof
 	return &professors[0], nil
 }
 
+func (s *Postgres) GetProfessorByEmail(ctx context.Context, email string) (*domain.Professor, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	professor, err := scanProfessor(s.pool.QueryRow(ctx, professorSelect+`
+		 WHERE lower(btrim(p.email)) = $1
+		   AND p.deleted_at IS NULL`, email))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("registry: get professor by email: %w", err)
+	}
+	professors := []domain.Professor{professor}
+	if err := s.attachAvailabilities(ctx, professors); err != nil {
+		return nil, err
+	}
+	return &professors[0], nil
+}
+
+func (s *Postgres) GetProfessorByUserID(ctx context.Context, userID uuid.UUID) (*domain.Professor, error) {
+	professor, err := scanProfessor(s.pool.QueryRow(ctx, `
+		SELECT p.id, p.organizational_unit_id, p.full_name, COALESCE(p.email, ''),
+		       p.created_at, p.updated_at
+		  FROM registry."professor_user" pu
+		  JOIN registry."professors" p ON p.id = pu.professor_id
+		 WHERE pu.user_id = $1
+		   AND p.deleted_at IS NULL`, userID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("registry: get professor by user: %w", err)
+	}
+	professors := []domain.Professor{professor}
+	if err := s.attachAvailabilities(ctx, professors); err != nil {
+		return nil, err
+	}
+	return &professors[0], nil
+}
+
 func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCreate) (*domain.Professor, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -919,12 +958,12 @@ func (s *Postgres) CreateProfessor(ctx context.Context, input domain.ProfessorCr
 	professorID := s.newID()
 	var professor domain.Professor
 	err = tx.QueryRow(ctx, `
-		INSERT INTO registry."professors" (id, organizational_unit_id, full_name, created_at, updated_at)
-		VALUES ($1, $2, $3, now(), now())
-		RETURNING id, organizational_unit_id, full_name, created_at, updated_at`,
-		professorID, input.OrganizationalUnitID, input.FullName,
+		INSERT INTO registry."professors" (id, organizational_unit_id, full_name, email, created_at, updated_at)
+		VALUES ($1, $2, $3, NULLIF($4::text, ''), now(), now())
+		RETURNING id, organizational_unit_id, full_name, COALESCE(email, ''), created_at, updated_at`,
+		professorID, input.OrganizationalUnitID, input.FullName, input.Email,
 	).Scan(
-		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName, &professor.Email,
 		&professor.CreatedAt, &professor.UpdatedAt,
 	)
 	if err != nil {
@@ -994,19 +1033,24 @@ func (s *Postgres) UpdateProfessor(ctx context.Context, id uuid.UUID, patch doma
 	if patch.FullName != nil {
 		fullName = *patch.FullName
 	}
+	var email any
+	if patch.Email != nil {
+		email = *patch.Email
+	}
 
 	var professor domain.Professor
 	err = tx.QueryRow(ctx, `
 		UPDATE registry."professors"
 		   SET organizational_unit_id = COALESCE($2::uuid, organizational_unit_id),
 		       full_name = COALESCE($3::text, full_name),
+		       email = COALESCE($4::text, email),
 		       updated_at = now()
 		 WHERE id = $1
 		   AND deleted_at IS NULL
-		 RETURNING id, organizational_unit_id, full_name, created_at, updated_at`,
-		id, organizationalUnitID, fullName,
+		 RETURNING id, organizational_unit_id, full_name, COALESCE(email, ''), created_at, updated_at`,
+		id, organizationalUnitID, fullName, email,
 	).Scan(
-		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName, &professor.Email,
 		&professor.CreatedAt, &professor.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1063,10 +1107,10 @@ func (s *Postgres) DeleteProfessor(ctx context.Context, id uuid.UUID) error {
 		   SET deleted_at = now(), updated_at = now()
 		 WHERE id = $1
 		   AND deleted_at IS NULL
-		 RETURNING id, organizational_unit_id, full_name, created_at, updated_at, deleted_at`,
+		 RETURNING id, organizational_unit_id, full_name, COALESCE(email, ''), created_at, updated_at, deleted_at`,
 		id,
 	).Scan(
-		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName, &professor.Email,
 		&professor.CreatedAt, &professor.UpdatedAt, &deletedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1090,6 +1134,59 @@ func (s *Postgres) DeleteProfessor(ctx context.Context, id uuid.UUID) error {
 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("registry: commit delete professor: %w", err)
+	}
+	return nil
+}
+
+// LinkProfessorUser grava o vínculo 1:1 em registry.professor_user. É
+// idempotente para o mesmo par; conflitos com outro usuário/docente retornam
+// ErrConflict.
+func (s *Postgres) LinkProfessorUser(ctx context.Context, professorID, userID uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("registry: begin link professor user: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var professorExists bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			  FROM registry."professors"
+			 WHERE id = $1
+			   AND deleted_at IS NULL
+		)`, professorID).Scan(&professorExists); err != nil {
+		return fmt.Errorf("registry: check professor for link: %w", err)
+	}
+	if !professorExists {
+		return domain.ErrNotFound
+	}
+
+	var insertedUserID uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO registry."professor_user" (professor_id, user_id, created_at, updated_at)
+		VALUES ($1, $2, now(), now())
+		ON CONFLICT (professor_id) DO NOTHING
+		RETURNING user_id`, professorID, userID).Scan(&insertedUserID)
+	switch {
+	case err == nil:
+	case errors.Is(err, pgx.ErrNoRows):
+		var existingUserID uuid.UUID
+		if err := tx.QueryRow(ctx, `
+			SELECT user_id
+			  FROM registry."professor_user"
+			 WHERE professor_id = $1`, professorID).Scan(&existingUserID); err != nil {
+			return fmt.Errorf("registry: read existing professor user link: %w", err)
+		}
+		if existingUserID != userID {
+			return fmt.Errorf("%w: professor já vinculado a outro usuário", domain.ErrConflict)
+		}
+	default:
+		return fmt.Errorf("registry: link professor user: %w", mapPGError(err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("registry: commit link professor user: %w", err)
 	}
 	return nil
 }
@@ -1726,7 +1823,7 @@ func scanOrganizationalUnit(row pgx.Row) (domain.OrganizationalUnit, error) {
 func scanProfessor(row pgx.Row) (domain.Professor, error) {
 	var professor domain.Professor
 	err := row.Scan(
-		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName, &professor.Email,
 		&professor.CreatedAt, &professor.UpdatedAt,
 	)
 	return professor, err

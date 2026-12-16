@@ -29,6 +29,12 @@ type fakeStore struct {
 	createdProfessor    domain.ProfessorCreate
 	professorPatch      domain.ProfessorPatch
 	deletedProfessorID  uuid.UUID
+	gotProfessorEmail   string
+	gotProfessorUserID  uuid.UUID
+	byUserProfessor     *domain.Professor
+	linkedProfessorID   uuid.UUID
+	linkedUserID        uuid.UUID
+	linkErr             error
 	createdTheme        domain.ThemeCreate
 	themePatch          domain.ThemePatch
 	createdCourse       domain.CourseCreate
@@ -92,7 +98,21 @@ func (f *fakeStore) CreateProfessor(_ context.Context, input domain.ProfessorCre
 	return &domain.Professor{
 		OrganizationalUnitID: input.OrganizationalUnitID,
 		FullName:             input.FullName,
+		Email:                input.Email,
 	}, nil
+}
+
+func (f *fakeStore) GetProfessorByEmail(_ context.Context, email string) (*domain.Professor, error) {
+	f.gotProfessorEmail = email
+	return &domain.Professor{Email: email}, nil
+}
+
+func (f *fakeStore) GetProfessorByUserID(_ context.Context, userID uuid.UUID) (*domain.Professor, error) {
+	f.gotProfessorUserID = userID
+	if f.byUserProfessor != nil {
+		return f.byUserProfessor, nil
+	}
+	return &domain.Professor{}, nil
 }
 
 func (f *fakeStore) UpdateProfessor(_ context.Context, _ uuid.UUID, patch domain.ProfessorPatch) (*domain.Professor, error) {
@@ -103,6 +123,12 @@ func (f *fakeStore) UpdateProfessor(_ context.Context, _ uuid.UUID, patch domain
 func (f *fakeStore) DeleteProfessor(_ context.Context, id uuid.UUID) error {
 	f.deletedProfessorID = id
 	return nil
+}
+
+func (f *fakeStore) LinkProfessorUser(_ context.Context, professorID, userID uuid.UUID) error {
+	f.linkedProfessorID = professorID
+	f.linkedUserID = userID
+	return f.linkErr
 }
 
 func (f *fakeStore) CreateTheme(_ context.Context, _ uuid.UUID, input domain.ThemeCreate) (*domain.Theme, error) {
@@ -505,11 +531,15 @@ func TestCreateProfessorValidation(t *testing.T) {
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
 		OrganizationalUnitID: unitID,
 		FullName:             " Ada ",
+		Email:                " Ada.Lovelace@UTFPR.EDU.BR ",
 	}); err != nil {
 		t.Fatalf("CreateProfessor() error = %v", err)
 	}
 	if store.createdProfessor.FullName != "Ada" {
 		t.Fatalf("full name = %q", store.createdProfessor.FullName)
+	}
+	if store.createdProfessor.Email != "ada.lovelace@utfpr.edu.br" {
+		t.Fatalf("email = %q", store.createdProfessor.Email)
 	}
 	if store.createdProfessor.OrganizationalUnitID != unitID {
 		t.Fatalf("organizational_unit_id = %s", store.createdProfessor.OrganizationalUnitID)
@@ -521,10 +551,40 @@ func TestCreateProfessorValidation(t *testing.T) {
 	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{OrganizationalUnitID: uuid.New()}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("missing name error = %v", err)
 	}
+	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
+		OrganizationalUnitID: unitID,
+		FullName:             "Ada",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("missing email error = %v", err)
+	}
+	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
+		OrganizationalUnitID: unitID,
+		FullName:             "Ada",
+		Email:                "nao-e-email",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("invalid email error = %v", err)
+	}
+	if _, err := service.CreateProfessor(context.Background(), domain.ProfessorCreate{
+		OrganizationalUnitID: unitID,
+		FullName:             "Ada",
+		Email:                "ada@gmail.com",
+	}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("non-institutional email error = %v", err)
+	}
+	if _, err := service.GetProfessorByEmail(context.Background(), " Ada@UTFPR.edu.br "); err != nil {
+		t.Fatalf("GetProfessorByEmail() error = %v", err)
+	}
+	if store.gotProfessorEmail != "ada@utfpr.edu.br" {
+		t.Fatalf("lookup email = %q", store.gotProfessorEmail)
+	}
+	if _, err := service.GetProfessorByEmail(context.Background(), " "); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("missing lookup email error = %v", err)
+	}
 }
 
 func TestUpdateProfessorValidation(t *testing.T) {
-	service := NewService(&fakeStore{})
+	store := &fakeStore{}
+	service := NewService(store)
 
 	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("empty patch error = %v", err)
@@ -536,6 +596,58 @@ func TestUpdateProfessorValidation(t *testing.T) {
 	nilUnit := uuid.Nil
 	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{OrganizationalUnitID: &nilUnit}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("nil unit error = %v", err)
+	}
+	email := " Ada@UTFPR.edu.br "
+	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{Email: &email}); err != nil {
+		t.Fatalf("UpdateProfessor(email) error = %v", err)
+	}
+	if store.professorPatch.Email == nil || *store.professorPatch.Email != "ada@utfpr.edu.br" {
+		t.Fatalf("email patch = %v", store.professorPatch.Email)
+	}
+	invalidEmail := "nao-e-email"
+	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{Email: &invalidEmail}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("invalid email error = %v", err)
+	}
+	blankEmail := "   "
+	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{Email: &blankEmail}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("blank email error = %v", err)
+	}
+}
+
+func TestLinkProfessorUserValidation(t *testing.T) {
+	store := &fakeStore{}
+	service := NewService(store)
+	professorID := uuid.New()
+	userID := uuid.New()
+
+	if err := service.LinkProfessorUser(context.Background(), professorID, userID); err != nil {
+		t.Fatalf("LinkProfessorUser() error = %v", err)
+	}
+	if store.linkedProfessorID != professorID || store.linkedUserID != userID {
+		t.Fatalf("link = %s/%s", store.linkedProfessorID, store.linkedUserID)
+	}
+	if err := service.LinkProfessorUser(context.Background(), uuid.Nil, userID); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil professor error = %v", err)
+	}
+	if err := service.LinkProfessorUser(context.Background(), professorID, uuid.Nil); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil user error = %v", err)
+	}
+}
+
+func TestGetProfessorByUserIDValidation(t *testing.T) {
+	store := &fakeStore{byUserProfessor: &domain.Professor{FullName: "Docente"}}
+	service := NewService(store)
+	userID := uuid.New()
+
+	got, err := service.GetProfessorByUserID(context.Background(), userID)
+	if err != nil {
+		t.Fatalf("GetProfessorByUserID() error = %v", err)
+	}
+	if got == nil || got.FullName != "Docente" || store.gotProfessorUserID != userID {
+		t.Fatalf("professor = %+v, userID = %s", got, store.gotProfessorUserID)
+	}
+	if _, err := service.GetProfessorByUserID(context.Background(), uuid.Nil); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil user error = %v", err)
 	}
 }
 

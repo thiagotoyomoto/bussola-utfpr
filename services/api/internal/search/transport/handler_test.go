@@ -1281,3 +1281,25 @@ func TestGraphIncludesFilterNodesAndLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchFiltersByProfessorID(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Items: []domain.Professor{}, Total: 0}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	rec := doGet(t, mux, "/search/v1/list?professor.id="+testProfessor.String())
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200 (corpo: %s)", rec.Code, rec.Body.String())
+	}
+	if graph.filters.ProfessorID == nil || *graph.filters.ProfessorID != testProfessor {
+		t.Fatalf("filters.ProfessorID = %v, esperado %s", graph.filters.ProfessorID, testProfessor)
+	}
+
+	rec = doGet(t, mux, "/search/v1/list?professor.id=nao-e-uuid")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("professor.id inválido status = %d, esperado 400", rec.Code)
+	}
+	rec = doGet(t, mux, "/search/v1/list?professor.id="+testProfessor.String()+"&professor.id="+testProfessor2.String())
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("professor.id repetido status = %d, esperado 400", rec.Code)
+	}
+}

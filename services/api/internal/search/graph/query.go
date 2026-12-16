@@ -492,6 +492,10 @@ func filterBlocks(graph string, filters domain.Filters, terms []uuid.UUID) []str
 		blocks = append(blocks, "VALUES ?professor { }")
 	}
 
+	if filters.ProfessorID != nil {
+		blocks = append(blocks, professorIDBlock(*filters.ProfessorID))
+	}
+
 	if strings.TrimSpace(filters.ProfessorName) != "" {
 		blocks = append(blocks, professorNameBlock(filters.ProfessorName))
 	}
@@ -685,6 +689,11 @@ func availabilityRankBlock(graph string, terms []uuid.UUID) string {
 		"BIND(COALESCE(?availabilityRankRaw, -1) AS ?availabilityRank)",
 	}
 	return strings.Join(lines, "\n")
+}
+
+// professorIDBlock restringe a busca a um único docente (UUID canônico).
+func professorIDBlock(id uuid.UUID) string {
+	return "VALUES ?professor { <" + entityIRI(entityProfessor, id) + "> }"
 }
 
 // professorNameBlock filtra pelo nome do docente sem BM25: full text básico

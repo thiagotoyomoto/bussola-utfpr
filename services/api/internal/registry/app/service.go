@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"net/mail"
 	"strings"
 	"time"
 	"unicode"
@@ -16,6 +17,7 @@ import (
 
 const (
 	maxNameLength                       = 255
+	maxEmailLength                      = 255
 	maxAcronymLength                    = 60
 	maxOrganizationalUnitTypeNameLength = 120
 
@@ -283,6 +285,21 @@ func (s *Service) GetProfessor(ctx context.Context, id uuid.UUID) (*domain.Profe
 	return s.store.GetProfessor(ctx, id)
 }
 
+func (s *Service) GetProfessorByEmail(ctx context.Context, email string) (*domain.Professor, error) {
+	normalized, err := normalizeProfessorEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	return s.store.GetProfessorByEmail(ctx, normalized)
+}
+
+func (s *Service) GetProfessorByUserID(ctx context.Context, userID uuid.UUID) (*domain.Professor, error) {
+	if userID == uuid.Nil {
+		return nil, fmt.Errorf("%w: user_id inválido", domain.ErrInvalidInput)
+	}
+	return s.store.GetProfessorByUserID(ctx, userID)
+}
+
 func (s *Service) CreateProfessor(ctx context.Context, input domain.ProfessorCreate) (*domain.Professor, error) {
 	if input.OrganizationalUnitID == uuid.Nil {
 		return nil, fmt.Errorf("%w: organizational_unit_id é obrigatório", domain.ErrInvalidInput)
@@ -291,7 +308,12 @@ func (s *Service) CreateProfessor(ctx context.Context, input domain.ProfessorCre
 	if fullName == "" {
 		return nil, fmt.Errorf("%w: full_name é obrigatório", domain.ErrInvalidInput)
 	}
+	email, err := normalizeProfessorEmail(input.Email)
+	if err != nil {
+		return nil, err
+	}
 	input.FullName = fullName
+	input.Email = email
 	return s.store.CreateProfessor(ctx, input)
 }
 
@@ -299,7 +321,7 @@ func (s *Service) UpdateProfessor(ctx context.Context, id uuid.UUID, patch domai
 	if id == uuid.Nil {
 		return nil, fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)
 	}
-	if patch.OrganizationalUnitID == nil && patch.FullName == nil && patch.Availability == nil {
+	if patch.OrganizationalUnitID == nil && patch.FullName == nil && patch.Email == nil && patch.Availability == nil {
 		return nil, fmt.Errorf("%w: informe ao menos um campo para atualizar", domain.ErrInvalidInput)
 	}
 	if patch.OrganizationalUnitID != nil && *patch.OrganizationalUnitID == uuid.Nil {
@@ -312,10 +334,39 @@ func (s *Service) UpdateProfessor(ctx context.Context, id uuid.UUID, patch domai
 		}
 		patch.FullName = &fullName
 	}
+	if patch.Email != nil {
+		email, err := normalizeProfessorEmail(*patch.Email)
+		if err != nil {
+			return nil, err
+		}
+		patch.Email = &email
+	}
 	if err := validateAvailability(patch.Availability); err != nil {
 		return nil, err
 	}
 	return s.store.UpdateProfessor(ctx, id, patch)
+}
+
+func normalizeProfessorEmail(raw string) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	if email == "" {
+		return "", fmt.Errorf("%w: email institucional é obrigatório", domain.ErrInvalidInput)
+	}
+	if utf8.RuneCountInString(email) > maxEmailLength {
+		return "", fmt.Errorf("%w: email deve ter no máximo %d caracteres", domain.ErrInvalidInput, maxEmailLength)
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Name != "" || addr.Address != email {
+		return "", fmt.Errorf("%w: email institucional inválido", domain.ErrInvalidInput)
+	}
+	local, domainPart, found := strings.Cut(email, "@")
+	if !found || local == "" || domainPart == "" || !strings.Contains(domainPart, ".") {
+		return "", fmt.Errorf("%w: email institucional inválido", domain.ErrInvalidInput)
+	}
+	if domainPart != "utfpr.edu.br" && !strings.HasSuffix(domainPart, ".utfpr.edu.br") {
+		return "", fmt.Errorf("%w: email institucional deve pertencer a utfpr.edu.br", domain.ErrInvalidInput)
+	}
+	return email, nil
 }
 
 func (s *Service) DeleteProfessor(ctx context.Context, id uuid.UUID) error {
@@ -323,6 +374,16 @@ func (s *Service) DeleteProfessor(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)
 	}
 	return s.store.DeleteProfessor(ctx, id)
+}
+
+func (s *Service) LinkProfessorUser(ctx context.Context, professorID, userID uuid.UUID) error {
+	if professorID == uuid.Nil {
+		return fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)
+	}
+	if userID == uuid.Nil {
+		return fmt.Errorf("%w: user_id inválido", domain.ErrInvalidInput)
+	}
+	return s.store.LinkProfessorUser(ctx, professorID, userID)
 }
 
 func (s *Service) ListThemes(ctx context.Context, professorID uuid.UUID) ([]domain.Theme, error) {

@@ -54,6 +54,7 @@ type SearchInput struct {
 	PublicationYearMin  string
 	PublicationYearMax  string
 	ProfessorName       string
+	ProfessorID         string
 	ThemeName           string
 	ThemeCountMin       string
 	ThemeCountMax       string
@@ -388,6 +389,14 @@ func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) 
 		return domain.Filters{}, domain.Page{}, err
 	}
 	filters.ProfessorName = professorName
+
+	if raw := strings.TrimSpace(input.ProfessorID); raw != "" {
+		id, err := parseUUID("professor.id", raw)
+		if err != nil {
+			return domain.Filters{}, domain.Page{}, err
+		}
+		filters.ProfessorID = &id
+	}
 
 	themeName, err := parseTextFilter("theme.name", input.ThemeName, maxThemeNameLength)
 	if err != nil {

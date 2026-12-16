@@ -2,7 +2,7 @@ import type { PageId } from './types'
 
 export const PAGE_PATHS: Record<PageId, string> = {
   sobre: '/',
-  docentes: '/docentes',
+  docentes: '/docente/perfil',
   candidatura: '/candidatura',
   grafo: '/grafo',
   'encontrar-orientacao': '/grafo',

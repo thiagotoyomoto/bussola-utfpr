@@ -65,7 +65,8 @@ As tabelas do módulo vivem no schema próprio `registry` (`registry.organizatio
 `registry.organizational_unit`, `registry.organizational_unit_type`,
 `registry.academic_term`, `registry.professors`,
 `registry.professor_tcc_availability`, `registry.professor_tcc_themes`,
-`registry.course`, `registry.knowledge_area`, `registry.outbox`), sem FKs para fora do schema —
+`registry.professor_user`, `registry.course`, `registry.knowledge_area`,
+`registry.outbox`), sem FKs para fora do schema —
 todas as FKs internas apontam para `registry.*`. Isso permite extrair o módulo
 para um microsserviço próprio.
 
@@ -134,6 +135,8 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `POST` | `/registry/v1/professor` | Cria um professor |
 | `PATCH` | `/registry/v1/professor/{professor_id}` | Atualiza um professor |
 | `DELETE` | `/registry/v1/professor/{professor_id}` | Remove um professor (soft delete) |
+| `GET` | `/registry/v1/professor/by-user` | Busca o professor vinculado ao usuário autenticado (`professor_user`; 404 sem vínculo) |
+| `POST` | `/registry/v1/professor/{professor_id}/user` | Vincula um usuário do auth ao professor (`professor_user`) |
 | `GET` | `/registry/v1/professor/{professor_id}/theme` | Lista temas do professor |
 | `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
 | `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
@@ -376,21 +379,50 @@ usam o formato `AAAA-MM-DD` e `ends_on` deve ser posterior a `starts_on`.
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | `GET` | `/registry/v1/professor` | Lista professores |
+| `GET` | `/registry/v1/professor/by-email?email=` | Busca professor ativo pelo e-mail institucional (contrato `ProfessorLookup`) |
+| `GET` | `/registry/v1/professor/by-user` | Autenticado (cookie/Bearer): busca o professor vinculado ao usuário atual |
 | `GET` | `/registry/v1/professor/{professor_id}` | Busca um professor |
 | `POST` | `/registry/v1/professor` | Cria um professor |
 | `PATCH` | `/registry/v1/professor/{professor_id}` | Atualiza um professor |
 | `DELETE` | `/registry/v1/professor/{professor_id}` | Remove um professor (soft delete) |
+| `GET` | `/registry/v1/professor/by-user` | Busca o professor vinculado ao usuário autenticado (`professor_user`; 404 sem vínculo) |
+| `POST` | `/registry/v1/professor/{professor_id}/user` | Vincula um usuário do auth ao professor (`professor_user`) |
 
 Exemplo de criação:
 
 ```json
 {
   "organizational_unit_id": "0190f3a4-7b2c-7d1e-8f00-112233445569",
-  "full_name": "Nome Completo"
+  "full_name": "Nome Completo",
+  "email": "docente@utfpr.edu.br"
 }
 ```
 
-A requisição e a resposta usam `organizational_unit_id`.
+A requisição e a resposta usam `organizational_unit_id`. `email` é obrigatório
+na criação e no `PATCH` quando informado: é normalizado com `trim` e
+minúsculas, validado como e-mail institucional (`utfpr.edu.br` ou subdomínio)
+e único entre docentes ativos (`lower(btrim(email))`). `PATCH` sem `email`
+mantém o valor atual; `email` vazio é rejeitado (`400`).
+
+`GET /registry/v1/professor/by-email?email=docente@utfpr.edu.br` responde
+`200` com o docente (mesmo contrato de resposta de `GET /professor/{id}`),
+`400` para e-mail ausente/inválido ou `404` quando não há docente ativo com o
+e-mail. O auth usa essa rota via contrato compartilhado `ProfessorLookup`
+(`internal/contracts`) ao autenticar usuários com role `professor`.
+
+`GET /registry/v1/professor/by-user` exige autenticação (cookie de sessão ou
+Bearer, middleware do auth aplicado pelo `cmd/api`). O `user_id` vem do usuário
+autenticado no contexto, nunca de query/path; sem vínculo ativo em
+`registry.professor_user` responde `404`; com vínculo retorna o docente no
+mesmo formato de `GET /professor/{id}`.
+
+`POST /registry/v1/professor/{professor_id}/user` recebe `{"user_id":"UUID"}`
+e grava o vínculo 1:1 em `registry.professor_user` (`professor_id` PK/FK para
+`registry.professors`, `user_id` único, `created_at`, `updated_at`; sem FK para
+`auth.users`). É idempotente para o mesmo par; professor inexistente/removido →
+`404`; professor ou usuário já vinculado a outro registro → `409`; sucesso →
+`204`. O vínculo é criado pelo auth via `contracts.ProfessorUserLinker`, mas
+persistido e validado inteiramente no registry.
 `POST /registry/v1/professor` cria o professor e, na mesma transação, grava um
 pedido `identity` no `registry.outbox` (`aggregate_type
 lattes_identity_request`, `type LattesIdentityRequested`) com `professor_id`,

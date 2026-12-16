@@ -30,9 +30,12 @@ type Store interface {
 
 	ListProfessors(ctx context.Context) ([]Professor, error)
 	GetProfessor(ctx context.Context, id uuid.UUID) (*Professor, error)
+	GetProfessorByEmail(ctx context.Context, email string) (*Professor, error)
+	GetProfessorByUserID(ctx context.Context, userID uuid.UUID) (*Professor, error)
 	CreateProfessor(ctx context.Context, input ProfessorCreate) (*Professor, error)
 	UpdateProfessor(ctx context.Context, id uuid.UUID, patch ProfessorPatch) (*Professor, error)
 	DeleteProfessor(ctx context.Context, id uuid.UUID) error
+	LinkProfessorUser(ctx context.Context, professorID, userID uuid.UUID) error
 
 	ListThemes(ctx context.Context, professorID uuid.UUID) ([]Theme, error)
 	GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*Theme, error)

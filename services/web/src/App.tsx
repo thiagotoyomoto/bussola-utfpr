@@ -27,7 +27,7 @@ import './App.css'
 
 const pageTitles: Record<string, string> = {
   '/': 'Quem somos?',
-  '/docentes': 'Painel docente',
+  '/docente/perfil': 'Painel docente',
   '/candidatura': 'Candidatura para orientação',
   '/grafo': 'Grafo de conhecimento',
   '/perfil-docente': 'Perfil docente',
@@ -164,13 +164,14 @@ function AppRoutes({
       />
       <Route path="/login" element={<Login onLogin={onLogin} />} />
       <Route
-        path="/docentes"
+        path="/docente/perfil"
         element={
           <ProtectedPage page="docentes" profile={profile} onSignIn={goToLogin}>
             <PainelDocente onNavigate={goTo} />
           </ProtectedPage>
         }
       />
+      <Route path="/docentes" element={<Navigate to="/docente/perfil" replace />} />
       <Route
         path="/candidatura"
         element={

@@ -64,6 +64,29 @@ O e-mail é normalizado com `lower(trim(email))`; a política `@utfpr.edu.br`
 (e subdomínios) continua valendo. Contas locais são criadas por administrador e
 consideradas verificadas.
 
+### Vínculo com o docente (`ProfessorLookup` / `ProfessorUserLinker`)
+
+Usuários com role `professor` (inclusive via `tcc-professor`) têm o e-mail
+institucional consultado no registry a cada login OIDC ou por senha. O auth
+**não acessa as tabelas do registry** e não guarda o vínculo: usa as interfaces
+`contracts.ProfessorLookup` e `contracts.ProfessorUserLinker`
+(`internal/contracts`), implementadas pelo cliente HTTP `ProfessorHTTPClient`.
+
+1. `GET /registry/v1/professor/by-email?email=...` localiza o docente ativo;
+2. `POST /registry/v1/professor/{professor_id}/user` com
+   `{"user_id":"..."}` grava o vínculo em `registry.professor_user`
+   (propriedade do registry; `user_id` é UUID opaco sem FK cross-schema).
+
+- `404` (`contracts.ErrProfessorNotFound`) na busca não bloqueia o login: o
+  usuário continua sem vínculo.
+- Conflito de vínculo (`409` → `contracts.ErrProfessorUserConflict`) ou outras
+  falhas abortam o login sem criar sessão.
+- Apenas e-mails de `utfpr.edu.br`/subdomínios fazem a busca; contas padrão de
+  desenvolvimento (`@bussolautfpr.com.br`) são ignoradas.
+
+A URL interna do registry é configurável por `REGISTRY_API_URL`; vazio usa
+`http://127.0.0.1:<HTTP_PORT>`.
+
 ### API Keys administrativas
 
 As keys são destinadas a usuários de e-mail/senha, que por convenção de uso são
@@ -261,6 +284,13 @@ Exemplo de saída:
   3 | g     | 00000000-0000-0000-0000-000000000002 | student        |    |    |    |
 ```
 
+### Middleware `Authenticate` / `RequireRole`
+
+`auth.Module.Authenticate()` expõe o middleware de autenticação (Bearer antes do
+cookie) para rotas de outros módulos; além do usuário do domínio do auth, ele
+propaga `contracts.AuthenticatedUser` no contexto (usado pelo registry em
+`GET /registry/v1/professor/by-user`).
+
 ### Middleware `RequireRole`
 
 `transport.RequireRole(role)` compõe o `authenticate` existente (Bearer antes
@@ -379,6 +409,7 @@ O `pgxstore` mantém um goroutine de limpeza de sessões expiradas (5 min);
 | `AUTH_PASSWORD_ARGON2_TIME` | `3` (iterações) |
 | `AUTH_PASSWORD_ARGON2_THREADS` | `4` (paralelismo) |
 | `AUTH_ADMIN_EMAILS` | vazio (lista separada por vírgula) |
+| `REGISTRY_API_URL` | vazio (usa `http://127.0.0.1:<HTTP_PORT>`; URL interna da API do registry para o `ProfessorLookup`) |
 | `DEFAULT_USERS_CREATION_ENABLED` | `false` |
 
 Observações:

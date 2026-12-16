@@ -4,6 +4,7 @@ import './AddTeachersDialog.css'
 import { ApiError, fetchJson } from '../lib/api'
 import type { OrganizationalUnit, RegistryProfessor } from '../lib/types'
 import {
+  isValidTeacherEmail,
   parseTeacherFile,
   resolveTeacherRows,
   type ImportedTeacherRow,
@@ -110,8 +111,10 @@ export function AddTeachersDialog({
   const [unitId, setUnitId] = useState('')
 
   const [singleName, setSingleName] = useState('')
+  const [singleEmail, setSingleEmail] = useState('')
   const [singleLattes, setSingleLattes] = useState('')
   const [singleNameError, setSingleNameError] = useState(false)
+  const [singleEmailError, setSingleEmailError] = useState(false)
   const [singleError, setSingleError] = useState<string | null>(null)
   const [singleSaving, setSingleSaving] = useState(false)
 
@@ -133,8 +136,10 @@ export function AddTeachersDialog({
     setActiveTab('single')
     setUnitId('')
     setSingleName('')
+    setSingleEmail('')
     setSingleLattes('')
     setSingleNameError(false)
+    setSingleEmailError(false)
     setSingleError(null)
     setSingleSaving(false)
     setBatchFileName('')
@@ -169,6 +174,14 @@ export function AddTeachersDialog({
       return
     }
     setSingleNameError(false)
+    const email = singleEmail.trim()
+    if (!email || !isValidTeacherEmail(email)) {
+      setSingleEmailError(true)
+      setSingleError(null)
+      document.getElementById('add-teacher-email')?.focus()
+      return
+    }
+    setSingleEmailError(false)
     if (singleLattes.trim()) {
       setSingleError(
         'O cadastro de URL do Lattes ainda não está disponível na API. O docente não foi cadastrado para evitar perder esse dado.',
@@ -188,6 +201,7 @@ export function AddTeachersDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           full_name: fullName,
+          email,
           organizational_unit_id: selectedUnitId,
         }),
       })
@@ -272,6 +286,7 @@ export function AddTeachersDialog({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             full_name: row.fullName.trim(),
+            email: row.email?.trim() ?? '',
             organizational_unit_id: row.unitId,
           }),
         })
@@ -379,6 +394,37 @@ export function AddTeachersDialog({
               </div>
 
               <div className="add-teachers-field">
+                <label htmlFor="add-teacher-email">
+                  E-mail institucional <span aria-hidden="true">*</span>
+                </label>
+                <Input
+                  autoComplete="email"
+                  id="add-teacher-email"
+                  name="email"
+                  type="email"
+                  required
+                  className="add-teachers-input"
+                  aria-invalid={singleEmailError}
+                  aria-describedby={singleEmailError ? 'add-teacher-email-error' : undefined}
+                  value={singleEmail}
+                  onChange={(event) => {
+                    setSingleEmail(event.target.value)
+                    if (isValidTeacherEmail(event.target.value)) {
+                      setSingleEmailError(false)
+                    }
+                    setSingleError(null)
+                  }}
+                  placeholder="docente@utfpr.edu.br"
+                  disabled={singleSaving}
+                />
+                {singleEmailError && (
+                  <p className="add-teachers-error" id="add-teacher-email-error" role="alert">
+                    Informe um e-mail institucional válido (domínio utfpr.edu.br).
+                  </p>
+                )}
+              </div>
+
+              <div className="add-teachers-field">
                 <label htmlFor="add-teacher-lattes">URL do Lattes (opcional)</label>
                 <Input
                   autoComplete="url"
@@ -418,7 +464,8 @@ export function AddTeachersDialog({
                     unitsLoading ||
                     !selectedUnitId ||
                     Boolean(unitsError) ||
-                    singleName.trim() === ''
+                    singleName.trim() === '' ||
+                    singleEmail.trim() === ''
                   }
                 >
                   {singleSaving ? (
@@ -476,7 +523,8 @@ export function AddTeachersDialog({
                   </span>
                 </div>
                 <p className="add-teachers-hint">
-                  A primeira linha deve conter a coluna <code>nome</code> (ou <code>full_name</code>).
+                  A primeira linha deve conter as colunas <code>nome</code> (ou <code>full_name</code>)
+                  e <code>email</code> (e-mail institucional, obrigatório).
                 </p>
               </div>
 
@@ -515,6 +563,7 @@ export function AddTeachersDialog({
                       <tr>
                         <th scope="col">Linha</th>
                         <th scope="col">Nome completo</th>
+                        <th scope="col">E-mail</th>
                         <th scope="col">Situação</th>
                       </tr>
                     </thead>
@@ -536,6 +585,7 @@ export function AddTeachersDialog({
                           <tr key={row.line}>
                             <td>{row.line}</td>
                             <td>{row.fullName || '—'}</td>
+                            <td>{row.email || '—'}</td>
                             <td><span className={statusClass}>{statusText}</span></td>
                           </tr>
                         )

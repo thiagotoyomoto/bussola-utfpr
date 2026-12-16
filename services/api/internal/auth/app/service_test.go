@@ -11,6 +11,7 @@ import (
 
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
+	"br.edu.utfpr.bussola/api/internal/contracts"
 )
 
 type stubProvider struct {
@@ -202,6 +203,8 @@ func newTestService(
 		stubIDs{id: testUserID},
 		func() time.Time { return now },
 		firstAuthorizer(authorizers),
+		nil,
+		nil,
 	)
 }
 
@@ -373,6 +376,8 @@ func newPasswordService(
 		stubIDs{id: testUserID},
 		time.Now,
 		firstAuthorizer(authorizers),
+		nil,
+		nil,
 	)
 }
 
@@ -748,5 +753,214 @@ func validCompleteInput() CompleteInput {
 			Nonce:        "nonce-1",
 			PKCEVerifier: "verifier-1",
 		},
+	}
+}
+
+type stubProfessorLookup struct {
+	professor *contracts.Professor
+	err       error
+	calls     int
+	lastEmail string
+}
+
+func (s *stubProfessorLookup) FindProfessorByEmail(_ context.Context, email string) (*contracts.Professor, error) {
+	s.calls++
+	s.lastEmail = email
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.professor, nil
+}
+
+type stubProfessorUserLinker struct {
+	calls       int
+	professorID uuid.UUID
+	userID      uuid.UUID
+	err         error
+}
+
+func (s *stubProfessorUserLinker) LinkProfessorUser(_ context.Context, professorID, userID uuid.UUID) error {
+	s.calls++
+	s.professorID = professorID
+	s.userID = userID
+	return s.err
+}
+
+func TestCompleteProfessorLoginLinksProfessorByEmail(t *testing.T) {
+	professorID := uuid.MustParse("00000000-0000-0000-0000-0000000000f1")
+	provider := &stubProvider{name: "google", identity: domain.Identity{
+		ProviderUserID: "sub-1",
+		Email:          "docente@professor.utfpr.edu.br",
+		EmailVerified:  true,
+		Name:           "Docente",
+	}}
+	users := &stubUsers{}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	lookup := &stubProfessorLookup{professor: &contracts.Professor{
+		ID:    professorID,
+		Email: "docente@professor.utfpr.edu.br",
+	}}
+	linker := &stubProfessorUserLinker{}
+	svc := newTestService(provider, users, sessions, &stubPolicy{}, &stubTokens{}, time.Now(), authorizer)
+	svc.professors = lookup
+	svc.professorLinks = linker
+
+	if _, err := svc.Complete(context.Background(), validCompleteInput()); err != nil {
+		t.Fatalf("Complete() error = %v", err)
+	}
+	if lookup.calls != 1 || lookup.lastEmail != "docente@professor.utfpr.edu.br" {
+		t.Fatalf("lookup calls/email = %d/%q", lookup.calls, lookup.lastEmail)
+	}
+	if linker.calls != 1 || linker.professorID != professorID || linker.userID != testUserID {
+		t.Fatalf("LinkProfessorUser = %d/%s/%s", linker.calls, linker.professorID, linker.userID)
+	}
+	if !sessions.loginCalled {
+		t.Fatal("session must be created after linking")
+	}
+}
+
+func TestLoginWithPasswordProfessorLinksProfessorByEmail(t *testing.T) {
+	professorID := uuid.MustParse("00000000-0000-0000-0000-0000000000f2")
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "docente@professor.utfpr.edu.br", Name: "Docente"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	lookup := &stubProfessorLookup{professor: &contracts.Professor{
+		ID:    professorID,
+		Email: "docente@professor.utfpr.edu.br",
+	}}
+	linker := &stubProfessorUserLinker{}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+	svc.professors = lookup
+	svc.professorLinks = linker
+
+	if _, err := svc.LoginWithPassword(context.Background(), "docente@professor.utfpr.edu.br", "senha-correta"); err != nil {
+		t.Fatalf("LoginWithPassword() error = %v", err)
+	}
+	if lookup.calls != 1 || lookup.lastEmail != "docente@professor.utfpr.edu.br" {
+		t.Fatalf("lookup calls/email = %d/%q", lookup.calls, lookup.lastEmail)
+	}
+	if linker.calls != 1 || linker.professorID != professorID || linker.userID != testUserID {
+		t.Fatalf("LinkProfessorUser = %d/%s/%s", linker.calls, linker.professorID, linker.userID)
+	}
+}
+
+func TestStudentLoginDoesNotLookupProfessor(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "aluno@alunos.utfpr.edu.br", Name: "Aluno"},
+		passwordHash: "encoded-hash",
+	}
+	authorizer := newFakeAuthorizer()
+	lookup := &stubProfessorLookup{professor: &contracts.Professor{ID: uuid.New()}}
+	linker := &stubProfessorUserLinker{}
+	svc := newPasswordService(users, &stubSessions{}, &stubPolicy{}, &stubHasher{}, authorizer)
+	svc.professors = lookup
+	svc.professorLinks = linker
+
+	if _, err := svc.LoginWithPassword(context.Background(), "aluno@alunos.utfpr.edu.br", "senha-correta"); err != nil {
+		t.Fatalf("LoginWithPassword() error = %v", err)
+	}
+	if lookup.calls != 0 {
+		t.Fatalf("lookup calls = %d; esperava 0 para student", lookup.calls)
+	}
+	if linker.calls != 0 {
+		t.Fatalf("LinkProfessorUser calls = %d; esperava 0", linker.calls)
+	}
+}
+
+func TestProfessorLoginContinuesWhenProfessorNotFound(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "docente@utfpr.edu.br", Name: "Docente"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	lookup := &stubProfessorLookup{err: contracts.ErrProfessorNotFound}
+	linker := &stubProfessorUserLinker{}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+	svc.professors = lookup
+	svc.professorLinks = linker
+
+	if _, err := svc.LoginWithPassword(context.Background(), "docente@utfpr.edu.br", "senha-correta"); err != nil {
+		t.Fatalf("LoginWithPassword() error = %v", err)
+	}
+	if lookup.calls != 1 {
+		t.Fatalf("lookup calls = %d; esperava 1", lookup.calls)
+	}
+	if linker.calls != 0 {
+		t.Fatalf("LinkProfessorUser calls = %d; esperava 0", linker.calls)
+	}
+	if !sessions.loginCalled {
+		t.Fatal("login deve continuar quando o docente não é encontrado")
+	}
+}
+
+func TestProfessorLookupSkipsNonInstitutionalEmail(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "professor@bussolautfpr.com.br", Name: "Professor"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	if err := authorizer.Grant(context.Background(), testUserID.String(), rbac.RoleProfessor); err != nil {
+		t.Fatalf("Grant professor: %v", err)
+	}
+	lookup := &stubProfessorLookup{professor: &contracts.Professor{ID: uuid.New()}}
+	linker := &stubProfessorUserLinker{}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+	svc.professors = lookup
+	svc.professorLinks = linker
+
+	if _, err := svc.LoginWithPassword(context.Background(), "professor@bussolautfpr.com.br", "senha-correta"); err != nil {
+		t.Fatalf("LoginWithPassword() error = %v", err)
+	}
+	if lookup.calls != 0 || linker.calls != 0 {
+		t.Fatalf("lookup/linker calls = %d/%d; esperava 0/0 fora de utfpr.edu.br", lookup.calls, linker.calls)
+	}
+	if !sessions.loginCalled {
+		t.Fatal("login deve continuar para e-mail fora do domínio institucional")
+	}
+}
+
+func TestProfessorLookupErrorAbortsLogin(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "docente@utfpr.edu.br", Name: "Docente"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	lookup := &stubProfessorLookup{err: errors.New("registry indisponível")}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+	svc.professors = lookup
+
+	if _, err := svc.LoginWithPassword(context.Background(), "docente@utfpr.edu.br", "senha-correta"); err == nil {
+		t.Fatal("login deveria falhar quando a busca no registry falha")
+	}
+	if sessions.loginCalled {
+		t.Fatal("sessão não deve ser criada quando a busca no registry falha")
+	}
+}
+
+func TestProfessorLinkErrorAbortsLogin(t *testing.T) {
+	users := &stubUsers{
+		emailUser:    &domain.User{ID: testUserID, Email: "docente@utfpr.edu.br", Name: "Docente"},
+		passwordHash: "encoded-hash",
+	}
+	sessions := &stubSessions{}
+	authorizer := newFakeAuthorizer()
+	lookup := &stubProfessorLookup{professor: &contracts.Professor{ID: uuid.New()}}
+	linker := &stubProfessorUserLinker{err: contracts.ErrProfessorUserConflict}
+	svc := newPasswordService(users, sessions, &stubPolicy{}, &stubHasher{}, authorizer)
+	svc.professors = lookup
+	svc.professorLinks = linker
+
+	if _, err := svc.LoginWithPassword(context.Background(), "docente@utfpr.edu.br", "senha-correta"); err == nil {
+		t.Fatal("login deveria falhar quando o vínculo no registry falha")
+	}
+	if sessions.loginCalled {
+		t.Fatal("sessão não deve ser criada quando o vínculo não pode ser salvo")
 	}
 }

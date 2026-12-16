@@ -8,20 +8,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"br.edu.utfpr.bussola/api/internal/auth/domain"
 	"br.edu.utfpr.bussola/api/internal/auth/rbac"
+	"br.edu.utfpr.bussola/api/internal/contracts"
 )
 
 type Service struct {
-	users      domain.UserRepository
-	sessions   domain.SessionManager
-	hasher     domain.PasswordHasher
-	providers  domain.ProviderRegistry
-	policy     domain.EmailPolicy
-	tokens     domain.TokenGenerator
-	ids        domain.IDGenerator
-	now        func() time.Time
-	authorizer rbac.Authorizer
+	users          domain.UserRepository
+	sessions       domain.SessionManager
+	hasher         domain.PasswordHasher
+	providers      domain.ProviderRegistry
+	policy         domain.EmailPolicy
+	tokens         domain.TokenGenerator
+	ids            domain.IDGenerator
+	now            func() time.Time
+	authorizer     rbac.Authorizer
+	professors     contracts.ProfessorLookup
+	professorLinks contracts.ProfessorUserLinker
 }
 
 type BeginResult struct {
@@ -50,20 +55,24 @@ func NewService(
 	ids domain.IDGenerator,
 	now func() time.Time,
 	authorizer rbac.Authorizer,
+	professors contracts.ProfessorLookup,
+	professorLinks contracts.ProfessorUserLinker,
 ) *Service {
 	if now == nil {
 		now = time.Now
 	}
 	return &Service{
-		users:      users,
-		sessions:   sessions,
-		hasher:     hasher,
-		providers:  providers,
-		policy:     policy,
-		tokens:     tokens,
-		ids:        ids,
-		now:        now,
-		authorizer: authorizer,
+		users:          users,
+		sessions:       sessions,
+		hasher:         hasher,
+		providers:      providers,
+		policy:         policy,
+		tokens:         tokens,
+		ids:            ids,
+		now:            now,
+		authorizer:     authorizer,
+		professors:     professors,
+		professorLinks: professorLinks,
 	}
 }
 
@@ -144,7 +153,11 @@ func (s *Service) Complete(ctx context.Context, in CompleteInput) (CompleteResul
 		return CompleteResult{}, err
 	}
 
-	if err := s.ensureBaseRoleIfMissing(ctx, user); err != nil {
+	roles, err := s.ensureBaseRoleIfMissing(ctx, user)
+	if err != nil {
+		return CompleteResult{}, err
+	}
+	if err := s.linkProfessorIfApplicable(ctx, user, roles); err != nil {
 		return CompleteResult{}, err
 	}
 
@@ -189,7 +202,11 @@ func (s *Service) LoginWithPassword(ctx context.Context, email, password string)
 		return domain.User{}, domain.ErrInvalidCredentials
 	}
 
-	if err := s.ensureBaseRoleIfMissing(ctx, *user); err != nil {
+	roles, err := s.ensureBaseRoleIfMissing(ctx, *user)
+	if err != nil {
+		return domain.User{}, err
+	}
+	if err := s.linkProfessorIfApplicable(ctx, *user, roles); err != nil {
 		return domain.User{}, err
 	}
 
@@ -200,25 +217,68 @@ func (s *Service) LoginWithPassword(ctx context.Context, email, password string)
 	return *user, nil
 }
 
-func (s *Service) ensureBaseRoleIfMissing(ctx context.Context, user domain.User) error {
+func (s *Service) ensureBaseRoleIfMissing(ctx context.Context, user domain.User) ([]string, error) {
 	if s.authorizer == nil {
-		return nil
+		return nil, nil
 	}
 	roles, err := s.authorizer.RolesFor(ctx, user.ID.String())
 	if err != nil {
-		return fmt.Errorf("auth: list roles: %w", err)
+		return nil, fmt.Errorf("auth: list roles: %w", err)
 	}
 	if len(roles) > 0 {
-		return nil
+		return roles, nil
 	}
 	baseRole, err := rbac.BaseRoleForEmail(user.Email)
 	if err != nil {
-		return fmt.Errorf("auth: resolve base role: %w", err)
+		return nil, fmt.Errorf("auth: resolve base role: %w", err)
 	}
 	if err := s.authorizer.Grant(ctx, user.ID.String(), baseRole); err != nil {
-		return fmt.Errorf("auth: grant base role: %w", err)
+		return nil, fmt.Errorf("auth: grant base role: %w", err)
+	}
+	return append(roles, baseRole), nil
+}
+
+// linkProfessorIfApplicable busca o docente pelo e-mail institucional via
+// contrato ProfessorLookup e delega a associação ao registry via
+// ProfessorUserLinker (chamadas HTTP; nenhuma tabela do registry é acessada
+// diretamente pelo auth).
+func (s *Service) linkProfessorIfApplicable(ctx context.Context, user domain.User, roles []string) error {
+	if s.professors == nil || !containsRole(roles, rbac.RoleProfessor) {
+		return nil
+	}
+	if !isInstitutionalUTFPR(emailDomain(user.Email)) {
+		return nil
+	}
+	professor, err := s.professors.FindProfessorByEmail(ctx, user.Email)
+	if err != nil {
+		if errors.Is(err, contracts.ErrProfessorNotFound) {
+			return nil
+		}
+		return fmt.Errorf("auth: buscar professor por email: %w", err)
+	}
+	if professor == nil || professor.ID == uuid.Nil {
+		return nil
+	}
+	if s.professorLinks == nil {
+		return errors.New("auth: ProfessorUserLinker não configurado")
+	}
+	if err := s.professorLinks.LinkProfessorUser(ctx, professor.ID, user.ID); err != nil {
+		return fmt.Errorf("auth: associar usuário ao professor no registry: %w", err)
 	}
 	return nil
+}
+
+func emailDomain(email string) string {
+	normalized := strings.ToLower(strings.TrimSpace(email))
+	at := strings.LastIndexByte(normalized, '@')
+	if at < 0 || at == len(normalized)-1 {
+		return ""
+	}
+	return normalized[at+1:]
+}
+
+func isInstitutionalUTFPR(domainPart string) bool {
+	return domainPart == "utfpr.edu.br" || strings.HasSuffix(domainPart, ".utfpr.edu.br")
 }
 
 func (s *Service) CurrentRoles(ctx context.Context) ([]string, error) {

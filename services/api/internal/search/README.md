@@ -66,6 +66,7 @@ semântica de filtros/paginação; muda só o formato de `data`.
 | `publication.year.min` | inteiro | não | não | Ano mínimo (inclusive) das publicações. Deve estar entre 1900 e o ano atual; espaços nas pontas são ignorados. Ausente ou vazio significa sem limite inferior. Quando só o `min` é informado, o `max` assume o ano atual. Mantém só docentes com ao menos uma publicação no intervalo e o `publications[]` traz só as publicações no intervalo (sem ano são descartadas). |
 | `publication.year.max` | inteiro | não | não | Ano máximo (inclusive) das publicações. Deve estar entre 1900 e o ano atual; ausente ou vazio significa sem limite superior (sem `min`, sem filtro). Combinado em **AND** com os demais filtros. |
 | `professor.name` | texto | não | não | Nome do docente (sem BM25): full text básico por tokens, case insensitive e ignorando acentos (mesma normalização do `bussola:normalizedName`). Máximo de 200 caracteres; espaços nas pontas são ignorados. Cada termo precisa aparecer no nome (`AND` de `CONTAINS` sobre o nome normalizado). Ausente ou vazio não filtra. |
+| `professor.id` | UUID | não | não | Restringe a busca a um docente específico. Deve ser UUID canônico; ausente ou vazio não filtra. Combinado em **AND** com os demais filtros. |
 | `theme.name` | texto | não | não | Texto aberto buscado no título dos temas de TCC (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `themes[]` de cada docente traz só os temas com match; docentes sem nenhum tema com match são excluídos. |
 | `theme.count.min` | inteiro | não | não | Quantidade mínima (inclusive) de temas ofertados no período letivo. Inteiro `>= 0`; espaços nas pontas são ignorados. Ausente ou vazio significa sem limite inferior. A contagem considera os temas vinculados ao registro de disponibilidade (`bussola:forTccTheme`) e presentes em `bussola:hasTccTheme`. |
 | `theme.count.max` | inteiro | não | não | Quantidade máxima (inclusive) de temas ofertados no período letivo. Inteiro `>= 0`; ausente ou vazio significa sem limite superior. Combinado em **AND** com `theme.count.min` (`min <= max`). |
@@ -105,7 +106,7 @@ Regras de combinação e validação:
   descartadas; docentes que ficarem sem nenhuma são excluídos).
 - Parâmetros não repetíveis (`available`, `order`, `page`, `page_size`,
   `publication.title`, `publication.year.min`, `publication.year.max`,
-  `professor.name`, `sort`, `theme.count.min`, `theme.count.max`,
+  `professor.name`, `professor.id`, `sort`, `theme.count.min`, `theme.count.max`,
   `theme.name`) rejeitam repetição com `400`. A query é decodificada no
   transporte com `github.com/go-playground/form/v4`.
 - Parâmetros desconhecidos são ignorados nesta versão.

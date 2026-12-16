@@ -26,6 +26,10 @@ type Filters struct {
 	// e ignorando acentos via nome normalizado.
 	ProfessorName string
 
+	// ProfessorID restringe a busca a um docente específico (UUID canônico).
+	// Nil significa sem filtro.
+	ProfessorID *uuid.UUID
+
 	// ThemeName é o texto livre do filtro theme.name, já normalizado
 	// (trim). Vazio significa sem filtro textual.
 	ThemeName string

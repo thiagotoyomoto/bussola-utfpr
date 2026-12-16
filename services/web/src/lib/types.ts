@@ -117,6 +117,7 @@ export interface RegistryProfessor {
   id: string
   organizational_unit_id: string
   full_name: string
+  email: string
   availability: Array<{
     id: string
     academic_term: {
@@ -211,6 +212,8 @@ export interface SearchGraphFilters {
   publicationYearMax: string
   /** Nome do docente (texto livre). Vazio = sem filtro. Enviado como `professor.name`. */
   professorName: string
+  /** UUID do docente (filtro exato por vínculo). Vazio/ausente = sem filtro. Enviado como `professor.id`. */
+  professorId?: string
   /** Título do tema (texto livre). Vazio = sem filtro. Enviado como `theme.name`. */
   themeTitle: string
   /** Mínimo de temas ofertados (inteiro >= 0). Opcional. Enviado como `theme.count.min`. */
