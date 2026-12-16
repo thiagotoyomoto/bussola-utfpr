@@ -12,6 +12,7 @@ import { ApiError, fetchJson } from '../../lib/api'
 import { useOrganizations } from '../../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../../hooks/useOrganizationalUnits'
 import { useSearchList } from '../../hooks/useSearchList'
+import { AddTeachersDialog } from '../../components/AddTeachersDialog'
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
 import {
   Select,
@@ -69,19 +70,21 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [reloadToken, setReloadToken] = useState(0)
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [professorToRemove, setProfessorToRemove] = useState<SearchListProfessor | null>(null)
   const [removingProfessorId, setRemovingProfessorId] = useState<string | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
-  const [removeStatus, setRemoveStatus] = useState('')
+  const [status, setStatus] = useState('')
   const { organizations, loading: organizationsLoading, error: organizationsError } = useOrganizations()
   const {
     units,
     loading: unitsLoading,
     error: unitsError,
   } = useOrganizationalUnits(organizations.map((organization) => organization.id))
+  const departmentUnits = useMemo(() => units.filter(isDainfUnit), [units])
   const departmentUnitIds = useMemo(
-    () => units.filter(isDainfUnit).map((unit) => unit.id),
-    [units],
+    () => departmentUnits.map((unit) => unit.id),
+    [departmentUnits],
   )
   const summaryFilters = useMemo(
     () => ({ ...EMPTY_FILTERS, organizationalUnitIds: departmentUnitIds }),
@@ -149,9 +152,15 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
     setPage(1)
     setReloadToken((token) => token + 1)
   }
+  const handleTeachersAdded = useCallback((message: string) => {
+    setStatus(message)
+    setRemoveError(null)
+    setPage(1)
+    setReloadToken((token) => token + 1)
+  }, [])
   const handleRemoveProfessor = useCallback((professor: SearchListProfessor) => {
     setRemoveError(null)
-    setRemoveStatus('')
+    setStatus('')
     setProfessorToRemove(professor)
   }, [])
   const handleConfirmRemoveProfessor = useCallback(async () => {
@@ -159,13 +168,13 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
     const professor = professorToRemove
     setRemovingProfessorId(professor.id)
     setRemoveError(null)
-    setRemoveStatus('')
+    setStatus('')
     try {
       await fetchJson<unknown>(`/registry/v1/professor/${encodeURIComponent(professor.id)}`, {
         method: 'DELETE',
         credentials: 'include',
       })
-      setRemoveStatus(`${professor.name} foi removido com sucesso.`)
+      setStatus(`${professor.name} foi removido com sucesso.`)
       setProfessorToRemove(null)
       setPage(1)
       setReloadToken((token) => token + 1)
@@ -218,9 +227,9 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
           <button
             className="report-button"
             type="button"
-            onClick={() => onNavigate('gestao-docentes')}
+            onClick={() => setAddDialogOpen(true)}
           >
-            Adicionar / remover docentes
+            Adicionar docente(s)
           </button>
         </header>
 
@@ -420,9 +429,9 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
             ? null
             : `${metadata.total} ${metadata.total === 1 ? 'docente encontrado' : 'docentes encontrados'}.`}
         </p>
-        {removeStatus && (
+        {status && (
           <p className="teacher-table__state" role="status" aria-live="polite">
-            {removeStatus}
+            {status}
           </p>
         )}
         {removeError && (
@@ -470,6 +479,14 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
           professorName={professorToRemove?.name ?? ''}
           loading={removingProfessorId !== null}
           onConfirm={handleConfirmRemoveProfessor}
+        />
+        <AddTeachersDialog
+          open={addDialogOpen}
+          onOpenChange={setAddDialogOpen}
+          units={departmentUnits}
+          unitsLoading={organizationsLoading || unitsLoading}
+          unitsError={organizationsError?.message ?? unitsError?.message ?? null}
+          onAdded={handleTeachersAdded}
         />
       </section>
     </main>
