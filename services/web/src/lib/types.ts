@@ -113,6 +113,30 @@ export interface SearchListResponse {
   data: SearchListProfessor[]
 }
 
+export interface RegistryPublication {
+  id: string
+  professor_id: string
+  category: string
+  title: string
+  details: string
+  year: number | null
+  doi: string | null
+  created_at: string
+  updated_at?: string
+}
+
+export interface RegistryPublicationFilters {
+  categories: string[]
+  years: number[]
+}
+
+export interface RegistryPublicationListResponse {
+  meta: PageMetadata
+  total_publications: number
+  filters: RegistryPublicationFilters
+  data: RegistryPublication[]
+}
+
 export interface RegistryProfessor {
   id: string
   organizational_unit_id: string

@@ -233,6 +233,51 @@ export function buildSearchListUrl(query: SearchGraphQuery): string {
   return buildApiUrl(buildSearchListPath(query))
 }
 
+export interface ProfessorPublicationListQuery {
+  professorId: string
+  q?: string
+  category?: string
+  year?: string | number
+  page?: number
+  pageSize?: number
+}
+
+/**
+ * Constrói a query de `GET /registry/v1/professor/{professor_id}/publication`
+ * (paginado e filtrado no back-end). `q` busca no título (caixa/acentos
+ * ignorados), `category` e `year` são iguais exatos.
+ */
+export function buildProfessorPublicationListQuery({
+  q = '',
+  category = '',
+  year = '',
+  page = 1,
+  pageSize = 10,
+}: Omit<ProfessorPublicationListQuery, 'professorId'> = {}): string {
+  const params = new URLSearchParams()
+  const trimmedQuery = q.trim()
+  if (trimmedQuery) params.set('q', trimmedQuery)
+  const trimmedCategory = category.trim()
+  if (trimmedCategory) params.set('category', trimmedCategory)
+  const trimmedYear = String(year).trim()
+  if (trimmedYear) params.set('year', trimmedYear)
+  params.set('page', String(page))
+  params.set('page_size', String(pageSize))
+  return params.toString()
+}
+
+export function buildProfessorPublicationListPath({
+  professorId,
+  ...query
+}: ProfessorPublicationListQuery): string {
+  const qs = buildProfessorPublicationListQuery(query)
+  return `/registry/v1/professor/${encodeURIComponent(professorId)}/publication${qs ? `?${qs}` : ''}`
+}
+
+export function buildProfessorPublicationListUrl(query: ProfessorPublicationListQuery): string {
+  return buildApiUrl(buildProfessorPublicationListPath(query))
+}
+
 export interface KnowledgeAreaListQuery {
   q?: string
   page?: number

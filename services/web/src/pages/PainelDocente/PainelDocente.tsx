@@ -1,9 +1,50 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { createColumnHelper } from '@tanstack/react-table'
 import './PainelDocente.css'
 import type { NavigateToPage } from '../../types'
-import type { SearchGraphFilters } from '../../lib/types'
+import type { RegistryPublication, SearchGraphFilters } from '../../lib/types'
+import { DataTable } from '../../components/data-table'
+import type { DataTableFeatures } from '../../components/data-table-features'
 import { useLinkedProfessor } from '../../hooks/useLinkedProfessor'
+import { useProfessorPublications } from '../../hooks/useProfessorPublications'
 import { useSearchList } from '../../hooks/useSearchList'
+
+const publicationColumnHelper = createColumnHelper<DataTableFeatures, RegistryPublication>()
+
+const publicationColumns = publicationColumnHelper.columns([
+  publicationColumnHelper.accessor('title', {
+    header: 'Nome',
+    cell: ({ getValue }) => (
+      <span className="font-semibold text-foreground">{getValue()}</span>
+    ),
+  }),
+  publicationColumnHelper.accessor('category', {
+    header: 'Tipo de publicação',
+    cell: ({ getValue }) => getValue() || '—',
+  }),
+  publicationColumnHelper.accessor('year', {
+    header: 'Ano',
+    cell: ({ getValue }) => getValue() ?? '—',
+  }),
+  publicationColumnHelper.display({
+    id: 'doi',
+    header: 'DOI',
+    cell: ({ row }) => (
+      row.original.doi ? (
+        <a
+          className="font-semibold text-[#321e4b] underline"
+          href={row.original.doi}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Acessar DOI
+        </a>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      )
+    ),
+  }),
+])
 
 const EMPTY_FILTERS: SearchGraphFilters = {
   knowledgeAreaIds: [],
@@ -25,6 +66,12 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
     reload: reloadLinkedProfessor,
   } = useLinkedProfessor()
   const [searchReloadToken, setSearchReloadToken] = useState(0)
+  const [publicationNameFilter, setPublicationNameFilter] = useState('')
+  const [appliedPublicationNameFilter, setAppliedPublicationNameFilter] = useState('')
+  const [publicationTypeFilter, setPublicationTypeFilter] = useState('')
+  const [publicationYearFilter, setPublicationYearFilter] = useState('')
+  const [publicationPage, setPublicationPage] = useState(1)
+  const [publicationPageSize, setPublicationPageSize] = useState(10)
 
   const filters = useMemo<SearchGraphFilters>(
     () => ({
@@ -51,6 +98,45 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
     ? professors.find((professor) => professor.id === linkedProfessor.id)
     : undefined
   const topics = selectedTeacher?.themes?.filter((topic) => topic.active !== false) ?? []
+
+  const {
+    publications,
+    metadata: publicationMetadata,
+    totalPublications,
+    filterOptions: publicationFilterOptions,
+    loading: publicationsLoading,
+    error: publicationsError,
+    reload: reloadPublications,
+  } = useProfessorPublications({
+    professorId: selectedTeacher?.id ?? '',
+    query: appliedPublicationNameFilter,
+    category: publicationTypeFilter,
+    year: publicationYearFilter,
+    page: publicationPage,
+    pageSize: publicationPageSize,
+    enabled: Boolean(selectedTeacher?.id),
+  })
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setAppliedPublicationNameFilter(publicationNameFilter.trim())
+      setPublicationPage(1)
+    }, 300)
+    return () => window.clearTimeout(timeoutId)
+  }, [publicationNameFilter])
+
+  const publicationTypes = publicationFilterOptions.categories
+  const publicationYears = publicationFilterOptions.years
+  const hasPublicationFilters =
+    appliedPublicationNameFilter !== '' || publicationTypeFilter !== '' || publicationYearFilter !== ''
+
+  const clearPublicationFilters = () => {
+    setPublicationNameFilter('')
+    setAppliedPublicationNameFilter('')
+    setPublicationTypeFilter('')
+    setPublicationYearFilter('')
+    setPublicationPage(1)
+  }
 
   const handleRetry = () => {
     reloadLinkedProfessor()
@@ -150,6 +236,113 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                 <p className="dashboard-empty-state">Nenhum tema ativo informado para este docente.</p>
               )}
             </section>
+
+            <section className="dashboard-card publications-card" aria-labelledby="publications-title">
+              <div className="dashboard-card__heading">
+                <div>
+                  <h2 id="publications-title">Publicações</h2>
+                  <p>
+                    {hasPublicationFilters
+                      ? `${publicationMetadata.total} de ${totalPublications} ${
+                          totalPublications === 1 ? 'publicação' : 'publicações'
+                        }`
+                      : `${totalPublications} ${
+                          totalPublications === 1 ? 'publicação cadastrada' : 'publicações cadastradas'
+                        }.`}
+                  </p>
+                </div>
+              </div>
+              {(totalPublications > 0 || hasPublicationFilters) && (
+                <div className="publication-filters" role="search" aria-label="Filtrar publicações">
+                  <div className="publication-filter publication-filter--name">
+                    <label htmlFor="publication-name-filter">Nome</label>
+                    <input
+                      id="publication-name-filter"
+                      type="search"
+                      autoComplete="off"
+                      placeholder="Buscar pelo título"
+                      value={publicationNameFilter}
+                      onChange={(event) => setPublicationNameFilter(event.target.value)}
+                    />
+                  </div>
+                  <div className="publication-filter">
+                    <label htmlFor="publication-type-filter">Tipo de publicação</label>
+                    <select
+                      id="publication-type-filter"
+                      value={publicationTypeFilter}
+                      onChange={(event) => {
+                        setPublicationTypeFilter(event.target.value)
+                        setPublicationPage(1)
+                      }}
+                    >
+                      <option value="">Todos os tipos</option>
+                      {publicationTypes.map((type) => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="publication-filter publication-filter--year">
+                    <label htmlFor="publication-year-filter">Ano</label>
+                    <select
+                      id="publication-year-filter"
+                      value={publicationYearFilter}
+                      onChange={(event) => {
+                        setPublicationYearFilter(event.target.value)
+                        setPublicationPage(1)
+                      }}
+                    >
+                      <option value="">Todos os anos</option>
+                      {publicationYears.map((year) => (
+                        <option key={year} value={String(year)}>{year}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {hasPublicationFilters && (
+                    <button
+                      className="publication-filter-clear"
+                      type="button"
+                      onClick={clearPublicationFilters}
+                    >
+                      Limpar filtros
+                    </button>
+                  )}
+                </div>
+              )}
+              {publicationsError && !publicationsLoading ? (
+                <div className="dashboard-load-error" role="alert">
+                  <p>{publicationsError.message}</p>
+                  <button type="button" onClick={reloadPublications}>
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : totalPublications === 0 && !publicationsLoading ? (
+                <p className="dashboard-empty-state">Nenhuma publicação informada para este docente.</p>
+              ) : (
+                <DataTable
+                  columns={publicationColumns}
+                  data={publications}
+                  loading={publicationsLoading}
+                  caption={`Publicações de ${selectedTeacher.name}`}
+                  emptyMessage="Nenhuma publicação encontrada para os filtros selecionados."
+                  regionLabel={`Publicações de ${selectedTeacher.name}`}
+                  itemLabel={{
+                    singular: 'publicação',
+                    plural: 'publicações',
+                    empty: 'Nenhuma publicação para exibir.',
+                  }}
+                  serverPagination={{
+                    page: publicationPage,
+                    pageSize: publicationPageSize,
+                    total: publicationMetadata.total,
+                    onPageChange: setPublicationPage,
+                    onPageSizeChange: (nextPageSize) => {
+                      setPublicationPageSize(nextPageSize)
+                      setPublicationPage(1)
+                    },
+                  }}
+                />
+              )}
+            </section>
           </div>
 
           <aside className="dashboard-card metrics-card" aria-labelledby="metrics-title">
@@ -162,7 +355,7 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
             <dl className="dashboard-summary">
               <div><dt>Áreas de conhecimento</dt><dd>{selectedTeacher.knowledge_areas?.length ?? 0}</dd></div>
               <div><dt>Temas ativos</dt><dd>{topics.length}</dd></div>
-              <div><dt>Publicações</dt><dd>{selectedTeacher.publications?.length ?? 0}</dd></div>
+              <div><dt>Publicações</dt><dd>{publicationsLoading && totalPublications === 0 ? '…' : totalPublications}</dd></div>
             </dl>
             <button
               className="dashboard-button dashboard-button--secondary"

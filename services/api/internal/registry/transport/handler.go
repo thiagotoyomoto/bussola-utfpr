@@ -53,6 +53,8 @@ type Service interface {
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input domain.ThemeCreate) (*domain.Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch domain.ThemePatch) (*domain.Theme, error)
 
+	ListPublications(ctx context.Context, professorID uuid.UUID, query, category string, year *int, page, pageSize int) (domain.PublicationPage, error)
+
 	ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]domain.Availability, error)
 	GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*domain.Availability, error)
 	CreateAvailability(ctx context.Context, professorID uuid.UUID, input domain.AvailabilityCreate) (*domain.Availability, error)
@@ -126,6 +128,8 @@ func (h *Handler) registerV1(r chi.Router) {
 		r.Post("/professor/{professor_id}/theme", h.createTheme)
 		r.Get("/professor/{professor_id}/theme/{theme_id}", h.getTheme)
 		r.Patch("/professor/{professor_id}/theme/{theme_id}", h.updateTheme)
+
+		r.Get("/professor/{professor_id}/publication", h.listPublications)
 
 		r.Get("/professor/{professor_id}/availability", h.listAvailabilities)
 		r.Post("/professor/{professor_id}/availability", h.createAvailability)
@@ -1125,6 +1129,84 @@ func parseOptionalPagination(r *http.Request) (int, int, error) {
 	return parsePagination(r)
 }
 
+func (h *Handler) listPublications(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	page, pageSize, err := parsePagination(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	q, err := parseOptionalQueryParam(r, "q", 200)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	category, err := parseOptionalQueryParam(r, "category", 255)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	year, err := parseOptionalYear(r)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+
+	paged, err := h.svc.ListPublications(r.Context(), professorID, q, category, year, page, pageSize)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	items := make([]publicationResponse, 0, len(paged.Items))
+	for _, publication := range paged.Items {
+		items = append(items, newPublicationResponse(publication))
+	}
+	categories := paged.Categories
+	if categories == nil {
+		categories = []string{}
+	}
+	years := paged.Years
+	if years == nil {
+		years = []int{}
+	}
+	h.writeJSON(w, http.StatusOK, publicationListResponse{
+		Meta: publicationMeta{
+			Page:     paged.Page,
+			PageSize: paged.PageSize,
+			Total:    paged.Total,
+		},
+		TotalPublications: paged.TotalPublications,
+		Filters: publicationFilterOptionsResponse{
+			Categories: categories,
+			Years:      years,
+		},
+		Data: items,
+	})
+}
+
+func parseOptionalYear(r *http.Request) (*int, error) {
+	values, ok := r.URL.Query()["year"]
+	if !ok {
+		return nil, nil
+	}
+	if len(values) != 1 {
+		return nil, fmt.Errorf("%w: year não pode ser repetido", domain.ErrInvalidInput)
+	}
+	trimmed := strings.TrimSpace(values[0])
+	if trimmed == "" {
+		return nil, nil
+	}
+	parsed, err := strconv.Atoi(trimmed)
+	if err != nil || parsed < 1900 || parsed > 2100 {
+		return nil, fmt.Errorf("%w: year deve ser um inteiro entre 1900 e 2100", domain.ErrInvalidInput)
+	}
+	return &parsed, nil
+}
+
 func parseOptionalQueryParam(r *http.Request, name string, maxRunes int) (string, error) {
 	values, ok := r.URL.Query()[name]
 	if !ok {
@@ -1535,6 +1617,50 @@ type knowledgeAreaResponse struct {
 type knowledgeAreaListResponse struct {
 	Meta knowledgeAreaMeta       `json:"meta"`
 	Data []knowledgeAreaResponse `json:"data"`
+}
+
+type publicationMeta struct {
+	Page     int `json:"page"`
+	PageSize int `json:"page_size"`
+	Total    int `json:"total"`
+}
+
+type publicationFilterOptionsResponse struct {
+	Categories []string `json:"categories"`
+	Years      []int    `json:"years"`
+}
+
+type publicationResponse struct {
+	ID          string     `json:"id"`
+	ProfessorID string     `json:"professor_id"`
+	Category    string     `json:"category"`
+	Title       string     `json:"title"`
+	Details     string     `json:"details"`
+	Year        *int       `json:"year"`
+	DOI         *string    `json:"doi"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
+}
+
+func newPublicationResponse(publication domain.Publication) publicationResponse {
+	return publicationResponse{
+		ID:          publication.ID.String(),
+		ProfessorID: publication.ProfessorID.String(),
+		Category:    publication.Category,
+		Title:       publication.Title,
+		Details:     publication.Details,
+		Year:        publication.Year,
+		DOI:         publication.DOI,
+		CreatedAt:   publication.CreatedAt,
+		UpdatedAt:   publication.UpdatedAt,
+	}
+}
+
+type publicationListResponse struct {
+	Meta              publicationMeta                  `json:"meta"`
+	TotalPublications int                              `json:"total_publications"`
+	Filters           publicationFilterOptionsResponse `json:"filters"`
+	Data              []publicationResponse            `json:"data"`
 }
 
 func newKnowledgeAreaResponse(area domain.KnowledgeArea) knowledgeAreaResponse {

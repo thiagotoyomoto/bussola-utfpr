@@ -23,7 +23,7 @@ import {
 } from '../../components/ui/select'
 import { Skeleton } from '../../components/ui/skeleton'
 import { createTeacherColumns } from './columns'
-import { DataTable } from './data-table'
+import { DataTable } from '../../components/data-table'
 
 const EMPTY_FILTERS: SearchGraphFilters = {
   knowledgeAreaIds: [],
@@ -453,6 +453,12 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
             columns={columns}
             data={professors}
             loading={loading}
+            regionLabel="Docentes, temas ofertados e disponibilidade"
+            itemLabel={{
+              singular: 'docente',
+              plural: 'docentes',
+              empty: 'Nenhum docente para exibir.',
+            }}
             serverPagination={{
               page,
               pageSize,

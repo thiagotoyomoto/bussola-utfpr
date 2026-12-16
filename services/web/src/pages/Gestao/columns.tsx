@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../../components/ui/tooltip"
-import type { DataTableFeatures } from "./data-table-features"
+import type { DataTableFeatures } from "../../components/data-table-features"
 
 const columnHelper = createColumnHelper<DataTableFeatures, SearchListProfessor>()
 

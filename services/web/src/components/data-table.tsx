@@ -13,15 +13,15 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react"
-import { Button } from "../../components/ui/button"
+import { Button } from "./ui/button"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "../../components/ui/select"
-import { Skeleton } from "../../components/ui/skeleton"
+} from "./ui/select"
+import { Skeleton } from "./ui/skeleton"
 import {
   Table,
   TableBody,
@@ -30,10 +30,23 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "../../components/ui/table"
+} from "./ui/table"
 import { features, type DataTableFeatures } from "./data-table-features"
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 25]
+
+const DEFAULT_ITEM_LABEL: DataTableItemLabel = {
+  singular: "registro",
+  plural: "registros",
+  empty: "Nenhum registro para exibir.",
+}
+
+export interface DataTableItemLabel {
+  singular: string
+  plural: string
+  /** Texto exibido na paginação quando não há linhas. */
+  empty?: string
+}
 
 export interface ServerPaginationProps {
   /** Página atual (1-based). */
@@ -51,6 +64,10 @@ interface DataTableProps<TData extends RowData> {
   emptyMessage?: string
   pageSizeOptions?: number[]
   loading?: boolean
+  /** Rótulo acessível da região que envolve a tabela. */
+  regionLabel?: string
+  /** Rótulos dos itens usados na paginação. */
+  itemLabel?: DataTableItemLabel
   /** Quando informado, a paginação é controlada pelo servidor. */
   serverPagination?: ServerPaginationProps
 }
@@ -79,11 +96,13 @@ function TableCellSkeleton({ columnId }: { columnId: string }) {
 interface DataTablePaginationProps<TData extends RowData> {
   table: ReactTable<DataTableFeatures, TData>
   pageSizeOptions: number[]
+  itemLabel: DataTableItemLabel
 }
 
 function DataTablePagination<TData extends RowData>({
   table,
   pageSizeOptions,
+  itemLabel,
 }: DataTablePaginationProps<TData>) {
   const pageSizeSelectId = useId()
   const { pageIndex, pageSize } = table.state.pagination
@@ -94,13 +113,13 @@ function DataTablePagination<TData extends RowData>({
 
   return (
     <nav
-      aria-label="Paginação de docentes"
+      aria-label={`Paginação de ${itemLabel.plural}`}
       className="flex flex-col gap-3 px-1 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {rowCount === 0
-          ? "Nenhum docente para exibir."
-          : `Mostrando ${firstRow}–${lastRow} de ${rowCount} ${rowCount === 1 ? "docente" : "docentes"}.`}
+          ? itemLabel.empty ?? `Nenhum ${itemLabel.singular} para exibir.`
+          : `Mostrando ${firstRow}–${lastRow} de ${rowCount} ${rowCount === 1 ? itemLabel.singular : itemLabel.plural}.`}
       </p>
       <div className="flex flex-wrap items-center gap-4 sm:gap-6">
         <div className="flex items-center gap-2">
@@ -189,6 +208,8 @@ export function DataTable<TData extends RowData>({
   emptyMessage = "Nenhum resultado encontrado.",
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   loading = false,
+  regionLabel = "Tabela de dados",
+  itemLabel = DEFAULT_ITEM_LABEL,
   serverPagination,
 }: DataTableProps<TData>) {
   const serverPaginationState: PaginationState | undefined = serverPagination
@@ -232,7 +253,7 @@ export function DataTable<TData extends RowData>({
     <div
       className="teacher-data-table mt-6 rounded-md border border-[#321e4b] bg-white"
       role="region"
-      aria-label="Docentes, temas ofertados e disponibilidade"
+      aria-label={regionLabel}
       aria-busy={loading}
       tabIndex={0}
     >
@@ -321,6 +342,7 @@ export function DataTable<TData extends RowData>({
           <DataTablePagination
             table={table}
             pageSizeOptions={pageSizeOptions}
+            itemLabel={itemLabel}
           />
         )}
       </div>

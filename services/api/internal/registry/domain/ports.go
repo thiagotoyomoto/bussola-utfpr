@@ -42,6 +42,11 @@ type Store interface {
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input ThemeCreate) (*Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch ThemePatch) (*Theme, error)
 
+	ListPublications(ctx context.Context, professorID uuid.UUID, filter PublicationFilter, limit, offset int) ([]Publication, int, error)
+	// ListPublicationFilters devolve o total de publicações do docente e as
+	// opções distintas de categoria e ano (anos em ordem decrescente).
+	ListPublicationFilters(ctx context.Context, professorID uuid.UUID) (int, []string, []int, error)
+
 	ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]Availability, error)
 	GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*Availability, error)
 	CreateAvailability(ctx context.Context, professorID uuid.UUID, input AvailabilityCreate) (*Availability, error)

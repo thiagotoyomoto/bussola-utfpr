@@ -28,6 +28,12 @@ const (
 
 	maxOrganizationalUnitQueryLength = 100
 	maxOrganizationalUnitPageSize    = 100
+
+	maxPublicationPageSize       = 100
+	maxPublicationQueryLength    = 200
+	maxPublicationCategoryLength = 255
+	minPublicationYear           = 1900
+	maxPublicationYear           = 2100
 )
 
 type Service struct {
@@ -391,6 +397,87 @@ func (s *Service) ListThemes(ctx context.Context, professorID uuid.UUID) ([]doma
 		return nil, fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)
 	}
 	return s.store.ListThemes(ctx, professorID)
+}
+
+func (s *Service) ListPublications(
+	ctx context.Context,
+	professorID uuid.UUID,
+	query string,
+	category string,
+	year *int,
+	page, pageSize int,
+) (domain.PublicationPage, error) {
+	if professorID == uuid.Nil {
+		return domain.PublicationPage{}, fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)
+	}
+	if page < 1 {
+		return domain.PublicationPage{}, fmt.Errorf("%w: page deve ser um inteiro maior ou igual a 1", domain.ErrInvalidInput)
+	}
+	if pageSize < 1 || pageSize > maxPublicationPageSize {
+		return domain.PublicationPage{}, fmt.Errorf(
+			"%w: page_size deve ser um inteiro entre 1 e %d",
+			domain.ErrInvalidInput, maxPublicationPageSize,
+		)
+	}
+	trimmedQuery := strings.TrimSpace(query)
+	if utf8.RuneCountInString(trimmedQuery) > maxPublicationQueryLength {
+		return domain.PublicationPage{}, fmt.Errorf(
+			"%w: q deve ter no máximo %d caracteres",
+			domain.ErrInvalidInput, maxPublicationQueryLength,
+		)
+	}
+	trimmedCategory := strings.TrimSpace(category)
+	if utf8.RuneCountInString(trimmedCategory) > maxPublicationCategoryLength {
+		return domain.PublicationPage{}, fmt.Errorf(
+			"%w: category deve ter no máximo %d caracteres",
+			domain.ErrInvalidInput, maxPublicationCategoryLength,
+		)
+	}
+	if year != nil && (*year < minPublicationYear || *year > maxPublicationYear) {
+		return domain.PublicationPage{}, fmt.Errorf(
+			"%w: year deve ser um inteiro entre %d e %d",
+			domain.ErrInvalidInput, minPublicationYear, maxPublicationYear,
+		)
+	}
+
+	items, total, err := s.store.ListPublications(
+		ctx,
+		professorID,
+		domain.PublicationFilter{
+			Query:    trimmedQuery,
+			Category: trimmedCategory,
+			Year:     year,
+		},
+		pageSize,
+		(page-1)*pageSize,
+	)
+	if err != nil {
+		return domain.PublicationPage{}, err
+	}
+	if items == nil {
+		items = []domain.Publication{}
+	}
+
+	totalPublications, categories, years, err := s.store.ListPublicationFilters(ctx, professorID)
+	if err != nil {
+		return domain.PublicationPage{}, err
+	}
+	if categories == nil {
+		categories = []string{}
+	}
+	if years == nil {
+		years = []int{}
+	}
+
+	return domain.PublicationPage{
+		Items:             items,
+		Total:             total,
+		TotalPublications: totalPublications,
+		Page:              page,
+		PageSize:          pageSize,
+		Categories:        categories,
+		Years:             years,
+	}, nil
 }
 
 func (s *Service) GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*domain.Theme, error) {

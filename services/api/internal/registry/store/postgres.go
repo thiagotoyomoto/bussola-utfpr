@@ -1223,6 +1223,149 @@ func (s *Postgres) ListThemes(ctx context.Context, professorID uuid.UUID) ([]dom
 	return themes, nil
 }
 
+const publicationSelect = `
+	SELECT id, professor_id, position, category, title, details, year, doi,
+	       created_at, updated_at
+	  FROM lattes.professor_publication`
+
+// ListPublications lista as publicações de um docente com filtros opcionais
+// (título, categoria e ano) e paginação via LIMIT/OFFSET. A ordenação por
+// título e id mantém páginas estáveis e preserva a ordem já exibida pelo
+// /search. O filtro textual usa registry.normalized_search (minúsculas e sem
+// acentos) com escape de curingas do LIKE.
+func (s *Postgres) ListPublications(
+	ctx context.Context,
+	professorID uuid.UUID,
+	filter domain.PublicationFilter,
+	limit, offset int,
+) ([]domain.Publication, int, error) {
+	if limit < 1 {
+		return nil, 0, fmt.Errorf("%w: limit deve ser maior que zero", domain.ErrInvalidInput)
+	}
+	if offset < 0 {
+		return nil, 0, fmt.Errorf("%w: offset deve ser maior ou igual a zero", domain.ErrInvalidInput)
+	}
+	if err := ensureProfessor(ctx, s.pool, professorID); err != nil {
+		return nil, 0, err
+	}
+
+	where := ` WHERE professor_id = $1`
+	args := []any{professorID}
+	if filter.Query != "" {
+		args = append(args, escapeLikePattern(filter.Query))
+		where += fmt.Sprintf(
+			` AND registry.normalized_search(title) LIKE '%%' || registry.normalized_search($%d) || '%%' ESCAPE '\'`,
+			len(args),
+		)
+	}
+	if filter.Category != "" {
+		args = append(args, filter.Category)
+		where += fmt.Sprintf(` AND category = $%d`, len(args))
+	}
+	if filter.Year != nil {
+		args = append(args, *filter.Year)
+		where += fmt.Sprintf(` AND year = $%d`, len(args))
+	}
+
+	var total int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM lattes.professor_publication`+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("registry: count publications: %w", err)
+	}
+	if total == 0 {
+		return []domain.Publication{}, 0, nil
+	}
+
+	limitParam := len(args) + 1
+	offsetParam := len(args) + 2
+	queryArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := s.pool.Query(ctx,
+		publicationSelect+where+fmt.Sprintf(` ORDER BY title, id LIMIT $%d OFFSET $%d`, limitParam, offsetParam),
+		queryArgs...,
+	)
+	if err != nil {
+		return nil, 0, fmt.Errorf("registry: list publications: %w", err)
+	}
+	defer rows.Close()
+
+	publications := make([]domain.Publication, 0)
+	for rows.Next() {
+		publication, err := scanPublication(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		publications = append(publications, publication)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("registry: iterate publications: %w", err)
+	}
+	return publications, total, nil
+}
+
+// ListPublicationFilters devolve o total de publicações do docente e as
+// opções distintas de categoria e ano usadas pelos selects de filtro.
+func (s *Postgres) ListPublicationFilters(ctx context.Context, professorID uuid.UUID) (int, []string, []int, error) {
+	if err := ensureProfessor(ctx, s.pool, professorID); err != nil {
+		return 0, nil, nil, err
+	}
+
+	var total int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT count(*)
+		  FROM lattes.professor_publication
+		 WHERE professor_id = $1`, professorID).Scan(&total); err != nil {
+		return 0, nil, nil, fmt.Errorf("registry: count publications: %w", err)
+	}
+
+	categoryRows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT category
+		  FROM lattes.professor_publication
+		 WHERE professor_id = $1
+		 ORDER BY category`, professorID)
+	if err != nil {
+		return 0, nil, nil, fmt.Errorf("registry: list publication categories: %w", err)
+	}
+	defer categoryRows.Close()
+
+	categories := make([]string, 0)
+	for categoryRows.Next() {
+		var category string
+		if err := categoryRows.Scan(&category); err != nil {
+			return 0, nil, nil, fmt.Errorf("registry: scan publication category: %w", err)
+		}
+		categories = append(categories, category)
+	}
+	if err := categoryRows.Err(); err != nil {
+		return 0, nil, nil, fmt.Errorf("registry: iterate publication categories: %w", err)
+	}
+
+	yearRows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT year
+		  FROM lattes.professor_publication
+		 WHERE professor_id = $1
+		   AND year IS NOT NULL
+		 ORDER BY year DESC`, professorID)
+	if err != nil {
+		return 0, nil, nil, fmt.Errorf("registry: list publication years: %w", err)
+	}
+	defer yearRows.Close()
+
+	years := make([]int, 0)
+	for yearRows.Next() {
+		var year sql.NullInt64
+		if err := yearRows.Scan(&year); err != nil {
+			return 0, nil, nil, fmt.Errorf("registry: scan publication year: %w", err)
+		}
+		if year.Valid {
+			years = append(years, int(year.Int64))
+		}
+	}
+	if err := yearRows.Err(); err != nil {
+		return 0, nil, nil, fmt.Errorf("registry: iterate publication years: %w", err)
+	}
+
+	return total, categories, years, nil
+}
+
 func (s *Postgres) GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*domain.Theme, error) {
 	theme, err := scanTheme(s.pool.QueryRow(ctx, themeSelect+`
 		 WHERE id = $1
@@ -1845,6 +1988,31 @@ func scanTheme(row pgx.Row) (domain.Theme, error) {
 		&theme.Active, &theme.CreatedAt, &theme.UpdatedAt,
 	)
 	return theme, err
+}
+
+func scanPublication(row pgx.Row) (domain.Publication, error) {
+	var (
+		publication domain.Publication
+		year        sql.NullInt64
+		doi         sql.NullString
+	)
+	err := row.Scan(
+		&publication.ID, &publication.ProfessorID, &publication.Position,
+		&publication.Category, &publication.Title, &publication.Details,
+		&year, &doi, &publication.CreatedAt, &publication.UpdatedAt,
+	)
+	if err != nil {
+		return publication, fmt.Errorf("registry: scan publication: %w", err)
+	}
+	if year.Valid {
+		value := int(year.Int64)
+		publication.Year = &value
+	}
+	if doi.Valid {
+		value := doi.String
+		publication.DOI = &value
+	}
+	return publication, nil
 }
 
 func (s *Postgres) listAvailabilities(ctx context.Context, professorIDs []string) (map[uuid.UUID][]domain.ProfessorAvailability, error) {

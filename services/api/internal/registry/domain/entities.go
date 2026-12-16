@@ -117,6 +117,43 @@ type Theme struct {
 	UpdatedAt   *time.Time
 }
 
+// Publication representa uma publicação do currículo Lattes do docente
+// (lattes.professor_publication). O registry apenas lê esses dados para
+// listagens paginadas e filtradas pela API.
+type Publication struct {
+	ID          uuid.UUID
+	ProfessorID uuid.UUID
+	Position    int
+	Category    string
+	Title       string
+	Details     string
+	Year        *int
+	DOI         *string
+	CreatedAt   time.Time
+	UpdatedAt   *time.Time
+}
+
+// PublicationFilter restringe a listagem de publicações de um docente.
+// Query casa por substring no título (caixa/acentos ignorados), Category é
+// igualdade exata e Year é igualdade exata quando informado.
+type PublicationFilter struct {
+	Query    string
+	Category string
+	Year     *int
+}
+
+// PublicationPage carrega o resultado paginado e as opções de filtro
+// (categorias e anos distintos de todas as publicações do docente).
+type PublicationPage struct {
+	Items             []Publication
+	Total             int
+	TotalPublications int
+	Page              int
+	PageSize          int
+	Categories        []string
+	Years             []int
+}
+
 type KnowledgeArea struct {
 	ID         uuid.UUID
 	Name       string
