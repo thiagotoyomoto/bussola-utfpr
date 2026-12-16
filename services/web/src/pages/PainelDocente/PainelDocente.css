@@ -11,7 +11,8 @@
 }
 
 .dashboard-load-state,
-.dashboard-load-error {
+.dashboard-load-error,
+.dashboard-notice {
   background: #fffdf0;
   border: 0.0625rem solid #9583a8;
   border-radius: var(--radius);

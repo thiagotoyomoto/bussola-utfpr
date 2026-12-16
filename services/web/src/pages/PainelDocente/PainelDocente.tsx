@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
+import { useLocation } from 'react-router-dom'
 import './PainelDocente.css'
-import type { NavigateToPage } from '../../types'
+import type { NavigateToPage, NavigationState } from '../../types'
 import type { RegistryPublication, SearchGraphFilters } from '../../lib/types'
 import { DataTable } from '../../components/data-table'
 import type { DataTableFeatures } from '../../components/data-table-features'
 import { useLinkedProfessor } from '../../hooks/useLinkedProfessor'
 import { useProfessorPublications } from '../../hooks/useProfessorPublications'
+import { useProfessorThemes } from '../../hooks/useProfessorThemes'
 import { useSearchList } from '../../hooks/useSearchList'
 
 const publicationColumnHelper = createColumnHelper<DataTableFeatures, RegistryPublication>()
@@ -59,6 +61,12 @@ const EMPTY_FILTERS: SearchGraphFilters = {
 }
 
 function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
+  const location = useLocation()
+  const routeState: NavigationState | null =
+    typeof location.state === 'object' && location.state !== null
+      ? (location.state as NavigationState)
+      : null
+  const notice = routeState?.notice ?? ''
   const {
     professor: linkedProfessor,
     loading: linkedLoading,
@@ -97,7 +105,17 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   const selectedTeacher = linkedProfessor
     ? professors.find((professor) => professor.id === linkedProfessor.id)
     : undefined
-  const topics = selectedTeacher?.themes?.filter((topic) => topic.active !== false) ?? []
+
+  const {
+    themes,
+    loading: themesLoading,
+    error: themesError,
+    reload: reloadThemes,
+  } = useProfessorThemes({
+    professorId: selectedTeacher?.id ?? '',
+    enabled: Boolean(selectedTeacher?.id),
+  })
+  const topics = themes.filter((topic) => topic.active !== false)
 
   const {
     publications,
@@ -151,6 +169,12 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
           <p>Consulte sua disponibilidade e temas de orientação cadastrados.</p>
         </div>
       </header>
+
+      {notice && (
+        <p className="dashboard-notice" role="status">
+          {notice}
+        </p>
+      )}
 
       {loading && (
         <p className="dashboard-load-state" role="status" aria-live="polite" aria-busy="true">
@@ -211,17 +235,34 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
               <div className="dashboard-card__heading">
                 <div>
                   <h2 id="topics-title">Temas de TCC</h2>
-                  <p>{topics.length} temas ativos cadastrados.</p>
+                  <p>
+                    {themesLoading
+                      ? 'Carregando temas...'
+                      : `${topics.length} temas ativos cadastrados.`}
+                  </p>
                 </div>
                 <button
                   className="dashboard-button dashboard-button--primary"
                   type="button"
-                  disabled
+                  onClick={() =>
+                    onNavigate('cadastrar-tema', { teacherId: selectedTeacher.id })
+                  }
                 >
                   Adicionar tema
                 </button>
               </div>
-              {topics.length > 0 ? (
+              {themesError && !themesLoading ? (
+                <div className="dashboard-load-error" role="alert">
+                  <p>{themesError.message}</p>
+                  <button type="button" onClick={reloadThemes}>
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : themesLoading && topics.length === 0 ? (
+                <p className="dashboard-empty-state" role="status" aria-busy="true">
+                  Carregando temas do docente...
+                </p>
+              ) : topics.length > 0 ? (
                 <ul className="topic-list" aria-label={`Temas ativos de ${selectedTeacher.name}`}>
                   {topics.map((topic) => (
                     <li className="topic-item" key={topic.id}>
@@ -354,7 +395,7 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
             </div>
             <dl className="dashboard-summary">
               <div><dt>Áreas de conhecimento</dt><dd>{selectedTeacher.knowledge_areas?.length ?? 0}</dd></div>
-              <div><dt>Temas ativos</dt><dd>{topics.length}</dd></div>
+              <div><dt>Temas ativos</dt><dd>{themesLoading ? '…' : topics.length}</dd></div>
               <div><dt>Publicações</dt><dd>{publicationsLoading && totalPublications === 0 ? '…' : totalPublications}</dd></div>
             </dl>
             <button

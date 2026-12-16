@@ -233,6 +233,11 @@ export function buildSearchListUrl(query: SearchGraphQuery): string {
   return buildApiUrl(buildSearchListPath(query))
 }
 
+export function buildProfessorThemePath(professorId: string, themeId?: string): string {
+  const base = `/registry/v1/professor/${encodeURIComponent(professorId)}/theme`
+  return themeId ? `${base}/${encodeURIComponent(themeId)}` : base
+}
+
 export interface ProfessorPublicationListQuery {
   professorId: string
   q?: string

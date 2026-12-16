@@ -111,11 +111,42 @@
   width: 2.25rem;
 }
 
+.topic-load-state,
+.topic-load-error {
+  background: var(--bg-surface);
+  border: 0.0625rem solid var(--brand);
+  border-radius: var(--radius);
+  margin: 0;
+  padding: 1rem;
+}
+
+.topic-load-state p,
+.topic-load-error p {
+  margin: 0 0 0.5rem;
+}
+
+.topic-load-error {
+  border-color: #b42318;
+  color: #b42318;
+}
+
+.topic-load-state button,
+.topic-load-error button {
+  background: transparent;
+  border: 0;
+  color: var(--brand);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.25rem 0;
+  text-decoration: underline;
+}
+
 .topic-teacher-fields {
   clear: both;
   display: grid;
   gap: 0.75rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .topic-field--wide {
@@ -460,6 +491,10 @@
 .topic-submit-status {
   flex-basis: 100%;
   color: var(--brand);
+}
+
+.topic-submit-status--error {
+  color: #b42318;
 }
 
 .topic-registration__sidebar {

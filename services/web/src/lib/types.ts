@@ -125,6 +125,16 @@ export interface RegistryPublication {
   updated_at?: string
 }
 
+export interface RegistryTheme {
+  id: string
+  professor_id: string
+  title: string
+  description: string
+  active: boolean
+  created_at: string
+  updated_at?: string
+}
+
 export interface RegistryPublicationFilters {
   categories: string[]
   years: number[]

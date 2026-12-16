@@ -13,9 +13,11 @@ export type PageId =
 
 export interface NavigationState {
   teacherId?: string
+  topicId?: string
   topicTitle?: string
   topicDescription?: string
   topicAreas?: string[]
+  notice?: string
 }
 
 export type NavigateToPage = (page: PageId, state?: NavigationState) => void
