@@ -67,6 +67,10 @@ semântica de filtros/paginação; muda só o formato de `data`.
 | `publication.year.max` | inteiro | não | não | Ano máximo (inclusive) das publicações. Deve estar entre 1900 e o ano atual; ausente ou vazio significa sem limite superior (sem `min`, sem filtro). Combinado em **AND** com os demais filtros. |
 | `professor.name` | texto | não | não | Nome do docente (sem BM25): full text básico por tokens, case insensitive e ignorando acentos (mesma normalização do `bussola:normalizedName`). Máximo de 200 caracteres; espaços nas pontas são ignorados. Cada termo precisa aparecer no nome (`AND` de `CONTAINS` sobre o nome normalizado). Ausente ou vazio não filtra. |
 | `theme.name` | texto | não | não | Texto aberto buscado no título dos temas de TCC (BM25). Máximo de 200 caracteres; espaços nas pontas são ignorados. Ausente ou vazio não filtra. Mantém só docentes com match e ordena por relevância. O `themes[]` de cada docente traz só os temas com match; docentes sem nenhum tema com match são excluídos. |
+| `theme.count.min` | inteiro | não | não | Quantidade mínima (inclusive) de temas ofertados no período letivo. Inteiro `>= 0`; espaços nas pontas são ignorados. Ausente ou vazio significa sem limite inferior. A contagem considera os temas vinculados ao registro de disponibilidade (`bussola:forTccTheme`) e presentes em `bussola:hasTccTheme`. |
+| `theme.count.max` | inteiro | não | não | Quantidade máxima (inclusive) de temas ofertados no período letivo. Inteiro `>= 0`; ausente ou vazio significa sem limite superior. Combinado em **AND** com `theme.count.min` (`min <= max`). |
+| `sort` | texto | não | não | Campo de ordenação: `name` (nome normalizado), `theme_count` (quantidade de temas ofertados) ou `availability` (disponibilidade). Ausente mantém o comportamento padrão (relevância BM25 quando há `publication.title`/`theme.name`; senão nome). |
+| `order` | texto | não | não | Direção da ordenação: `asc` (default) ou `desc`. Aplica-se ao campo/ordenação primária; o desempate continua por nome normalizado e IRI. Informar `order` sem `sort` ativa a ordenação explícita por nome. |
 | `page` | inteiro | não | não | Página, começando em `1`. Default: `1`. |
 | `page_size` | inteiro | não | não | Itens por página, entre `1` e `SEARCH_PAGE_SIZE_MAX`. Default: `20`. |
 
@@ -99,17 +103,19 @@ Regras de combinação e validação:
   o professor precisa ter ao menos uma publicação com ano no intervalo, e o
   `publications[]` traz só as publicações no intervalo (sem ano são
   descartadas; docentes que ficarem sem nenhuma são excluídos).
-- Parâmetros não repetíveis (`available`, `page`, `page_size`,
+- Parâmetros não repetíveis (`available`, `order`, `page`, `page_size`,
   `publication.title`, `publication.year.min`, `publication.year.max`,
-  `professor.name`, `theme.name`) rejeitam repetição
-  com `400`.
+  `professor.name`, `sort`, `theme.count.min`, `theme.count.max`,
+  `theme.name`) rejeitam repetição com `400`. A query é decodificada no
+  transporte com `github.com/go-playground/form/v4`.
 - Parâmetros desconhecidos são ignorados nesta versão.
 - `page` deve ser `>= 1`; `page_size` deve estar entre `1` e
   `SEARCH_PAGE_SIZE_MAX`; `publication.title`, `professor.name` e
   `theme.name` devem ter no máximo 200 caracteres. `publication.year.min` e
   `publication.year.max` devem ser inteiros entre 1900 e o ano atual, com
-  `min <= max`. Valores fora da faixa
-  retornam `400`.
+  `min <= max`. `theme.count.min`/`max` devem ser inteiros `>= 0`, com
+  `min <= max`. `sort` aceita `name`, `theme_count` ou `availability` e
+  `order` aceita `asc` ou `desc`. Valores fora da faixa retornam `400`.
 
 ### Resposta `/list` (e `/` alias)
 
@@ -209,17 +215,29 @@ Campos:
   existe.
 - `lattes_url`: opcional; omitido quando não existe no grafo.
 
-Ordenação: sem `publication.title`, é o nome normalizado ascendente
-(`bussola:normalizedName`, com fallback para `LCASE(foaf:name)`) e, como
-desempate estável, o IRI/UUID do professor. Isso evita repetir ou pular
-registros na paginação quando há nomes iguais.
+Ordenação: sem `sort` e sem `publication.title`/`theme.name`, é o nome
+normalizado ascendente (`bussola:normalizedName`, com fallback para
+`LCASE(foaf:name)`) e, como desempate estável, o IRI/UUID do professor. Isso
+evita repetir ou pular registros na paginação quando há nomes iguais.
 
-Com `publication.title`, a ordem primária é a relevância BM25 do professor
-(menor score primeiro; professores com o mesmo score compartilham o rank) e o
-desempate continua sendo nome normalizado e IRI. O ranqueamento é resolvido
-uma única vez no Postgres, antes da consulta ao grafo, e vale para todas as
-páginas: o `total` conta os docentes que passam por todos os filtros e a
-página é recortada nessa ordem.
+Com `publication.title`/`theme.name` e sem `sort`, a ordem primária é a
+relevância BM25 do professor (menor score primeiro; professores com o mesmo
+score compartilham o rank) e o desempate continua sendo nome normalizado e
+IRI. O ranqueamento é resolvido uma única vez no Postgres, antes da consulta
+ao grafo, e vale para todas as páginas: o `total` conta os docentes que passam
+por todos os filtros e a página é recortada nessa ordem.
+
+Com `sort` explícito:
+
+- `sort=name`: ordena por `?sortName` (asc/desc), com desempate por IRI.
+- `sort=theme_count`: ordena pela quantidade de temas ofertados no período
+  letivo (mesma contagem de `theme.count.min`/`max`), com desempate por nome
+  e IRI. `order=desc` coloca quem tem mais temas primeiro.
+- `sort=availability`: ordena por disponibilidade no período letivo:
+  disponível (`true`) > indisponível explícito (`false`) > sem registro. Com
+  `order=desc` os disponíveis vêm primeiro; com `order=asc` os sem registro
+  vêm primeiro. O desempate é nome normalizado e IRI.
+- O `sort` explícito prevalece sobre a ordenação automática por relevância.
 
 ### Resposta `/graph` (Reagraph)
 
@@ -264,7 +282,7 @@ Corpo:
 
 | Status | Quando |
 |---|---|
-| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; `publication.title` com mais de 200 caracteres; `publication.year.min`/`max` fora de 1900–ano atual ou `min > max`; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
+| `400 Bad Request` | UUID, booleano, `page` ou `page_size` inválido; `publication.title` com mais de 200 caracteres; `publication.year.min`/`max` fora de 1900–ano atual ou `min > max`; `theme.count.min`/`max` inválido ou `min > max`; `sort`/`order` inválidos; parâmetro não repetível repetido; mais de 20 áreas/organizações/unidades. |
 | `503 Service Unavailable` | Fuseki indisponível, credenciais inválidas, resposta malformada ou status 5xx do grafo; Postgres indisponível ou extensão/índice BM25 ausente na consulta de `publication.title`. |
 | `504 Gateway Timeout` | Timeout da consulta SPARQL, do cliente HTTP ou da consulta BM25 no Postgres. |
 | `500 Internal Server Error` | Erro inesperado ou consulta rejeitada pelo Fuseki por bug interno. |
@@ -330,6 +348,25 @@ curl --get 'http://localhost:8080/search/v1/list' \
 # Nome do tema (BM25, ordem por relevância)
 curl --get 'http://localhost:8080/search/v1/list' \
   --data-urlencode 'theme.name=busca semantica'
+
+# Filtros ricos da gestão: nome, quantidade de temas e disponibilidade
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'professor.name=Maria Silva' \
+  --data-urlencode 'theme.count.min=1' \
+  --data-urlencode 'theme.count.max=3' \
+  --data-urlencode 'available=true'
+
+# Ordenação por quantidade de temas (decrescente) e paginação
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'sort=theme_count' \
+  --data-urlencode 'order=desc' \
+  --data-urlencode 'page=1' \
+  --data-urlencode 'page_size=20'
+
+# Ordenação por disponibilidade (disponíveis primeiro)
+curl --get 'http://localhost:8080/search/v1/list' \
+  --data-urlencode 'sort=availability' \
+  --data-urlencode 'order=desc'
 ```
 
 ## Configuração
@@ -431,8 +468,10 @@ precedidas de uma consulta BM25 quando há `publication.title`):
    exige `?professor brcris:hasPublication ?yearPublication .
    ?yearPublication bussola:year ?yearValue` com `FILTER(?yearValue >= min)` e
    `FILTER(?yearValue <= max)`);
-4. IRIs da página, ordenados por nome ou por `?publicationRank ?sortName`
-   quando o filtro textual está ativo;
+4. IRIs da página, ordenados por nome, por relevância BM25
+   (`?publicationRank`/`?themeRank`) ou pelo campo de `sort`
+   (`?themeCount`/`?availabilityRank`, calculados em subconsultas `OPTIONAL`
+   quando o filtro ou a ordenação correspondente está ativo);
 5. detalhes da página em 5 consultas `VALUES ?professor` separadas
    (core, áreas, temas, disponibilidade, publicações), agrupadas em Go e com
    `publications[]` filtrado em Go para o intervalo de anos.

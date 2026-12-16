@@ -1,4 +1,4 @@
-import type { SearchGraphFilters } from './types'
+import type { SearchGraphFilters, SearchListSortField, SearchListSortOrder } from './types'
 
 /**
  * Base da API sem hardcode.
@@ -166,6 +166,10 @@ export interface SearchGraphQuery {
   filters: SearchGraphFilters
   page: number
   pageSize: number
+  /** Ordenação explícita (apenas `/search/v1/list`). Ausente mantém o default da API. */
+  sort?: SearchListSortField
+  /** Direção da ordenação explícita. Ausente mantém `asc`. */
+  order?: SearchListSortOrder
 }
 
 /**
@@ -182,7 +186,7 @@ export interface SearchGraphQuery {
  *
  * Ex: `/search/v1/graph?organization=<uuid>&organizational_unit=<uuid>&organizational_unit=<uuid>&publication.title=dados&publication.year.min=2020&publication.year.max=2024&professor.name=maria&theme.name=busca&page=1&page_size=20`
  */
-export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQuery): string {
+export function buildSearchGraphQuery({ filters, page, pageSize, sort, order }: SearchGraphQuery): string {
   const params = new URLSearchParams()
   for (const id of filters.knowledgeAreaIds) params.append('knowledge_area', id)
   for (const id of filters.organizationIds) params.append('organization', id)
@@ -198,6 +202,12 @@ export function buildSearchGraphQuery({ filters, page, pageSize }: SearchGraphQu
   if (professorName) params.set('professor.name', professorName)
   const themeTitle = filters.themeTitle.trim()
   if (themeTitle) params.set('theme.name', themeTitle)
+  const themeCountMin = filters.themeCountMin?.trim() ?? ''
+  if (themeCountMin) params.set('theme.count.min', themeCountMin)
+  const themeCountMax = filters.themeCountMax?.trim() ?? ''
+  if (themeCountMax) params.set('theme.count.max', themeCountMax)
+  if (sort) params.set('sort', sort)
+  if (order) params.set('order', order)
   params.append('page', String(page))
   params.append('page_size', String(pageSize))
   return params.toString()

@@ -55,6 +55,10 @@ type SearchInput struct {
 	PublicationYearMax  string
 	ProfessorName       string
 	ThemeName           string
+	ThemeCountMin       string
+	ThemeCountMax       string
+	Sort                string
+	Order               string
 	Page                string
 	PageSize            string
 }
@@ -398,6 +402,20 @@ func (s *Service) build(input SearchInput) (domain.Filters, domain.Page, error) 
 	filters.PublicationYearMin = yearMin
 	filters.PublicationYearMax = yearMax
 
+	themeCountMin, themeCountMax, err := parseThemeCountRange(input.ThemeCountMin, input.ThemeCountMax)
+	if err != nil {
+		return domain.Filters{}, domain.Page{}, err
+	}
+	filters.ThemeCountMin = themeCountMin
+	filters.ThemeCountMax = themeCountMax
+
+	sortField, sortOrder, err := parseSort(input.Sort, input.Order)
+	if err != nil {
+		return domain.Filters{}, domain.Page{}, err
+	}
+	filters.SortField = sortField
+	filters.SortOrder = sortOrder
+
 	if len(input.KnowledgeAreas) > maxKnowledgeAreas {
 		return domain.Filters{}, domain.Page{}, fmt.Errorf(
 			"%w: knowledge_area aceita no máximo %d valores",
@@ -498,6 +516,67 @@ func parseAvailable(raw string) (*bool, error) {
 		return nil, fmt.Errorf("%w: available deve ser true ou false", domain.ErrInvalidInput)
 	}
 	return &value, nil
+}
+
+// parseThemeCountRange valida theme.count.min/max como inteiros >= 0.
+// Ausentes significam sem limite; min > max é inválido.
+func parseThemeCountRange(rawMin, rawMax string) (*int, *int, error) {
+	var min, max *int
+	if trimmed := strings.TrimSpace(rawMin); trimmed != "" {
+		value, err := strconv.Atoi(trimmed)
+		if err != nil || value < 0 {
+			return nil, nil, fmt.Errorf(
+				"%w: theme.count.min deve ser um inteiro maior ou igual a 0",
+				domain.ErrInvalidInput,
+			)
+		}
+		min = &value
+	}
+	if trimmed := strings.TrimSpace(rawMax); trimmed != "" {
+		value, err := strconv.Atoi(trimmed)
+		if err != nil || value < 0 {
+			return nil, nil, fmt.Errorf(
+				"%w: theme.count.max deve ser um inteiro maior ou igual a 0",
+				domain.ErrInvalidInput,
+			)
+		}
+		max = &value
+	}
+	if min != nil && max != nil && *min > *max {
+		return nil, nil, fmt.Errorf(
+			"%w: theme.count.min não pode ser maior que theme.count.max",
+			domain.ErrInvalidInput,
+		)
+	}
+	return min, max, nil
+}
+
+// parseSort valida sort (name|theme_count|availability) e order (asc|desc).
+// Sem sort/order mantém o comportamento padrão (relevância quando houver
+// filtro textual rankeado, senão nome). Informar apenas order ativa a
+// ordenação explícita por nome.
+func parseSort(rawSort, rawOrder string) (domain.SortField, domain.SortOrder, error) {
+	field := domain.SortField(strings.ToLower(strings.TrimSpace(rawSort)))
+	if field != "" && !domain.IsValidSortField(field) {
+		return "", "", fmt.Errorf(
+			"%w: sort deve ser name, theme_count ou availability",
+			domain.ErrInvalidInput,
+		)
+	}
+	order := domain.SortOrder(strings.ToLower(strings.TrimSpace(rawOrder)))
+	if order != "" && !domain.IsValidSortOrder(order) {
+		return "", "", fmt.Errorf(
+			"%w: order deve ser asc ou desc",
+			domain.ErrInvalidInput,
+		)
+	}
+	if order == "" {
+		order = domain.SortOrderAsc
+	}
+	if field == "" && strings.TrimSpace(rawOrder) != "" {
+		field = domain.SortFieldName
+	}
+	return field, order, nil
 }
 
 // parsePublicationYearRange valida publication.year.min/max como inteiros

@@ -5,6 +5,8 @@ import type {
   SearchGraphFilters,
   SearchListProfessor,
   SearchListResponse,
+  SearchListSortField,
+  SearchListSortOrder,
 } from '../lib/types'
 
 interface UseSearchListArgs {
@@ -12,6 +14,10 @@ interface UseSearchListArgs {
   filters: SearchGraphFilters
   page: number
   pageSize: number
+  /** Campo de ordenação explícito; ausente mantém o default da API. */
+  sort?: SearchListSortField
+  /** Direção da ordenação explícita; ausente mantém `asc`. */
+  order?: SearchListSortOrder
   /** Incrementado para forçar nova tentativa com os mesmos parâmetros. */
   reloadToken?: number
   /** Quando `false`, nenhuma requisição é feita e o resultado é vazio. */
@@ -31,7 +37,15 @@ interface UseSearchListResult {
  * Consulta `GET /search/v1/list` (público) com cancelamento.
  * Mesmos filtros/paginação do `/graph`; `data` é o array de docentes.
  */
-export function useSearchList({ filters, page, pageSize, reloadToken = 0, enabled = true }: UseSearchListArgs): UseSearchListResult {
+export function useSearchList({
+  filters,
+  page,
+  pageSize,
+  sort,
+  order,
+  reloadToken = 0,
+  enabled = true,
+}: UseSearchListArgs): UseSearchListResult {
   const [professors, setProfessors] = useState<SearchListProfessor[]>([])
   const [metadata, setMetadata] = useState<PageMetadata>({ total: 0, page, page_size: pageSize })
   const [loading, setLoading] = useState(enabled)
@@ -51,7 +65,9 @@ export function useSearchList({ filters, page, pageSize, reloadToken = 0, enable
     filters.publicationYearMax.trim(),
     filters.professorName.trim(),
     filters.themeTitle.trim(),
-  ])}|${page}|${pageSize}|${reloadToken}|${enabled ? 'on' : 'off'}`
+    filters.themeCountMin?.trim() ?? '',
+    filters.themeCountMax?.trim() ?? '',
+  ])}|${page}|${pageSize}|${sort ?? ''}|${order ?? ''}|${reloadToken}|${enabled ? 'on' : 'off'}`
   if (prevKey !== requestKey) {
     setPrevKey(requestKey)
     setProfessors([])
@@ -66,7 +82,7 @@ export function useSearchList({ filters, page, pageSize, reloadToken = 0, enable
     if (!enabled) return () => controller.abort()
 
     const current = ++requestId.current
-    const path = buildSearchListPath({ filters, page, pageSize })
+    const path = buildSearchListPath({ filters, page, pageSize, sort, order })
 
     fetchJson<SearchListResponse>(path, { signal: controller.signal })
       .then((response) => {
@@ -97,7 +113,7 @@ export function useSearchList({ filters, page, pageSize, reloadToken = 0, enable
       })
 
     return () => controller.abort()
-  }, [requestKey, filters, page, pageSize, reloadToken, enabled])
+  }, [requestKey, filters, page, pageSize, sort, order, reloadToken, enabled])
 
   return { professors, metadata, loading, error, requestPath }
 }

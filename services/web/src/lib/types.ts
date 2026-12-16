@@ -193,7 +193,10 @@ export interface KnowledgeAreaList {
   data: KnowledgeArea[]
 }
 
-/** Filtros aplicados ao `GET /search/v1/graph`. */
+export type SearchListSortField = 'name' | 'theme_count' | 'availability'
+export type SearchListSortOrder = 'asc' | 'desc'
+
+/** Filtros aplicados ao `GET /search/v1/graph` (e `/list`). */
 export interface SearchGraphFilters {
   knowledgeAreaIds: string[]
   organizationIds: string[]
@@ -210,4 +213,8 @@ export interface SearchGraphFilters {
   professorName: string
   /** Título do tema (texto livre). Vazio = sem filtro. Enviado como `theme.name`. */
   themeTitle: string
+  /** Mínimo de temas ofertados (inteiro >= 0). Opcional. Enviado como `theme.count.min`. */
+  themeCountMin?: string
+  /** Máximo de temas ofertados (inteiro >= 0). Opcional. Enviado como `theme.count.max`. */
+  themeCountMax?: string
 }

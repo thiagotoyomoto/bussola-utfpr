@@ -120,22 +120,76 @@
 }
 
 .management-filters {
-  align-items: center;
+  align-items: flex-end;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1.5rem;
 }
 
-.management-search {
-  align-items: center;
+.management-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.management-filter-field--search {
+  flex: 1 1 18rem;
+  min-width: 14rem;
+}
+
+.management-filter-label {
+  color: #321e4b;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.management-filter-group {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.management-filter-group > legend {
+  line-height: 1.2;
+  padding: 0;
+}
+
+.management-filter-group__fields {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.management-search,
+.management-filters .management-select,
+.management-filters .management-number {
   background: #fff;
   border: 0.0625rem solid #321e4b;
   border-radius: var(--radius);
+  box-sizing: border-box;
+  color: #321e4b;
+  font: inherit;
+  height: 2.75rem;
+  max-width: 100%;
+  padding: 0 0.75rem;
+}
+
+.management-search {
+  align-items: center;
   display: flex;
-  flex: 1;
   gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
+  width: 100%;
+}
+
+.management-search:focus-within {
+  outline: 0.1875rem solid #174ea6;
+  outline-offset: 0.1875rem;
 }
 
 .management-search svg {
@@ -152,19 +206,55 @@
 .management-search input {
   background: transparent;
   border: 0;
+  box-sizing: border-box;
   font: inherit;
+  height: 100%;
   min-width: 0;
+  padding: 0;
   width: 100%;
 }
 
-.management-filters select {
-  background: transparent;
+.management-search input:focus-visible {
+  outline: none;
+}
+
+.management-filters .management-select {
+  cursor: pointer;
+  justify-content: space-between;
+  min-width: 10rem;
+  text-align: left;
+  width: 10.5rem;
+}
+
+.management-filters .management-number {
+  width: 7.5rem;
+}
+
+.management-search-button {
+  align-items: center;
+  background: #ffd54f;
   border: 0.0625rem solid #321e4b;
   border-radius: var(--radius);
-  font: inherit;
-  max-width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+  color: #321e4b;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 2.75rem;
+  justify-content: center;
+  min-width: 2.75rem;
+  padding: 0.5rem;
+}
+
+.management-search-button svg {
+  display: block;
+  fill: none;
+  height: 1.25rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+  width: 1.25rem;
 }
 
 .teacher-table__state {
@@ -209,6 +299,29 @@ a:focus-visible,
   .management-filters {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .management-filter-field,
+  .management-filter-group {
+    width: 100%;
+  }
+
+  .management-filter-group__fields {
+    width: 100%;
+  }
+
+  .management-filter-group__fields .management-filter-field {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .management-filters .management-select,
+  .management-filters .management-number {
+    width: 100%;
+  }
+
+  .management-search-button {
+    align-self: flex-start;
   }
 
   .management-heading__identity {

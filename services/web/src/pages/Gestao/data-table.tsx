@@ -2,8 +2,10 @@ import { useId } from "react"
 import {
   useTable,
   type ColumnDef,
+  type PaginationState,
   type ReactTable,
   type RowData,
+  type Updater,
 } from "@tanstack/react-table"
 import {
   ChevronLeft,
@@ -33,6 +35,15 @@ import { features, type DataTableFeatures } from "./data-table-features"
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 25]
 
+export interface ServerPaginationProps {
+  /** Página atual (1-based). */
+  page: number
+  pageSize: number
+  total: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}
+
 interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<DataTableFeatures, TData>[]
   data: TData[]
@@ -40,6 +51,8 @@ interface DataTableProps<TData extends RowData> {
   emptyMessage?: string
   pageSizeOptions?: number[]
   loading?: boolean
+  /** Quando informado, a paginação é controlada pelo servidor. */
+  serverPagination?: ServerPaginationProps
 }
 
 function TableCellSkeleton({ columnId }: { columnId: string }) {
@@ -176,13 +189,44 @@ export function DataTable<TData extends RowData>({
   emptyMessage = "Nenhum resultado encontrado.",
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   loading = false,
+  serverPagination,
 }: DataTableProps<TData>) {
+  const serverPaginationState: PaginationState | undefined = serverPagination
+    ? {
+        pageIndex: Math.max(0, serverPagination.page - 1),
+        pageSize: Math.max(1, serverPagination.pageSize),
+      }
+    : undefined
   const table = useTable({
     features,
     data,
     columns,
+    ...(serverPagination && serverPaginationState
+      ? {
+          manualPagination: true,
+          rowCount: serverPagination.total,
+          pageCount: Math.max(
+            1,
+            Math.ceil(serverPagination.total / serverPaginationState.pageSize),
+          ),
+          state: { pagination: serverPaginationState },
+          onPaginationChange: (updater: Updater<PaginationState>) => {
+            const current = serverPaginationState
+            const next = typeof updater === "function" ? updater(current) : updater
+            if (next.pageSize !== current.pageSize) {
+              serverPagination.onPageSizeChange(next.pageSize)
+              return
+            }
+            if (next.pageIndex !== current.pageIndex) {
+              serverPagination.onPageChange(next.pageIndex + 1)
+            }
+          },
+        }
+      : {}),
   })
-  const skeletonRowCount = loading ? table.state.pagination.pageSize : 0
+  const skeletonRowCount = loading
+    ? serverPaginationState?.pageSize ?? table.state.pagination.pageSize
+    : 0
 
   return (
     <div

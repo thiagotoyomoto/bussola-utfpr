@@ -233,6 +233,31 @@ func TestServiceRejectsInvalidInputBeforeCallingGraph(t *testing.T) {
 			input: SearchInput{PageSize: "muitos"},
 			field: "page_size",
 		},
+		{
+			name:  "theme.count.min negativo",
+			input: SearchInput{ThemeCountMin: "-1"},
+			field: "theme.count.min",
+		},
+		{
+			name:  "theme.count.max não numérico",
+			input: SearchInput{ThemeCountMax: "abc"},
+			field: "theme.count.max",
+		},
+		{
+			name:  "theme.count.min maior que max",
+			input: SearchInput{ThemeCountMin: "4", ThemeCountMax: "2"},
+			field: "theme.count.min",
+		},
+		{
+			name:  "sort inválido",
+			input: SearchInput{Sort: "publications"},
+			field: "sort",
+		},
+		{
+			name:  "order inválido",
+			input: SearchInput{Order: "up"},
+			field: "order",
+		},
 	}
 
 	for _, test := range tests {
@@ -462,6 +487,39 @@ func TestServiceRejectsPublicationFilterWithoutStore(t *testing.T) {
 	}
 	if graph.called != 0 {
 		t.Fatalf("SearchProfessors chamado %d vez(es), esperado 0", graph.called)
+	}
+}
+
+func TestServiceParsesThemeCountAndSorting(t *testing.T) {
+	graph := &fakeGraph{}
+	service := NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
+
+	_, err := service.Search(context.Background(), SearchInput{
+		ThemeCountMin: " 2 ",
+		ThemeCountMax: "5",
+		Sort:          " AVAILABILITY ",
+		Order:         " DESC ",
+	})
+	if err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+	if graph.filters.ThemeCountMin == nil || *graph.filters.ThemeCountMin != 2 {
+		t.Fatalf("ThemeCountMin = %v, esperado 2", graph.filters.ThemeCountMin)
+	}
+	if graph.filters.ThemeCountMax == nil || *graph.filters.ThemeCountMax != 5 {
+		t.Fatalf("ThemeCountMax = %v, esperado 5", graph.filters.ThemeCountMax)
+	}
+	if graph.filters.SortField != domain.SortFieldAvailability || graph.filters.SortOrder != domain.SortOrderDesc {
+		t.Fatalf("sort = (%q, %q), esperado (availability, desc)", graph.filters.SortField, graph.filters.SortOrder)
+	}
+
+	graph = &fakeGraph{}
+	service = NewService(graph, Config{PageSizeDefault: 20, PageSizeMax: 100})
+	if _, err := service.Search(context.Background(), SearchInput{Order: "desc"}); err != nil {
+		t.Fatalf("Search() erro = %v", err)
+	}
+	if graph.filters.SortField != domain.SortFieldName || graph.filters.SortOrder != domain.SortOrderDesc {
+		t.Fatalf("order sem sort = (%q, %q), esperado (name, desc)", graph.filters.SortField, graph.filters.SortOrder)
 	}
 }
 

@@ -39,6 +39,8 @@ function stableFiltersKey(filters: SearchGraphFilters): string {
     filters.publicationYearMax.trim(),
     filters.professorName.trim(),
     filters.themeTitle.trim(),
+    filters.themeCountMin?.trim() ?? '',
+    filters.themeCountMax?.trim() ?? '',
   ])
 }
 

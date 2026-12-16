@@ -392,6 +392,139 @@ func TestQueryStructure(t *testing.T) {
 	}
 }
 
+func TestQueryThemeCountFilter(t *testing.T) {
+	builder := newTestBuilder(t)
+	min := 1
+	max := 3
+	filters := domain.Filters{ThemeCountMin: &min, ThemeCountMax: &max}
+
+	query := builder.PageQuery(filters, domain.Page{Page: 1, PageSize: 20}, []uuid.UUID{term})
+
+	assertQueryContains(t, query,
+		"OPTIONAL {",
+		"SELECT ?professor (COUNT(DISTINCT ?themeCountTheme) AS ?themeCountRaw)",
+		"VALUES ?themeCountTerm",
+		"<urn:bussola:academic-term:"+term.String()+">",
+		"?professor vivo:relatedBy ?themeCountAvailability",
+		"?themeCountAvailability a bussola:AdvisingAvailability",
+		"bussola:forAcademicTerm ?themeCountTerm",
+		"bussola:forTccTheme ?themeCountTheme",
+		"?professor bussola:hasTccTheme ?themeCountTheme",
+		"GROUP BY ?professor",
+		"BIND(COALESCE(?themeCountRaw, 0) AS ?themeCount)",
+		"FILTER(?themeCount >= 1)",
+		"FILTER(?themeCount <= 3)",
+	)
+	assertQueryAbsent(t, query, "?themeCount ?sortName ?professor")
+}
+
+func TestQuerySortingOptions(t *testing.T) {
+	builder := newTestBuilder(t)
+	page := domain.Page{Page: 1, PageSize: 20}
+	terms := []uuid.UUID{term}
+
+	t.Run("nome desc", func(t *testing.T) {
+		query := builder.PageQuery(domain.Filters{
+			SortField: domain.SortFieldName,
+			SortOrder: domain.SortOrderDesc,
+		}, page, terms)
+		assertQueryContains(t, query, "SELECT DISTINCT ?professor ?name ?sortName", "ORDER BY DESC(?sortName) ?professor")
+		assertQueryAbsent(t, query, "?themeCount", "?availabilityRank")
+	})
+
+	t.Run("quantidade de temas asc", func(t *testing.T) {
+		query := builder.PageQuery(domain.Filters{
+			SortField: domain.SortFieldThemeCount,
+			SortOrder: domain.SortOrderAsc,
+		}, page, terms)
+		assertQueryContains(t, query,
+			"SELECT DISTINCT ?professor ?name ?sortName ?themeCount",
+			"COUNT(DISTINCT ?themeCountTheme)",
+			"ORDER BY ?themeCount ?sortName ?professor",
+		)
+		assertQueryAbsent(t, query, "?availabilityRank")
+	})
+
+	t.Run("quantidade de temas desc", func(t *testing.T) {
+		query := builder.PageQuery(domain.Filters{
+			SortField: domain.SortFieldThemeCount,
+			SortOrder: domain.SortOrderDesc,
+		}, page, terms)
+		assertQueryContains(t, query,
+			"SELECT DISTINCT ?professor ?name ?sortName ?themeCount",
+			"ORDER BY DESC(?themeCount) ?sortName ?professor",
+		)
+	})
+
+	t.Run("disponibilidade desc", func(t *testing.T) {
+		query := builder.PageQuery(domain.Filters{
+			SortField: domain.SortFieldAvailability,
+			SortOrder: domain.SortOrderDesc,
+		}, page, terms)
+		assertQueryContains(t, query,
+			"SELECT DISTINCT ?professor ?name ?sortName ?availabilityRank",
+			"?availabilitySortRecord a bussola:AdvisingAvailability",
+			"bussola:isAvailable ?availabilitySortAvailable",
+			"bussola:forAcademicTerm ?availabilitySortTerm",
+			"VALUES ?availabilitySortTerm",
+			"BIND(IF(?availabilitySortAvailable, 1, 0) AS ?availabilityRankValue)",
+			"BIND(COALESCE(?availabilityRankRaw, -1) AS ?availabilityRank)",
+			"ORDER BY DESC(?availabilityRank) ?sortName ?professor",
+		)
+	})
+
+	t.Run("disponibilidade asc sem termos", func(t *testing.T) {
+		query := builder.PageQuery(domain.Filters{
+			SortField: domain.SortFieldAvailability,
+			SortOrder: domain.SortOrderAsc,
+		}, page, nil)
+		assertQueryContains(t, query,
+			"VALUES ?availabilitySortTerm { }",
+			"ORDER BY ?availabilityRank ?sortName ?professor",
+		)
+	})
+
+	t.Run("tema conta uma vez com filtro e ordenação", func(t *testing.T) {
+		min := 0
+		query := builder.PageQuery(domain.Filters{
+			ThemeCountMin: &min,
+			SortField:     domain.SortFieldThemeCount,
+		}, page, terms)
+		if count := strings.Count(query, "COUNT(DISTINCT ?themeCountTheme)"); count != 1 {
+			t.Fatalf("bloco de contagem de temas repetido %d vezes:\n%s", count, query)
+		}
+	})
+
+	t.Run("ordenação explícita por nome ignora relevância BM25", func(t *testing.T) {
+		query := builder.PageQuery(domain.Filters{
+			PublicationTitle: "dados",
+			PublicationProfessors: []domain.PublicationTitleMatch{
+				{ProfessorID: professorA, Score: -4.51, Rank: 1},
+			},
+			SortField: domain.SortFieldName,
+		}, page, terms)
+		assertQueryContains(t, query, "ORDER BY ?sortName ?professor")
+		assertQueryAbsent(t, query, "ORDER BY ?publicationRank")
+	})
+}
+
+func TestQuerySharesWhereBetweenTotalAndPageWithThemeCountFilter(t *testing.T) {
+	builder := newTestBuilder(t)
+	min := 2
+	max := 4
+	filters := domain.Filters{ThemeCountMin: &min, ThemeCountMax: &max}
+	terms := []uuid.UUID{term}
+
+	total := builder.TotalQuery(filters, terms)
+	page := builder.PageQuery(filters, domain.Page{Page: 2, PageSize: 10}, terms)
+
+	totalWhere := whereSection(t, total)
+	pageWhere := whereSection(t, page)
+	if totalWhere != pageWhere {
+		t.Fatalf("WHERE de total e página divergem:\n--- total ---\n%s\n--- página ---\n%s", totalWhere, pageWhere)
+	}
+}
+
 func TestQuerySharesWhereBetweenTotalAndPage(t *testing.T) {
 	builder := newTestBuilder(t)
 	terms := []uuid.UUID{term}

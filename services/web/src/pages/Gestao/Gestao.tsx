@@ -1,12 +1,25 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { Search } from 'lucide-react'
 import './Gestao.css'
 import type { NavigateToPage } from '../../types'
-import type { SearchGraphFilters, SearchListProfessor } from '../../lib/types'
+import type {
+  SearchGraphFilters,
+  SearchListProfessor,
+  SearchListSortField,
+  SearchListSortOrder,
+} from '../../lib/types'
 import { ApiError, fetchJson } from '../../lib/api'
 import { useOrganizations } from '../../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../../hooks/useOrganizationalUnits'
 import { useSearchList } from '../../hooks/useSearchList'
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select'
 import { Skeleton } from '../../components/ui/skeleton'
 import { createTeacherColumns } from './columns'
 import { DataTable } from './data-table'
@@ -27,9 +40,34 @@ function isDainfUnit(unit: { acronym: string; name: string }): boolean {
   return `${unit.acronym} ${unit.name}`.toLocaleLowerCase('pt-BR').includes('dainf')
 }
 
+interface GestaoFilterValues {
+  query: string
+  availability: string
+  themeCountMin: string
+  themeCountMax: string
+  sortField: SearchListSortField
+  sortOrder: SearchListSortOrder
+}
+
+const INITIAL_APPLIED_FILTERS: GestaoFilterValues = {
+  query: '',
+  availability: 'todas',
+  themeCountMin: '',
+  themeCountMax: '',
+  sortField: 'name',
+  sortOrder: 'asc',
+}
+
 function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [query, setQuery] = useState('')
   const [availability, setAvailability] = useState('todas')
+  const [themeCountMin, setThemeCountMin] = useState('')
+  const [themeCountMax, setThemeCountMax] = useState('')
+  const [sortField, setSortField] = useState<SearchListSortField>('name')
+  const [sortOrder, setSortOrder] = useState<SearchListSortOrder>('asc')
+  const [appliedFilters, setAppliedFilters] = useState<GestaoFilterValues>(INITIAL_APPLIED_FILTERS)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [reloadToken, setReloadToken] = useState(0)
   const [professorToRemove, setProfessorToRemove] = useState<SearchListProfessor | null>(null)
   const [removingProfessorId, setRemovingProfessorId] = useState<string | null>(null)
@@ -45,10 +83,27 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
     () => units.filter(isDainfUnit).map((unit) => unit.id),
     [units],
   )
-  const listFilters = useMemo(
+  const summaryFilters = useMemo(
     () => ({ ...EMPTY_FILTERS, organizationalUnitIds: departmentUnitIds }),
     [departmentUnitIds],
   )
+  const listFilters = useMemo(
+    () => ({
+      ...EMPTY_FILTERS,
+      organizationalUnitIds: departmentUnitIds,
+      professorName: appliedFilters.query,
+      available:
+        appliedFilters.availability === 'sim'
+          ? true
+          : appliedFilters.availability === 'nao'
+            ? false
+            : null,
+      themeCountMin: appliedFilters.themeCountMin,
+      themeCountMax: appliedFilters.themeCountMax,
+    }),
+    [departmentUnitIds, appliedFilters],
+  )
+  const listEnabled = !organizationsLoading && !unitsLoading && departmentUnitIds.length > 0
   const {
     professors,
     metadata,
@@ -56,24 +111,44 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
     error: professorsError,
   } = useSearchList({
     filters: listFilters,
+    page,
+    pageSize,
+    sort: appliedFilters.sortField,
+    order: appliedFilters.sortOrder,
+    reloadToken,
+    enabled: listEnabled,
+  })
+  const {
+    professors: summaryProfessors,
+    metadata: summaryMetadata,
+    loading: summaryLoading,
+    error: summaryError,
+  } = useSearchList({
+    filters: summaryFilters,
     page: 1,
     pageSize: 100,
     reloadToken,
-    enabled: !organizationsLoading && !unitsLoading && departmentUnitIds.length > 0,
+    enabled: listEnabled,
   })
-  const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
-  const filteredProfessors = useMemo(
-    () =>
-      professors.filter((professor) => {
-        const matchesName = professor.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
-        const matchesAvailability =
-          availability === 'todas' ||
-          (availability === 'sim' && professor.available === true) ||
-          (availability === 'nao' && professor.available === false)
-        return matchesName && matchesAvailability
-      }),
-    [professors, normalizedQuery, availability],
-  )
+  const hasActiveFilters =
+    appliedFilters.query !== '' ||
+    appliedFilters.availability !== 'todas' ||
+    appliedFilters.themeCountMin !== '' ||
+    appliedFilters.themeCountMax !== ''
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setAppliedFilters({
+      query: query.trim(),
+      availability,
+      themeCountMin: themeCountMin.trim(),
+      themeCountMax: themeCountMax.trim(),
+      sortField,
+      sortOrder,
+    })
+    setPage(1)
+    setReloadToken((token) => token + 1)
+  }
   const handleRemoveProfessor = useCallback((professor: SearchListProfessor) => {
     setRemoveError(null)
     setRemoveStatus('')
@@ -92,6 +167,7 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
       })
       setRemoveStatus(`${professor.name} foi removido com sucesso.`)
       setProfessorToRemove(null)
+      setPage(1)
       setReloadToken((token) => token + 1)
     } catch (error) {
       setRemoveError(
@@ -113,18 +189,19 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
       }),
     [onNavigate, handleRemoveProfessor, removingProfessorId],
   )
-  const availableCount = professors.filter((professor) => professor.available === true).length
-  const topicCount = professors.reduce(
+  const availableCount = summaryProfessors.filter((professor) => professor.available === true).length
+  const topicCount = summaryProfessors.reduce(
     (total, professor) => total + (professor.themes?.filter((theme) => theme.active !== false).length ?? 0),
     0,
   )
-  const totalCount = metadata.total
+  const totalCount = summaryMetadata.total
   const availabilityRate =
-    totalCount > 0 && professors.length > 0
-      ? Math.round((availableCount / professors.length) * 100)
+    summaryMetadata.total > 0 && summaryProfessors.length > 0
+      ? Math.round((availableCount / summaryProfessors.length) * 100)
       : null
   const loading = organizationsLoading || unitsLoading || professorsLoading
-  const loadError = organizationsError ?? unitsError ?? professorsError
+  const statsLoading = organizationsLoading || unitsLoading || summaryLoading
+  const loadError = organizationsError ?? unitsError ?? professorsError ?? summaryError
   const noDepartmentUnit = !loading && !loadError && departmentUnitIds.length === 0
 
   return (
@@ -151,12 +228,12 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
           className="management-stats"
           role="group"
           aria-label="Indicadores do departamento DAINF"
-          aria-busy={loading}
+          aria-busy={statsLoading}
         >
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Taxa de disponibilidade</h2></div>
             <div className="management-stat__value">
-              {loading ? (
+              {statsLoading ? (
                 <div className="flex h-[3.75rem] items-center" aria-hidden="true">
                   <Skeleton className="h-10 w-20" />
                 </div>
@@ -165,20 +242,20 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
               )}
             </div>
             <div className="management-stat__description">
-              {loading ? (
+              {statsLoading ? (
                 <div className="flex h-12 flex-col justify-center gap-2" aria-hidden="true">
                   <Skeleton className="h-4 w-full max-w-60" />
                   <Skeleton className="h-4 w-2/3 max-w-40" />
                 </div>
               ) : (
-                `${availableCount} de ${professors.length} docentes com disponibilidade informada.`
+                `${availableCount} de ${summaryProfessors.length} docentes com disponibilidade informada.`
               )}
             </div>
           </article>
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Docentes cadastrados</h2></div>
             <div className="management-stat__value">
-              {loading ? (
+              {statsLoading ? (
                 <div className="flex h-[3.75rem] items-center" aria-hidden="true">
                   <Skeleton className="h-10 w-12" />
                 </div>
@@ -191,7 +268,7 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Temas ofertados</h2></div>
             <div className="management-stat__value">
-              {loading ? (
+              {statsLoading ? (
                 <div className="flex h-[3.75rem] items-center" aria-hidden="true">
                   <Skeleton className="h-10 w-12" />
                 </div>
@@ -206,32 +283,132 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
         <form
           className="management-filters"
           role="search"
-          onSubmit={(event: FormEvent<HTMLFormElement>) => event.preventDefault()}
+          onSubmit={handleSearch}
         >
-          <label className="management-search" htmlFor="management-search">
-            <span className="visually-hidden">Buscar docente</span>
-            <input
-              id="management-search"
-              type="search"
-              name="q"
-              placeholder="Buscar por docente..."
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-          <label className="visually-hidden" htmlFor="availability-filter">
-            Filtrar por disponibilidade para orientação
-          </label>
-          <select
-            id="availability-filter"
-            name="disponibilidade"
-            value={availability}
-            onChange={(event) => setAvailability(event.target.value)}
+          <div className="management-filter-field management-filter-field--search">
+            <label className="management-filter-label" htmlFor="management-search">
+              Buscar docente
+            </label>
+            <div className="management-search">
+              <input
+                id="management-search"
+                type="search"
+                name="q"
+                placeholder="Digite o nome do docente..."
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className="management-filter-field">
+            <label className="management-filter-label" htmlFor="availability-filter">
+              Disponibilidade
+            </label>
+            <Select
+              name="disponibilidade"
+              value={availability}
+              onValueChange={(value) => {
+                if (value !== null) setAvailability(value)
+              }}
+            >
+              <SelectTrigger id="availability-filter" className="management-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas">Todas</SelectItem>
+                <SelectItem value="sim">Sim</SelectItem>
+                <SelectItem value="nao">Não</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <fieldset className="management-filter-group">
+            <legend className="management-filter-label">Temas</legend>
+            <div className="management-filter-group__fields">
+              <div className="management-filter-field">
+                <label className="management-filter-label" htmlFor="theme-count-min">
+                  Min
+                </label>
+                <input
+                  id="theme-count-min"
+                  className="management-number"
+                  type="number"
+                  name="theme_count_min"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={themeCountMin}
+                  onChange={(event) => setThemeCountMin(event.target.value)}
+                />
+              </div>
+              <div className="management-filter-field">
+                <label className="management-filter-label" htmlFor="theme-count-max">
+                  Max
+                </label>
+                <input
+                  id="theme-count-max"
+                  className="management-number"
+                  type="number"
+                  name="theme_count_max"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={themeCountMax}
+                  onChange={(event) => setThemeCountMax(event.target.value)}
+                />
+              </div>
+            </div>
+          </fieldset>
+          <div className="management-filter-field">
+            <label className="management-filter-label" htmlFor="sort-field">
+              Ordenar por
+            </label>
+            <Select
+              name="sort"
+              value={sortField}
+              onValueChange={(value) => {
+                if (value !== null) setSortField(value as SearchListSortField)
+              }}
+            >
+              <SelectTrigger id="sort-field" className="management-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Nome</SelectItem>
+                <SelectItem value="theme_count">Temas ofertados</SelectItem>
+                <SelectItem value="availability">Disponibilidade</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="management-filter-field">
+            <label className="management-filter-label" htmlFor="sort-order">
+              Ordem
+            </label>
+            <Select
+              name="order"
+              value={sortOrder}
+              onValueChange={(value) => {
+                if (value !== null) setSortOrder(value as SearchListSortOrder)
+              }}
+            >
+              <SelectTrigger id="sort-order" className="management-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="asc">Crescente</SelectItem>
+                <SelectItem value="desc">Decrescente</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <button
+            type="submit"
+            className="management-search-button"
+            aria-label="Buscar docentes"
+            title="Buscar docentes"
           >
-            <option value="todas">Disponibilidade: Todas</option>
-            <option value="sim">Disponível: Sim</option>
-            <option value="nao">Disponível: Não</option>
-          </select>
+            <Search aria-hidden="true" />
+          </button>
         </form>
         <p
           className="sr-only"
@@ -241,7 +418,7 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
         >
           {loading
             ? null
-            : `${filteredProfessors.length} ${filteredProfessors.length === 1 ? 'docente encontrado' : 'docentes encontrados'}.`}
+            : `${metadata.total} ${metadata.total === 1 ? 'docente encontrado' : 'docentes encontrados'}.`}
         </p>
         {removeStatus && (
           <p className="teacher-table__state" role="status" aria-live="polite">
@@ -265,13 +442,23 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
         {!loadError && !noDepartmentUnit && (
           <DataTable
             columns={columns}
-            data={filteredProfessors}
+            data={professors}
             loading={loading}
+            serverPagination={{
+              page,
+              pageSize,
+              total: metadata.total,
+              onPageChange: setPage,
+              onPageSizeChange: (nextPageSize) => {
+                setPageSize(nextPageSize)
+                setPage(1)
+              },
+            }}
             caption="Temas ofertados e disponibilidade de cada docente. A API atual não fornece a data da última atualização."
             emptyMessage={
-              professors.length === 0
-                ? 'Nenhum docente cadastrado neste departamento.'
-                : 'Nenhum docente corresponde aos filtros selecionados.'
+              hasActiveFilters
+                ? 'Nenhum docente corresponde aos filtros selecionados.'
+                : 'Nenhum docente cadastrado neste departamento.'
             }
           />
         )}

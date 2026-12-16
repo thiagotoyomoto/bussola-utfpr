@@ -180,6 +180,63 @@ func TestSearchParsesAllFilters(t *testing.T) {
 	}
 }
 
+func TestSearchParsesRichFiltersSortingAndPagination(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Items: []domain.Professor{}, Total: 0}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	query := url.Values{}
+	query.Set("professor.name", "Maria Silva")
+	query.Set("theme.count.min", "1")
+	query.Set("theme.count.max", "3")
+	query.Set("available", "true")
+	query.Set("sort", "theme_count")
+	query.Set("order", "desc")
+	query.Set("page", "2")
+	query.Set("page_size", "15")
+
+	recorder := doGet(t, mux, "/search/v1/list?"+query.Encode())
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200 (corpo: %s)", recorder.Code, recorder.Body.String())
+	}
+	if graph.calls != 1 {
+		t.Fatalf("Graph chamado %d vez(es), esperado 1", graph.calls)
+	}
+	if graph.filters.ProfessorName != "Maria Silva" {
+		t.Errorf("filters.ProfessorName = %q", graph.filters.ProfessorName)
+	}
+	if graph.filters.ThemeCountMin == nil || *graph.filters.ThemeCountMin != 1 {
+		t.Errorf("filters.ThemeCountMin = %v, esperado 1", graph.filters.ThemeCountMin)
+	}
+	if graph.filters.ThemeCountMax == nil || *graph.filters.ThemeCountMax != 3 {
+		t.Errorf("filters.ThemeCountMax = %v, esperado 3", graph.filters.ThemeCountMax)
+	}
+	if graph.filters.Available == nil || !*graph.filters.Available {
+		t.Errorf("filters.Available = %v, esperado true", graph.filters.Available)
+	}
+	if graph.filters.SortField != domain.SortFieldThemeCount {
+		t.Errorf("filters.SortField = %q, esperado theme_count", graph.filters.SortField)
+	}
+	if graph.filters.SortOrder != domain.SortOrderDesc {
+		t.Errorf("filters.SortOrder = %q, esperado desc", graph.filters.SortOrder)
+	}
+	if graph.page != (domain.Page{Page: 2, PageSize: 15}) {
+		t.Errorf("page = %+v, esperado {2 15}", graph.page)
+	}
+}
+
+func TestSearchIgnoresMalformedUnknownQueryKeys(t *testing.T) {
+	graph := &fakeGraph{result: domain.Result{Items: []domain.Professor{}, Total: 0}}
+	mux := newMux(graph, defaultAppConfig(), 20)
+
+	recorder := doGet(t, mux, "/search/v1/list?desconhecido[=valor&professor.name=Maria")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, esperado 200 (corpo: %s)", recorder.Code, recorder.Body.String())
+	}
+	if graph.filters.ProfessorName != "Maria" {
+		t.Errorf("filters.ProfessorName = %q, esperado Maria", graph.filters.ProfessorName)
+	}
+}
+
 func TestSearchParsesPublicationTitle(t *testing.T) {
 	graph := &fakeGraph{result: domain.Result{Items: []domain.Professor{}, Total: 0}}
 	publications := &fakePublicationTitles{matches: []domain.PublicationTitleMatch{
@@ -239,6 +296,26 @@ func TestSearchRejectsRepeatedNonRepeatableParams(t *testing.T) {
 			name:  "publication.title",
 			query: url.Values{"publication.title": {"dados", "abertos"}},
 			field: "publication.title",
+		},
+		{
+			name:  "theme.count.min",
+			query: url.Values{"theme.count.min": {"1", "2"}},
+			field: "theme.count.min",
+		},
+		{
+			name:  "theme.count.max",
+			query: url.Values{"theme.count.max": {"1", "2"}},
+			field: "theme.count.max",
+		},
+		{
+			name:  "sort",
+			query: url.Values{"sort": {"name", "availability"}},
+			field: "sort",
+		},
+		{
+			name:  "order",
+			query: url.Values{"order": {"asc", "desc"}},
+			field: "order",
 		},
 	}
 
@@ -384,6 +461,31 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 			name:  "publication.title acima do limite",
 			query: url.Values{"publication.title": {strings.Repeat("a", 201)}},
 			field: "publication.title",
+		},
+		{
+			name:  "theme.count.min negativo",
+			query: url.Values{"theme.count.min": {"-1"}},
+			field: "theme.count.min",
+		},
+		{
+			name:  "theme.count.max não numérico",
+			query: url.Values{"theme.count.max": {"muitos"}},
+			field: "theme.count.max",
+		},
+		{
+			name:  "theme.count.min maior que max",
+			query: url.Values{"theme.count.min": {"3"}, "theme.count.max": {"1"}},
+			field: "theme.count.min",
+		},
+		{
+			name:  "sort inválido",
+			query: url.Values{"sort": {"publications"}},
+			field: "sort",
+		},
+		{
+			name:  "order inválido",
+			query: url.Values{"order": {"up"}},
+			field: "order",
 		},
 	}
 
@@ -860,8 +962,8 @@ func TestGraphReturnsNodesAndEdges(t *testing.T) {
 					Path: "exatas/comp/eng",
 				}},
 				Themes: []domain.Theme{{
-					ID:     testTheme,
-					Title:  "Busca semântica",
+					ID:    testTheme,
+					Title: "Busca semântica",
 				}},
 				Publications: []domain.Publication{{
 					ID:    testPublication,

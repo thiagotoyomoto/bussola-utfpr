@@ -187,7 +187,51 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 		offset = 0
 	}
 
-	order := "ORDER BY ?sortName ?professor"
+	sortBlocks := make([]string, 0, 2)
+	if filters.SortField == domain.SortFieldThemeCount && !hasThemeCountFilter(filters) {
+		sortBlocks = append(sortBlocks, themeCountBlock(b.graph, terms))
+	}
+	if filters.SortField == domain.SortFieldAvailability {
+		sortBlocks = append(sortBlocks, availabilityRankBlock(b.graph, terms))
+	}
+
+	selectHeader := "SELECT DISTINCT ?professor ?name ?sortName"
+	if filters.SortField == domain.SortFieldThemeCount {
+		selectHeader += " ?themeCount"
+	}
+	if filters.SortField == domain.SortFieldAvailability {
+		selectHeader += " ?availabilityRank"
+	}
+
+	order := pageOrder(filters)
+	suffix := fmt.Sprintf("%s\nLIMIT %d\nOFFSET %d", order, limit, offset)
+	return b.filteredQuery(
+		selectHeader,
+		filters,
+		terms,
+		suffix,
+		sortBlocks...,
+	)
+}
+
+func pageOrder(filters domain.Filters) string {
+	desc := filters.SortOrder == domain.SortOrderDesc
+	orderVar := func(variable string) string {
+		if desc {
+			return "DESC(" + variable + ")"
+		}
+		return variable
+	}
+
+	switch filters.SortField {
+	case domain.SortFieldName:
+		return "ORDER BY " + orderVar("?sortName") + " ?professor"
+	case domain.SortFieldThemeCount:
+		return "ORDER BY " + orderVar("?themeCount") + " ?sortName ?professor"
+	case domain.SortFieldAvailability:
+		return "ORDER BY " + orderVar("?availabilityRank") + " ?sortName ?professor"
+	}
+
 	if len(filters.PublicationProfessors) > 0 || len(filters.ThemeProfessors) > 0 {
 		// Relevância BM25 primeiro; empates no score compartilham o mesmo
 		// rank e são desempatados por nome, como na ordenação default.
@@ -195,21 +239,15 @@ func (b *QueryBuilder) PageQuery(filters domain.Filters, page domain.Page, terms
 		// do tema para manter a ordem determinística.
 		parts := []string{"ORDER BY"}
 		if len(filters.PublicationProfessors) > 0 {
-			parts = append(parts, "?publicationRank")
+			parts = append(parts, orderVar("?publicationRank"))
 		}
 		if len(filters.ThemeProfessors) > 0 {
-			parts = append(parts, "?themeRank")
+			parts = append(parts, orderVar("?themeRank"))
 		}
 		parts = append(parts, "?sortName", "?professor")
-		order = strings.Join(parts, " ")
+		return strings.Join(parts, " ")
 	}
-	suffix := fmt.Sprintf("%s\nLIMIT %d\nOFFSET %d", order, limit, offset)
-	return b.filteredQuery(
-		"SELECT DISTINCT ?professor ?name ?sortName",
-		filters,
-		terms,
-		suffix,
-	)
+	return "ORDER BY " + orderVar("?sortName") + " ?professor"
 }
 
 // DetailsQuery busca os detalhes da página em uma única consulta.
@@ -426,8 +464,10 @@ func (b *QueryBuilder) FilterUnitLinksQuery(filters domain.Filters, units []uuid
 	return queryPrefixes + "\n\n" + body
 }
 
-func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, terms []uuid.UUID, suffix string) string {
-	where := graphWhere(b.graph, filterBlocks(filters, terms))
+func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, terms []uuid.UUID, suffix string, sortBlocks ...string) string {
+	blocks := filterBlocks(b.graph, filters, terms)
+	blocks = append(blocks, sortBlocks...)
+	where := graphWhere(b.graph, blocks)
 	query := header + "\nWHERE {\n" + where + "\n}"
 	if suffix != "" {
 		query += "\n" + suffix
@@ -435,7 +475,7 @@ func (b *QueryBuilder) filteredQuery(header string, filters domain.Filters, term
 	return queryPrefixes + "\n\n" + query
 }
 
-func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
+func filterBlocks(graph string, filters domain.Filters, terms []uuid.UUID) []string {
 	blocks := []string{baseBlock}
 
 	if len(filters.PublicationProfessors) > 0 {
@@ -458,6 +498,11 @@ func filterBlocks(filters domain.Filters, terms []uuid.UUID) []string {
 
 	if filters.PublicationYearMin != nil || filters.PublicationYearMax != nil {
 		blocks = append(blocks, publicationYearBlock(filters.PublicationYearMin, filters.PublicationYearMax))
+	}
+
+	if hasThemeCountFilter(filters) {
+		blocks = append(blocks, themeCountBlock(graph, terms))
+		blocks = append(blocks, themeCountFilterBlock(filters))
 	}
 
 	if len(filters.KnowledgeAreas) > 0 {
@@ -569,6 +614,79 @@ func publicationYearBlock(min, max *int) string {
 	return strings.Join(lines, "\n")
 }
 
+func hasThemeCountFilter(filters domain.Filters) bool {
+	return filters.ThemeCountMin != nil || filters.ThemeCountMax != nil
+}
+
+// themeCountBlock calcula, por professor, a quantidade de temas ofertados no
+// período letivo (temas ligados ao registro de disponibilidade e presentes em
+// bussola:hasTccTheme). O OPTIONAL + COALESCE garante zero para docentes sem
+// tema/disponibilidade. O bloco só é incluído quando o filtro ou a ordenação
+// por quantidade de temas está ativo.
+func themeCountBlock(graph string, terms []uuid.UUID) string {
+	inner := strings.Join([]string{
+		"SELECT ?professor (COUNT(DISTINCT ?themeCountTheme) AS ?themeCountRaw)",
+		"WHERE {",
+		"    GRAPH <" + graph + "> {",
+		indentBlock(namedTermValues("themeCountTerm", terms), "        "),
+		"        ?professor vivo:relatedBy ?themeCountAvailability .",
+		"        ?themeCountAvailability a bussola:AdvisingAvailability ;",
+		"                               bussola:forAcademicTerm ?themeCountTerm ;",
+		"                               bussola:forTccTheme ?themeCountTheme .",
+		"        ?professor bussola:hasTccTheme ?themeCountTheme .",
+		"        ?themeCountTheme a bussola:TccTheme .",
+		"    }",
+		"}",
+		"GROUP BY ?professor",
+	}, "\n")
+	lines := []string{
+		"OPTIONAL {",
+		indentBlock(inner, "    "),
+		"}",
+		"BIND(COALESCE(?themeCountRaw, 0) AS ?themeCount)",
+	}
+	return strings.Join(lines, "\n")
+}
+
+func themeCountFilterBlock(filters domain.Filters) string {
+	lines := make([]string, 0, 2)
+	if filters.ThemeCountMin != nil {
+		lines = append(lines, fmt.Sprintf("FILTER(?themeCount >= %d)", *filters.ThemeCountMin))
+	}
+	if filters.ThemeCountMax != nil {
+		lines = append(lines, fmt.Sprintf("FILTER(?themeCount <= %d)", *filters.ThemeCountMax))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// availabilityRankBlock calcula a ordem de disponibilidade no período letivo:
+// 1 = disponível (true) em ao menos um período, 0 = apenas indisponível
+// explícito e -1 = sem registro. A ordenação desc coloca disponíveis primeiro;
+// asc coloca os sem registro primeiro.
+func availabilityRankBlock(graph string, terms []uuid.UUID) string {
+	inner := strings.Join([]string{
+		"SELECT ?professor (MAX(?availabilityRankValue) AS ?availabilityRankRaw)",
+		"WHERE {",
+		"    GRAPH <" + graph + "> {",
+		"        ?professor vivo:relatedBy ?availabilitySortRecord .",
+		"        ?availabilitySortRecord a bussola:AdvisingAvailability ;",
+		"                               bussola:isAvailable ?availabilitySortAvailable ;",
+		"                               bussola:forAcademicTerm ?availabilitySortTerm .",
+		indentBlock(namedTermValues("availabilitySortTerm", terms), "        "),
+		"    }",
+		"    BIND(IF(?availabilitySortAvailable, 1, 0) AS ?availabilityRankValue)",
+		"}",
+		"GROUP BY ?professor",
+	}, "\n")
+	lines := []string{
+		"OPTIONAL {",
+		indentBlock(inner, "    "),
+		"}",
+		"BIND(COALESCE(?availabilityRankRaw, -1) AS ?availabilityRank)",
+	}
+	return strings.Join(lines, "\n")
+}
+
 // professorNameBlock filtra pelo nome do docente sem BM25: full text básico
 // por tokens, case insensitive e ignorando acentos. O input é normalizado
 // com a mesma regra do bussola:normalizedName (minúsculas, sem acentos,
@@ -641,12 +759,17 @@ func availabilityDetailsBlock(term uuid.UUID) string {
 }
 
 func termValues(terms []uuid.UUID) string {
-	if len(terms) == 0 {
+	return namedTermValues("term", terms)
+}
 
-		return "VALUES ?term { }"
+func namedTermValues(variable string, terms []uuid.UUID) string {
+	if len(terms) == 0 {
+		return "VALUES ?" + variable + " { }"
 	}
 	var builder strings.Builder
-	builder.WriteString("VALUES ?term {\n")
+	builder.WriteString("VALUES ?")
+	builder.WriteString(variable)
+	builder.WriteString(" {\n")
 	for _, term := range terms {
 		builder.WriteString("    <")
 		builder.WriteString(entityIRI(entityAcademicTerm, term))

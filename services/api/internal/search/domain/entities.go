@@ -40,6 +40,55 @@ type Filters struct {
 	// do tema, ordenados pela relevância BM25 resolvida no Postgres. Vazio
 	// com ThemeName preenchido significa que nenhum professor teve match.
 	ThemeProfessors []ThemeNameMatch
+
+	// ThemeCountMin e ThemeCountMax filtram professores pela quantidade de
+	// temas ofertados no período letivo (temas vinculados ao registro de
+	// disponibilidade). Nil significa sem limite naquele extremo.
+	ThemeCountMin *int
+	ThemeCountMax *int
+
+	// SortField define a ordenação explícita da listagem. Vazio mantém o
+	// comportamento padrão: relevância BM25 quando há filtro textual
+	// rankeado, senão nome normalizado. SortOrder aceita asc (default) ou
+	// desc e se aplica ao campo/ordenação primária.
+	SortField SortField
+	SortOrder SortOrder
+}
+
+// SortField identifica os campos disponíveis para ordenação da listagem de
+// docentes.
+type SortField string
+
+const (
+	SortFieldName         SortField = "name"
+	SortFieldThemeCount   SortField = "theme_count"
+	SortFieldAvailability SortField = "availability"
+)
+
+func IsValidSortField(field SortField) bool {
+	switch field {
+	case SortFieldName, SortFieldThemeCount, SortFieldAvailability:
+		return true
+	default:
+		return false
+	}
+}
+
+// SortOrder identifica a direção da ordenação.
+type SortOrder string
+
+const (
+	SortOrderAsc  SortOrder = "asc"
+	SortOrderDesc SortOrder = "desc"
+)
+
+func IsValidSortOrder(order SortOrder) bool {
+	switch order {
+	case SortOrderAsc, SortOrderDesc:
+		return true
+	default:
+		return false
+	}
 }
 
 // PublicationTitleMatch é um professor que teve match no título de ao menos

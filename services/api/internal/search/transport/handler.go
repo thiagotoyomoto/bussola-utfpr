@@ -10,21 +10,70 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-playground/form/v4"
 	"github.com/google/uuid"
 
 	"br.edu.utfpr.bussola/api/internal/search/app"
 	"br.edu.utfpr.bussola/api/internal/search/domain"
 )
 
+var queryDecoder = form.NewDecoder()
+
 var nonRepeatableParams = []string{
 	"available",
+	"order",
 	"page",
 	"page_size",
 	"publication.title",
 	"publication.year.min",
 	"publication.year.max",
 	"professor.name",
+	"sort",
+	"theme.count.max",
+	"theme.count.min",
 	"theme.name",
+}
+
+// searchQueryForm espelha os parâmetros de GET /search/v1/list (e /graph).
+// O decoder do go-playground/form preenche os campos a partir da query string;
+// a validação/normalização fica na camada app.
+type searchQueryForm struct {
+	KnowledgeAreas      []string `form:"knowledge_area"`
+	Available           string   `form:"available"`
+	Organizations       []string `form:"organization"`
+	OrganizationalUnits []string `form:"organizational_unit"`
+	PublicationTitle    string   `form:"publication.title"`
+	PublicationYearMin  string   `form:"publication.year.min"`
+	PublicationYearMax  string   `form:"publication.year.max"`
+	ProfessorName       string   `form:"professor.name"`
+	ThemeName           string   `form:"theme.name"`
+	ThemeCountMin       string   `form:"theme.count.min"`
+	ThemeCountMax       string   `form:"theme.count.max"`
+	Sort                string   `form:"sort"`
+	Order               string   `form:"order"`
+	Page                string   `form:"page"`
+	PageSize            string   `form:"page_size"`
+}
+
+// knownQueryParams restringe a decodificação às chaves conhecidas. Isso
+// preserva o contrato de ignorar parâmetros desconhecidos e evita que chaves
+// com colchetes malformados cheguem ao parser interno do go-playground/form.
+var knownQueryParams = []string{
+	"knowledge_area",
+	"available",
+	"organization",
+	"organizational_unit",
+	"publication.title",
+	"publication.year.min",
+	"publication.year.max",
+	"professor.name",
+	"theme.name",
+	"theme.count.min",
+	"theme.count.max",
+	"sort",
+	"order",
+	"page",
+	"page_size",
 }
 
 type Service interface {
@@ -140,26 +189,43 @@ func (h *Handler) parseInput(query url.Values) (app.SearchInput, error) {
 		}
 	}
 
+	formValues := searchQueryForm{
+		Page:     "1",
+		PageSize: strconv.Itoa(h.defaultPageSize),
+	}
+	if err := queryDecoder.Decode(&formValues, filterKnownQuery(query)); err != nil {
+		return app.SearchInput{}, fmt.Errorf(
+			"%w: parâmetros inválidos: %v", domain.ErrInvalidInput, err,
+		)
+	}
+
 	return app.SearchInput{
-		KnowledgeAreas:      append([]string(nil), query["knowledge_area"]...),
-		Available:           query.Get("available"),
-		Organizations:       append([]string(nil), query["organization"]...),
-		OrganizationalUnits: append([]string(nil), query["organizational_unit"]...),
-		PublicationTitle:    query.Get("publication.title"),
-		PublicationYearMin:  query.Get("publication.year.min"),
-		PublicationYearMax:  query.Get("publication.year.max"),
-		ProfessorName:       query.Get("professor.name"),
-		ThemeName:           query.Get("theme.name"),
-		Page:                valueOrDefault(query, "page", "1"),
-		PageSize:            valueOrDefault(query, "page_size", strconv.Itoa(h.defaultPageSize)),
+		KnowledgeAreas:      formValues.KnowledgeAreas,
+		Available:           formValues.Available,
+		Organizations:       formValues.Organizations,
+		OrganizationalUnits: formValues.OrganizationalUnits,
+		PublicationTitle:    formValues.PublicationTitle,
+		PublicationYearMin:  formValues.PublicationYearMin,
+		PublicationYearMax:  formValues.PublicationYearMax,
+		ProfessorName:       formValues.ProfessorName,
+		ThemeName:           formValues.ThemeName,
+		ThemeCountMin:       formValues.ThemeCountMin,
+		ThemeCountMax:       formValues.ThemeCountMax,
+		Sort:                formValues.Sort,
+		Order:               formValues.Order,
+		Page:                formValues.Page,
+		PageSize:            formValues.PageSize,
 	}, nil
 }
 
-func valueOrDefault(query url.Values, key, fallback string) string {
-	if !query.Has(key) {
-		return fallback
+func filterKnownQuery(query url.Values) url.Values {
+	filtered := make(url.Values, len(knownQueryParams))
+	for _, key := range knownQueryParams {
+		if values, ok := query[key]; ok {
+			filtered[key] = append([]string(nil), values...)
+		}
 	}
-	return query.Get(key)
+	return filtered
 }
 
 func effectivePage(input app.SearchInput) (int, int) {
