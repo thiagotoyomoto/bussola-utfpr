@@ -72,6 +72,9 @@ EOF
 fi
 
 migrate_bin="$(go env GOPATH)/bin/migrate"
+if [[ ! -x "$migrate_bin" ]] && command -v migrate >/dev/null 2>&1; then
+  migrate_bin="$(command -v migrate)"
+fi
 if [[ ! -x "$migrate_bin" ]]; then
   echo "migrate não encontrado. Instale com:" >&2
   echo "  go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1" >&2
