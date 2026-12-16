@@ -15,6 +15,7 @@ var apiEnvKeys = []string{
 	"AUTH_SESSION_COOKIE_SECURE", "AUTH_PASSWORD_ENABLED",
 	"AUTH_PASSWORD_ARGON2_MEMORY", "AUTH_PASSWORD_ARGON2_TIME",
 	"AUTH_PASSWORD_ARGON2_THREADS", "AUTH_ADMIN_EMAILS",
+	"DEFAULT_USERS_CREATION_ENABLED",
 	"REGISTRY_KNOWLEDGE_AREA_ENABLED", "REGISTRY_KNOWLEDGE_AREA_QUEUE",
 }
 
@@ -57,6 +58,9 @@ func TestConfigFromEnvDefaults(t *testing.T) {
 	if !cfg.PasswordEnabled {
 		t.Fatal("PasswordEnabled = false, esperado true")
 	}
+	if cfg.DefaultUsersCreationEnabled {
+		t.Fatal("DefaultUsersCreationEnabled = true, esperado false por padrão")
+	}
 	if cfg.Argon2Memory != 65536 || cfg.Argon2Time != 3 || cfg.Argon2Threads != 4 {
 		t.Fatalf("argon2 = %d/%d/%d", cfg.Argon2Memory, cfg.Argon2Time, cfg.Argon2Threads)
 	}
@@ -84,6 +88,7 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	t.Setenv("DATABASE_DEFAULT_PASSWORD", "p@ss word")
 	t.Setenv("AUTH_SESSION_TTL", "90m")
 	t.Setenv("AUTH_PASSWORD_ARGON2_MEMORY", "131072")
+	t.Setenv("DEFAULT_USERS_CREATION_ENABLED", "true")
 
 	cfg, err := ConfigFromEnv()
 	if err != nil {
@@ -104,6 +109,9 @@ func TestConfigFromEnvOverrides(t *testing.T) {
 	}
 	if cfg.Argon2Memory != 131072 {
 		t.Fatalf("Argon2Memory = %d", cfg.Argon2Memory)
+	}
+	if !cfg.DefaultUsersCreationEnabled {
+		t.Fatal("DefaultUsersCreationEnabled = false, esperado true")
 	}
 }
 

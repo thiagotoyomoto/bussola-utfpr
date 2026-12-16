@@ -379,6 +379,7 @@ O `pgxstore` mantém um goroutine de limpeza de sessões expiradas (5 min);
 | `AUTH_PASSWORD_ARGON2_TIME` | `3` (iterações) |
 | `AUTH_PASSWORD_ARGON2_THREADS` | `4` (paralelismo) |
 | `AUTH_ADMIN_EMAILS` | vazio (lista separada por vírgula) |
+| `DEFAULT_USERS_CREATION_ENABLED` | `false` |
 
 Observações:
 
@@ -462,6 +463,16 @@ Para cada e-mail configurado o boot:
 O bootstrap não derruba a API por e-mail ausente ou falha de concessão; o
 problema fica visível no log com o e-mail afetado, sem hashes ou tokens. Rodar
 o boot novamente não duplica linhas em `auth.casbin_rule`.
+
+### Usuários padrão (`DEFAULT_USERS_CREATION_ENABLED`)
+
+Quando `DEFAULT_USERS_CREATION_ENABLED=true`, o boot cria — de forma idempotente
+e apenas se o e-mail ainda não existir — uma conta local com senha para cada
+role atribuível (`student`, `professor`, `tcc-professor`, `coordinator` e
+`admin`). O e-mail segue `<role>@bussolautfpr.com.br` e a senha é o próprio nome
+da role em minúsculas. `tcc-professor` também recebe `professor`; `guest` não é
+uma conta real e não é criado. Usuários já existentes não têm senha nem roles
+alteradas. O domínio `bussolautfpr.com.br` é aceito pelo login por senha.
 
 ### Alternativa de emergência (`cmd/auth-passwd` + `psql`)
 

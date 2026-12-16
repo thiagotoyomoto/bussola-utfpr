@@ -56,6 +56,8 @@ type APIConfig struct {
 
 	AdminEmails string `env:"AUTH_ADMIN_EMAILS"`
 
+	DefaultUsersCreationEnabled bool `env:"DEFAULT_USERS_CREATION_ENABLED"`
+
 	RegistryKnowledgeAreaEnabled bool   `env:"REGISTRY_KNOWLEDGE_AREA_ENABLED"`
 	RegistryKnowledgeAreaQueue   string `env:"REGISTRY_KNOWLEDGE_AREA_QUEUE"`
 }
@@ -88,8 +90,8 @@ func DefaultAPIConfig() APIConfig {
 		RegistryKnowledgeAreaEnabled: true,
 		RegistryKnowledgeAreaQueue:   "bussola.registry.lattes.knowledge_area",
 
-		PostLoginURL:  "/",
-		PostErrorURL:  "/login",
+		PostLoginURL: "/",
+		PostErrorURL: "/login",
 	}
 }
 
@@ -123,6 +125,8 @@ var apiEnvSchema = z.Struct(z.Shape{
 	"Argon2Threads":   z.Int().GTE(1).LTE(64),
 
 	"AdminEmails": z.String().Trim(),
+
+	"DefaultUsersCreationEnabled": z.Bool(),
 
 	"RegistryKnowledgeAreaEnabled": z.Bool(),
 	"RegistryKnowledgeAreaQueue":   z.String().Trim().Min(1, z.Message("REGISTRY_KNOWLEDGE_AREA_QUEUE é obrigatória")),

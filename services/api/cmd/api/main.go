@@ -26,9 +26,12 @@ import (
 	regconsumer "br.edu.utfpr.bussola/api/internal/registry/consumer"
 	regstore "br.edu.utfpr.bussola/api/internal/registry/store"
 	"br.edu.utfpr.bussola/api/internal/search"
+	"br.edu.utfpr.bussola/api/internal/shared/id"
 )
 
 const allowedEmailDomain = "utfpr.edu.br"
+
+var allowedEmailDomains = []string{allowedEmailDomain, auth.DefaultUsersEmailDomain}
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
@@ -123,12 +126,24 @@ func runServe() error {
 		return fmt.Errorf("auth: inicializar RBAC: %w", err)
 	}
 
+	if cfg.DefaultUsersCreationEnabled {
+		if err := auth.BootstrapDefaultUsers(ctx, auth.DefaultUsersBootstrapConfig{
+			Users:      authStore,
+			Authorizer: rbacEnforcer,
+			Hasher:     passwordHasher,
+			IDs:        id.Generator{},
+			Logger:     log.Default(),
+		}); err != nil {
+			log.Printf("auth: bootstrap default users: %v", err)
+		}
+	}
+
 	adminEmails := auth.ParseAdminEmails(cfg.AdminEmails)
 	if len(adminEmails) > 0 {
 		if err := auth.BootstrapAdmins(ctx, auth.AdminBootstrapConfig{
 			Users:               authStore,
 			Authorizer:          rbacEnforcer,
-			AllowedEmailDomains: []string{allowedEmailDomain},
+			AllowedEmailDomains: allowedEmailDomains,
 			Emails:              adminEmails,
 			Logger:              log.Default(),
 		}); err != nil {
@@ -141,7 +156,7 @@ func runServe() error {
 		CookieSecure:         cookieSecure,
 		PostLoginURL:         cfg.PostLoginURL,
 		PostErrorURL:         cfg.PostErrorURL,
-		AllowedEmailDomains:  []string{allowedEmailDomain},
+		AllowedEmailDomains:  allowedEmailDomains,
 		RequireVerifiedEmail: true,
 		PasswordEnabled:      passwordEnabled,
 		PasswordHasher:       passwordHasher,
