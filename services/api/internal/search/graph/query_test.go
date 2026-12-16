@@ -392,6 +392,40 @@ func TestQueryStructure(t *testing.T) {
 	}
 }
 
+func TestQueryPublicationYearFilterEvaluatedAfterSelectiveFilters(t *testing.T) {
+	builder := newTestBuilder(t)
+	min := 2020
+	max := 2026
+	filters := combinedFilters()
+	filters.PublicationYearMin = &min
+	filters.PublicationYearMax = &max
+
+	query := builder.PageQuery(filters, domain.Page{Page: 1, PageSize: 20}, []uuid.UUID{term})
+
+	assertQueryContains(t, query,
+		"FILTER(?yearValue >= 2020)",
+		"FILTER(?yearValue <= 2026)",
+	)
+
+	yearPos := strings.Index(query, "?professor brcris:hasPublication ?yearPublication")
+	if yearPos < 0 {
+		t.Fatalf("bloco de ano de publicação ausente:\n%s", query)
+	}
+	for _, marker := range []string{
+		"?area skos:broader* ?selectedArea",
+		"?memberUnit bussola:organizationalUnitOf* ?organization",
+		"?memberUnit bussola:organizationalUnitOf* ?organizationalUnit",
+	} {
+		pos := strings.Index(query, marker)
+		if pos < 0 {
+			t.Fatalf("filtro seletivo %q ausente:\n%s", marker, query)
+		}
+		if pos > yearPos {
+			t.Fatalf("filtro de ano (%d) foi colocado antes de %q (%d):\n%s", yearPos, marker, pos, query)
+		}
+	}
+}
+
 func TestQueryThemeCountFilter(t *testing.T) {
 	builder := newTestBuilder(t)
 	min := 1

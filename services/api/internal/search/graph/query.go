@@ -500,10 +500,6 @@ func filterBlocks(graph string, filters domain.Filters, terms []uuid.UUID) []str
 		blocks = append(blocks, professorNameBlock(filters.ProfessorName))
 	}
 
-	if filters.PublicationYearMin != nil || filters.PublicationYearMax != nil {
-		blocks = append(blocks, publicationYearBlock(filters.PublicationYearMin, filters.PublicationYearMax))
-	}
-
 	if hasThemeCountFilter(filters) {
 		blocks = append(blocks, themeCountBlock(graph, terms))
 		blocks = append(blocks, themeCountFilterBlock(filters))
@@ -562,6 +558,15 @@ func filterBlocks(graph string, filters domain.Filters, terms []uuid.UUID) []str
 
 			blocks = append(blocks, availableFalseBlock(terms))
 		}
+	}
+
+	// O filtro de ano percorre brcris:hasPublication, que é o join mais
+	// volumoso da consulta. Ele fica por último para que o Fuseki aplique
+	// antes os filtros seletivos (áreas, organização/unidades, texto e
+	// disponibilidade); quando vinha primeiro, a junção com publicações era
+	// expandida para todos os docentes e a consulta passava de 5s.
+	if filters.PublicationYearMin != nil || filters.PublicationYearMax != nil {
+		blocks = append(blocks, publicationYearBlock(filters.PublicationYearMin, filters.PublicationYearMax))
 	}
 
 	return blocks
