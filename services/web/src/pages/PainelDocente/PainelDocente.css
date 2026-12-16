@@ -163,6 +163,13 @@
   margin: 0;
 }
 
+.dashboard-card__heading h2 {
+  color: #321e4b;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
 .dashboard-card__heading p,
 .availability-day p,
 .topic-item p,

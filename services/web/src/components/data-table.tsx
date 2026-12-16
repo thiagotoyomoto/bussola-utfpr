@@ -114,89 +114,94 @@ function DataTablePagination<TData extends RowData>({
   return (
     <nav
       aria-label={`Paginação de ${itemLabel.plural}`}
-      className="flex flex-col gap-3 px-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+      className="grid gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center"
     >
-      <p className="text-sm text-muted-foreground" aria-live="polite">
+      <div className="flex items-center gap-2 sm:justify-self-start">
+        <label
+          htmlFor={pageSizeSelectId}
+          className="text-sm font-medium whitespace-nowrap"
+        >
+          Itens por página
+        </label>
+        <Select
+          value={String(pageSize)}
+          onValueChange={(value) => {
+            if (value) table.setPageSize(Number(value))
+          }}
+        >
+          <SelectTrigger
+            id={pageSizeSelectId}
+            className="h-8 w-[4.5rem]"
+            aria-label="Itens por página"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent side="top">
+            {pageSizeOptions.map((option) => (
+              <SelectItem key={option} value={String(option)}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center justify-center gap-1.5 sm:justify-self-center">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Primeira página"
+          onClick={() => table.setPageIndex(0)}
+          disabled={!table.getCanPreviousPage()}
+        >
+          <ChevronsLeft />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Página anterior"
+          onClick={() => table.previousPage()}
+          disabled={!table.getCanPreviousPage()}
+        >
+          <ChevronLeft />
+        </Button>
+        <p
+          className="text-sm font-medium whitespace-nowrap"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          Página {pageIndex + 1} de {pageCount}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Próxima página"
+          onClick={() => table.nextPage()}
+          disabled={!table.getCanNextPage()}
+        >
+          <ChevronRight />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Última página"
+          onClick={() => table.setPageIndex(pageCount - 1)}
+          disabled={!table.getCanNextPage()}
+        >
+          <ChevronsRight />
+        </Button>
+      </div>
+      <p
+        className="text-sm text-muted-foreground sm:justify-self-end sm:text-right"
+        aria-live="polite"
+      >
         {rowCount === 0
           ? itemLabel.empty ?? `Nenhum ${itemLabel.singular} para exibir.`
           : `Mostrando ${firstRow}–${lastRow} de ${rowCount} ${rowCount === 1 ? itemLabel.singular : itemLabel.plural}.`}
       </p>
-      <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor={pageSizeSelectId}
-            className="text-sm font-medium whitespace-nowrap"
-          >
-            Itens por página
-          </label>
-          <Select
-            value={String(pageSize)}
-            onValueChange={(value) => {
-              if (value) table.setPageSize(Number(value))
-            }}
-          >
-            <SelectTrigger
-              id={pageSizeSelectId}
-              className="h-8 w-[4.5rem]"
-              aria-label="Itens por página"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent side="top">
-              {pageSizeOptions.map((option) => (
-                <SelectItem key={option} value={String(option)}>
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <p className="text-sm font-medium whitespace-nowrap">
-          Página {pageIndex + 1} de {pageCount}
-        </p>
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Primeira página"
-            onClick={() => table.setPageIndex(0)}
-            disabled={!table.getCanPreviousPage()}
-          >
-            <ChevronsLeft />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Página anterior"
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Próxima página"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
-          >
-            <ChevronRight />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Última página"
-            onClick={() => table.setPageIndex(pageCount - 1)}
-            disabled={!table.getCanNextPage()}
-          >
-            <ChevronsRight />
-          </Button>
-        </div>
-      </div>
     </nav>
   )
 }
