@@ -1,10 +1,15 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import './Gestao.css'
 import type { NavigateToPage } from '../../types'
-import type { SearchGraphFilters } from '../../lib/types'
+import type { SearchGraphFilters, SearchListProfessor } from '../../lib/types'
+import { ApiError, fetchJson } from '../../lib/api'
 import { useOrganizations } from '../../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../../hooks/useOrganizationalUnits'
 import { useSearchList } from '../../hooks/useSearchList'
+import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
+import { Skeleton } from '../../components/ui/skeleton'
+import { createTeacherColumns } from './columns'
+import { DataTable } from './data-table'
 
 const EMPTY_FILTERS: SearchGraphFilters = {
   knowledgeAreaIds: [],
@@ -25,6 +30,11 @@ function isDainfUnit(unit: { acronym: string; name: string }): boolean {
 function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [query, setQuery] = useState('')
   const [availability, setAvailability] = useState('todas')
+  const [reloadToken, setReloadToken] = useState(0)
+  const [professorToRemove, setProfessorToRemove] = useState<SearchListProfessor | null>(null)
+  const [removingProfessorId, setRemovingProfessorId] = useState<string | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [removeStatus, setRemoveStatus] = useState('')
   const { organizations, loading: organizationsLoading, error: organizationsError } = useOrganizations()
   const {
     units,
@@ -48,17 +58,61 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
     filters: listFilters,
     page: 1,
     pageSize: 100,
+    reloadToken,
     enabled: !organizationsLoading && !unitsLoading && departmentUnitIds.length > 0,
   })
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
-  const filteredProfessors = professors.filter((professor) => {
-    const matchesName = professor.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
-    const matchesAvailability =
-      availability === 'todas' ||
-      (availability === 'sim' && professor.available === true) ||
-      (availability === 'nao' && professor.available === false)
-    return matchesName && matchesAvailability
-  })
+  const filteredProfessors = useMemo(
+    () =>
+      professors.filter((professor) => {
+        const matchesName = professor.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
+        const matchesAvailability =
+          availability === 'todas' ||
+          (availability === 'sim' && professor.available === true) ||
+          (availability === 'nao' && professor.available === false)
+        return matchesName && matchesAvailability
+      }),
+    [professors, normalizedQuery, availability],
+  )
+  const handleRemoveProfessor = useCallback((professor: SearchListProfessor) => {
+    setRemoveError(null)
+    setRemoveStatus('')
+    setProfessorToRemove(professor)
+  }, [])
+  const handleConfirmRemoveProfessor = useCallback(async () => {
+    if (!professorToRemove || removingProfessorId !== null) return
+    const professor = professorToRemove
+    setRemovingProfessorId(professor.id)
+    setRemoveError(null)
+    setRemoveStatus('')
+    try {
+      await fetchJson<unknown>(`/registry/v1/professor/${encodeURIComponent(professor.id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+      setRemoveStatus(`${professor.name} foi removido com sucesso.`)
+      setProfessorToRemove(null)
+      setReloadToken((token) => token + 1)
+    } catch (error) {
+      setRemoveError(
+        error instanceof ApiError
+          ? error.message
+          : 'Não foi possível remover o docente. Tente novamente.',
+      )
+      setProfessorToRemove(null)
+    } finally {
+      setRemovingProfessorId(null)
+    }
+  }, [professorToRemove, removingProfessorId])
+  const columns = useMemo(
+    () =>
+      createTeacherColumns({
+        onNavigate,
+        onRemove: handleRemoveProfessor,
+        removingProfessorId,
+      }),
+    [onNavigate, handleRemoveProfessor, removingProfessorId],
+  )
   const availableCount = professors.filter((professor) => professor.available === true).length
   const topicCount = professors.reduce(
     (total, professor) => total + (professor.themes?.filter((theme) => theme.active !== false).length ?? 0),
@@ -101,20 +155,51 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
         >
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Taxa de disponibilidade</h2></div>
-            <p className="management-stat__value">{loading ? '…' : `${availabilityRate ?? '—'}${availabilityRate === null ? '' : '%'}`}</p>
-            <p className="management-stat__description">
-              {loading ? 'Carregando indicadores...' : `${availableCount} de ${professors.length} docentes com disponibilidade informada.`}
-            </p>
+            <div className="management-stat__value">
+              {loading ? (
+                <div className="flex h-[3.75rem] items-center" aria-hidden="true">
+                  <Skeleton className="h-10 w-20" />
+                </div>
+              ) : (
+                `${availabilityRate ?? '—'}${availabilityRate === null ? '' : '%'}`
+              )}
+            </div>
+            <div className="management-stat__description">
+              {loading ? (
+                <div className="flex h-12 flex-col justify-center gap-2" aria-hidden="true">
+                  <Skeleton className="h-4 w-full max-w-60" />
+                  <Skeleton className="h-4 w-2/3 max-w-40" />
+                </div>
+              ) : (
+                `${availableCount} de ${professors.length} docentes com disponibilidade informada.`
+              )}
+            </div>
           </article>
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Docentes cadastrados</h2></div>
-            <p className="management-stat__value">{loading ? '…' : totalCount}</p>
-            <p className="management-stat__description">Docentes do departamento no painel.</p>
+            <div className="management-stat__value">
+              {loading ? (
+                <div className="flex h-[3.75rem] items-center" aria-hidden="true">
+                  <Skeleton className="h-10 w-12" />
+                </div>
+              ) : (
+                totalCount
+              )}
+            </div>
+            <div className="management-stat__description">Docentes do departamento no painel.</div>
           </article>
           <article className="management-stat">
             <div className="management-stat__heading"><h2>Temas ofertados</h2></div>
-            <p className="management-stat__value">{loading ? '…' : topicCount}</p>
-            <p className="management-stat__description">Quantidade de temas de TCC cadastrados pelos docentes.</p>
+            <div className="management-stat__value">
+              {loading ? (
+                <div className="flex h-[3.75rem] items-center" aria-hidden="true">
+                  <Skeleton className="h-10 w-12" />
+                </div>
+              ) : (
+                topicCount
+              )}
+            </div>
+            <div className="management-stat__description">Quantidade de temas de TCC cadastrados pelos docentes.</div>
           </article>
         </div>
 
@@ -148,16 +233,27 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
             <option value="nao">Disponível: Não</option>
           </select>
         </form>
-        <p className="sr-only" role="status" aria-live="polite">
-          {filteredProfessors.length}{' '}
-          {filteredProfessors.length === 1 ? 'docente encontrado' : 'docentes encontrados'}.
+        <p
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-label={loading ? 'Carregando docentes...' : undefined}
+        >
+          {loading
+            ? null
+            : `${filteredProfessors.length} ${filteredProfessors.length === 1 ? 'docente encontrado' : 'docentes encontrados'}.`}
         </p>
-
-        {loading && (
-          <p className="teacher-table__state" role="status" aria-live="polite" aria-busy="true">
-            Carregando docentes...
+        {removeStatus && (
+          <p className="teacher-table__state" role="status" aria-live="polite">
+            {removeStatus}
           </p>
         )}
+        {removeError && (
+          <p className="teacher-table__state" role="alert">
+            {removeError}
+          </p>
+        )}
+
         {loadError && !loading && (
           <p className="teacher-table__state" role="alert">{loadError.message}</p>
         )}
@@ -166,68 +262,28 @@ function Gestao({ onNavigate }: { onNavigate: NavigateToPage }) {
             A API não retornou uma unidade organizacional do DAINF.
           </p>
         )}
-        {!loading && !loadError && !noDepartmentUnit && (
-          <div
-            className="teacher-table-wrapper"
-            role="region"
-            aria-label="Docentes, temas ofertados e disponibilidade"
-            tabIndex={0}
-          >
-            <table className="teacher-table">
-              <caption className="visually-hidden">
-                Temas ofertados e disponibilidade de cada docente. A API atual não fornece a data da última atualização.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Docente</th>
-                  <th scope="col">Temas ofertados</th>
-                  <th scope="col">Disponibilidade</th>
-                  <th scope="col">Última atualização</th>
-                  <th scope="col">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProfessors.map((professor) => {
-                  const activeTopics = professor.themes?.filter((theme) => theme.active !== false).length ?? 0
-                  const available = professor.available === true
-                  const unavailable = professor.available === false
-                  return (
-                    <tr key={professor.id}>
-                      <th scope="row">{professor.name}</th>
-                      <td>{activeTopics}</td>
-                      <td>
-                        <span className={`vacancy-badge${unavailable ? ' vacancy-badge--muted' : ''}`}>
-                          {available ? 'Sim' : unavailable ? 'Não' : 'Não informado'}
-                        </span>
-                      </td>
-                      <td aria-label="Data não fornecida pela API">—</td>
-                      <td>
-                        <div className="teacher-actions">
-                          <button
-                            type="button"
-                            aria-label={`Ver perfil de ${professor.name}`}
-                            onClick={() =>
-                              onNavigate('perfil-docente', { teacherId: professor.id })
-                            }
-                          >
-                            Ver perfil
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-            {filteredProfessors.length === 0 && (
-              <p className="teacher-table__empty">
-                {professors.length === 0
-                  ? 'Nenhum docente cadastrado neste departamento.'
-                  : 'Nenhum docente corresponde aos filtros selecionados.'}
-              </p>
-            )}
-          </div>
+        {!loadError && !noDepartmentUnit && (
+          <DataTable
+            columns={columns}
+            data={filteredProfessors}
+            loading={loading}
+            caption="Temas ofertados e disponibilidade de cada docente. A API atual não fornece a data da última atualização."
+            emptyMessage={
+              professors.length === 0
+                ? 'Nenhum docente cadastrado neste departamento.'
+                : 'Nenhum docente corresponde aos filtros selecionados.'
+            }
+          />
         )}
+        <ConfirmDeleteDialog
+          open={professorToRemove !== null}
+          onOpenChange={(open) => {
+            if (!open) setProfessorToRemove(null)
+          }}
+          professorName={professorToRemove?.name ?? ''}
+          loading={removingProfessorId !== null}
+          onConfirm={handleConfirmRemoveProfessor}
+        />
       </section>
     </main>
   )

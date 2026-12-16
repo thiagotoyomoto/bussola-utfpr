@@ -318,6 +318,13 @@ func (s *Service) UpdateProfessor(ctx context.Context, id uuid.UUID, patch domai
 	return s.store.UpdateProfessor(ctx, id, patch)
 }
 
+func (s *Service) DeleteProfessor(ctx context.Context, id uuid.UUID) error {
+	if id == uuid.Nil {
+		return fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)
+	}
+	return s.store.DeleteProfessor(ctx, id)
+}
+
 func (s *Service) ListThemes(ctx context.Context, professorID uuid.UUID) ([]domain.Theme, error) {
 	if professorID == uuid.Nil {
 		return nil, fmt.Errorf("%w: professor_id inválido", domain.ErrInvalidInput)

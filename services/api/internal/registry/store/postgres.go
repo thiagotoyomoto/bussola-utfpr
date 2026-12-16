@@ -1046,6 +1046,54 @@ func (s *Postgres) UpdateProfessor(ctx context.Context, id uuid.UUID, patch doma
 	return s.GetProfessor(ctx, id)
 }
 
+// DeleteProfessor remove logicamente um professor.
+func (s *Postgres) DeleteProfessor(ctx context.Context, id uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("registry: begin delete professor: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var (
+		professor domain.Professor
+		deletedAt sql.NullTime
+	)
+	err = tx.QueryRow(ctx, `
+		UPDATE registry."professors"
+		   SET deleted_at = now(), updated_at = now()
+		 WHERE id = $1
+		   AND deleted_at IS NULL
+		 RETURNING id, organizational_unit_id, full_name, created_at, updated_at, deleted_at`,
+		id,
+	).Scan(
+		&professor.ID, &professor.OrganizationalUnitID, &professor.FullName,
+		&professor.CreatedAt, &professor.UpdatedAt, &deletedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("registry: delete professor: %w", mapPGError(err))
+	}
+
+	event, err := graph_events.NewProfessorEvent(
+		graph_events.ProfessorDeleted,
+		professorEventDataWithDeleted(professor, timeOrNil(deletedAt)),
+		eventTime(professor.CreatedAt, professor.UpdatedAt),
+	)
+	if err != nil {
+		return fmt.Errorf("registry: delete professor event: %w", err)
+	}
+	if err := s.publishEvent(ctx, tx, event); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("registry: commit delete professor: %w", err)
+	}
+	return nil
+}
+
 const themeSelect = `
 	SELECT id, professor_id, title, description, active, created_at, updated_at
 	  FROM registry."professor_tcc_themes"`

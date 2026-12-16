@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import ErrorBoundary from './components/ErrorBoundary'
+import { TooltipProvider } from './components/ui/tooltip'
 import './index.css'
 import App from './App'
 
@@ -15,7 +16,9 @@ createRoot(rootElement).render(
   <StrictMode>
     <BrowserRouter>
       <ErrorBoundary>
-        <App />
+        <TooltipProvider>
+          <App />
+        </TooltipProvider>
       </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>,

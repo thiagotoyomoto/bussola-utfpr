@@ -180,6 +180,11 @@ func (f *fakeService) UpdateProfessor(_ context.Context, id uuid.UUID, patch dom
 	return f.professor, f.err
 }
 
+func (f *fakeService) DeleteProfessor(_ context.Context, id uuid.UUID) error {
+	f.gotProfessorID = id
+	return f.err
+}
+
 func (f *fakeService) ListThemes(_ context.Context, id uuid.UUID) ([]domain.Theme, error) {
 	f.gotProfessorID = id
 	return f.themes, f.err
@@ -868,6 +873,17 @@ func TestProfessorRoutes(t *testing.T) {
 		availability.Available == nil || *availability.Available ||
 		availability.Notes == nil || *availability.Notes != "Semestre reduzido" {
 		t.Fatalf("availability patch = %+v", availability)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodDelete, "/registry/v1/professor/"+professorID.String(), nil,
+	))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE status = %d (body=%s)", rec.Code, rec.Body)
+	}
+	if svc.gotProfessorID != professorID {
+		t.Fatalf("DELETE professor id = %s", svc.gotProfessorID)
 	}
 }
 

@@ -42,6 +42,7 @@ type Service interface {
 	GetProfessor(ctx context.Context, id uuid.UUID) (*domain.Professor, error)
 	CreateProfessor(ctx context.Context, input domain.ProfessorCreate) (*domain.Professor, error)
 	UpdateProfessor(ctx context.Context, id uuid.UUID, patch domain.ProfessorPatch) (*domain.Professor, error)
+	DeleteProfessor(ctx context.Context, id uuid.UUID) error
 
 	ListThemes(ctx context.Context, professorID uuid.UUID) ([]domain.Theme, error)
 	GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*domain.Theme, error)
@@ -107,6 +108,7 @@ func (h *Handler) registerV1(r chi.Router) {
 		r.Post("/professor", h.createProfessor)
 		r.Get("/professor/{professor_id}", h.getProfessor)
 		r.Patch("/professor/{professor_id}", h.updateProfessor)
+		r.Delete("/professor/{professor_id}", h.deleteProfessor)
 
 		r.Get("/professor/{professor_id}/theme", h.listThemes)
 		r.Post("/professor/{professor_id}/theme", h.createTheme)
@@ -593,6 +595,19 @@ func (h *Handler) updateProfessor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeJSON(w, http.StatusOK, newProfessorResponse(*professor))
+}
+
+func (h *Handler) deleteProfessor(w http.ResponseWriter, r *http.Request) {
+	professorID, err := pathUUID(r, "professor_id")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if err := h.svc.DeleteProfessor(r.Context(), professorID); err != nil {
+		h.writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) listThemes(w http.ResponseWriter, r *http.Request) {

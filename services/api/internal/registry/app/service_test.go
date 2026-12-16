@@ -28,6 +28,7 @@ type fakeStore struct {
 	deleteUnitTypeID    uuid.UUID
 	createdProfessor    domain.ProfessorCreate
 	professorPatch      domain.ProfessorPatch
+	deletedProfessorID  uuid.UUID
 	createdTheme        domain.ThemeCreate
 	themePatch          domain.ThemePatch
 	createdCourse       domain.CourseCreate
@@ -97,6 +98,11 @@ func (f *fakeStore) CreateProfessor(_ context.Context, input domain.ProfessorCre
 func (f *fakeStore) UpdateProfessor(_ context.Context, _ uuid.UUID, patch domain.ProfessorPatch) (*domain.Professor, error) {
 	f.professorPatch = patch
 	return &domain.Professor{}, nil
+}
+
+func (f *fakeStore) DeleteProfessor(_ context.Context, id uuid.UUID) error {
+	f.deletedProfessorID = id
+	return nil
 }
 
 func (f *fakeStore) CreateTheme(_ context.Context, _ uuid.UUID, input domain.ThemeCreate) (*domain.Theme, error) {
@@ -461,6 +467,9 @@ func TestInvalidUUIDs(t *testing.T) {
 			_, err := service.GetProfessor(ctx, uuid.Nil)
 			return err
 		}},
+		{"DeleteProfessor", func() error {
+			return service.DeleteProfessor(ctx, uuid.Nil)
+		}},
 		{"ListThemes", func() error {
 			_, err := service.ListThemes(ctx, uuid.Nil)
 			return err
@@ -527,6 +536,22 @@ func TestUpdateProfessorValidation(t *testing.T) {
 	nilUnit := uuid.Nil
 	if _, err := service.UpdateProfessor(context.Background(), uuid.New(), domain.ProfessorPatch{OrganizationalUnitID: &nilUnit}); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("nil unit error = %v", err)
+	}
+}
+
+func TestDeleteProfessor(t *testing.T) {
+	store := &fakeStore{}
+	service := NewService(store)
+	professorID := uuid.New()
+
+	if err := service.DeleteProfessor(context.Background(), professorID); err != nil {
+		t.Fatalf("DeleteProfessor() error = %v", err)
+	}
+	if store.deletedProfessorID != professorID {
+		t.Fatalf("deleted professor id = %s; esperava %s", store.deletedProfessorID, professorID)
+	}
+	if err := service.DeleteProfessor(context.Background(), uuid.Nil); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("nil professor error = %v", err)
 	}
 }
 

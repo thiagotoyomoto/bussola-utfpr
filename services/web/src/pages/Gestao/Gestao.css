@@ -115,6 +115,7 @@
 }
 
 .management-stat__description {
+  color: var(--text-soft);
   margin: 0;
 }
 
@@ -148,27 +149,22 @@
   width: 1rem;
 }
 
-.management-search input,
-.management-filters select {
+.management-search input {
   background: transparent;
   border: 0;
   font: inherit;
+  min-width: 0;
   width: 100%;
 }
 
 .management-filters select {
+  background: transparent;
   border: 0.0625rem solid #321e4b;
   border-radius: var(--radius);
+  font: inherit;
+  max-width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-}
-
-.teacher-table-wrapper {
-  max-width: 100%;
-  min-width: 0;
-  margin-top: 1.5rem;
-  overflow-x: auto;
-  width: 100%;
 }
 
 .teacher-table__state {
@@ -177,72 +173,6 @@
   border-radius: var(--radius);
   margin: 1.5rem 0 0;
   padding: 1rem;
-}
-
-.teacher-table {
-  background: #fff;
-  border-collapse: collapse;
-  border: 0.0625rem solid #321e4b;
-  min-width: 42rem;
-  width: 100%;
-}
-
-.teacher-table th,
-.teacher-table td {
-  border-bottom: 0.0625rem solid #d5d0dc;
-  padding: 0.875rem 1rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-.teacher-name {
-  align-items: center;
-  display: inline-flex;
-  gap: 0.75rem;
-  font-weight: 700;
-}
-
-.teacher-avatar {
-  align-items: center;
-  background: #e9defb;
-  border: 0.0625rem solid #321e4b;
-  border-radius: 50%;
-  display: inline-flex;
-  height: 2.25rem;
-  justify-content: center;
-  width: 2.25rem;
-}
-
-.teacher-avatar svg {
-  display: block;
-  fill: none;
-  height: 1rem;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
-  width: 1rem;
-}
-
-.teacher-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.teacher-actions a,
-.teacher-actions button {
-  background: #fff;
-  border: 0.0625rem solid #321e4b;
-  border-radius: var(--radius);
-  color: #321e4b;
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-weight: 700;
-  min-height: 2.25rem;
-  padding: 0.5rem 0.75rem;
-  text-decoration: none;
 }
 
 .vacancy-badge {

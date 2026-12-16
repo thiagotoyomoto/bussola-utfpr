@@ -1,12 +1,23 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import './GestaoDocentes.css'
 import type { NavigateToPage } from '../../types'
 import { ApiError, fetchJson } from '../../lib/api'
+import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
+import { LoaderCircle, Trash2 } from 'lucide-react'
+import { Button } from '../../components/ui/button'
+import { Skeleton } from '../../components/ui/skeleton'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip'
 import { useOrganizations } from '../../hooks/useOrganizations'
 import { useOrganizationalUnits } from '../../hooks/useOrganizationalUnits'
 import { useRegistryProfessors } from '../../hooks/useRegistryProfessors'
 import { useSearchList } from '../../hooks/useSearchList'
 import type { RegistryProfessor, SearchGraphFilters } from '../../lib/types'
+
+const TABLE_SKELETON_ROWS = 10
 
 const EMPTY_FILTERS: SearchGraphFilters = {
   knowledgeAreaIds: [],
@@ -34,8 +45,9 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [status, setStatus] = useState('')
   const [operationError, setOperationError] = useState<string | null>(null)
   const [searchReloadToken, setSearchReloadToken] = useState(0)
-  const [removalNoticeName, setRemovalNoticeName] = useState('')
-  const removalNoticeRef = useRef<HTMLDialogElement>(null)
+  const [professorToRemove, setProfessorToRemove] = useState<RegistryProfessor | null>(null)
+  const [removingProfessorId, setRemovingProfessorId] = useState<string | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
   const {
     organizations,
     loading: organizationsLoading,
@@ -133,6 +145,33 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
     }
   }
 
+  const handleConfirmRemoveProfessor = async () => {
+    if (!professorToRemove || removingProfessorId !== null) return
+    const professor = professorToRemove
+    setRemovingProfessorId(professor.id)
+    setRemoveError(null)
+    setStatus('')
+    try {
+      await fetchJson<unknown>(`/registry/v1/professor/${encodeURIComponent(professor.id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+      setStatus(`${professor.full_name} foi removido com sucesso.`)
+      setProfessorToRemove(null)
+      reload()
+      setSearchReloadToken((token) => token + 1)
+    } catch (requestError: unknown) {
+      setRemoveError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Não foi possível remover o docente. Tente novamente.',
+      )
+      setProfessorToRemove(null)
+    } finally {
+      setRemovingProfessorId(null)
+    }
+  }
+
   return (
     <main className="faculty-management" id="main-content" tabIndex={-1}>
       <section className="faculty-management__panel" aria-labelledby="faculty-management-title">
@@ -197,7 +236,9 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
             <div className="faculty-management__field">
               <label htmlFor="faculty-unit">Unidade organizacional <span aria-hidden="true">*</span></label>
               {departmentLoading ? (
-                <p className="faculty-management__hint" role="status">Carregando unidades...</p>
+                <div role="status" aria-live="polite" aria-busy="true" aria-label="Carregando unidades...">
+                  <Skeleton className="h-11 w-full rounded-[var(--radius)]" aria-hidden="true" />
+                </div>
               ) : departmentError ? (
                 <p className="faculty-management__error" role="alert">{departmentError}</p>
               ) : dainfUnits.length === 0 ? (
@@ -230,7 +271,7 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
           </div>
           <p className="faculty-management__hint">
             {`* Campo obrigatório. A API ainda não salva o URL do Lattes; deixe o campo vazio para concluir o cadastro. `}
-            Associação de acesso e remoção também não estão disponíveis.
+            A associação de acesso ainda não está disponível.
           </p>
           <p className="visually-hidden" id="faculty-lattes-help">
             Quando informado, o cadastro ficará bloqueado até a API suportar persistir este URL.
@@ -239,6 +280,7 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
             {saving ? 'Adicionando docente...' : status}
           </p>
           {operationError && <p className="faculty-management__error" role="alert">{operationError}</p>}
+          {removeError && <p className="faculty-management__error" role="alert">{removeError}</p>}
         </form>
 
         <section className="faculty-management__list" aria-labelledby="faculty-list-title">
@@ -272,9 +314,38 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
           </label>
 
           {listLoading && (
-            <p className="faculty-management__hint" role="status" aria-live="polite" aria-busy="true">
-              Carregando docentes...
-            </p>
+            <div
+              className="faculty-management__table-scroll"
+              role="status"
+              aria-live="polite"
+              aria-busy="true"
+              aria-label="Carregando docentes..."
+            >
+              <table aria-hidden="true">
+                <thead>
+                  <tr>
+                    <th scope="col">Nome completo</th>
+                    <th scope="col">Lattes</th>
+                    <th scope="col">Acesso</th>
+                    <th scope="col" className="faculty-management__actions-heading">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: TABLE_SKELETON_ROWS }, (_, rowIndex) => (
+                    <tr key={`skeleton-row-${rowIndex}`}>
+                      <th scope="row"><Skeleton className="h-4 w-48 max-w-full" /></th>
+                      <td><Skeleton className="h-4 w-32 max-w-full" /></td>
+                      <td><Skeleton className="h-4 w-24 max-w-full" /></td>
+                      <td className="faculty-management__actions-cell">
+                        <div className="faculty-management__actions">
+                          <Skeleton className="size-7" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {listError && !listLoading && (
             <div className="faculty-management__error" role="alert">
@@ -317,7 +388,7 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
                     <th scope="col">Nome completo</th>
                     <th scope="col">Lattes</th>
                     <th scope="col">Acesso</th>
-                    <th scope="col">Ações</th>
+                    <th scope="col" className="faculty-management__actions-heading">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -325,7 +396,9 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
                     <tr key={professor.id}>
                       <th scope="row">{professor.full_name}</th>
                       <td>
-                        {searchLoading ? 'Carregando...' : searchError ? 'Indisponível' : lattesUrlByProfessorId.get(professor.id) ? (
+                        {searchLoading ? (
+                          <Skeleton className="h-4 w-32 max-w-full" aria-hidden="true" />
+                        ) : searchError ? 'Indisponível' : lattesUrlByProfessorId.get(professor.id) ? (
                           <a
                             href={lattesUrlByProfessorId.get(professor.id) ?? undefined}
                             target="_blank"
@@ -338,28 +411,39 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
                         ) : 'Não informado'}
                       </td>
                       <td>Não associado</td>
-                      <td>
+                      <td className="faculty-management__actions-cell">
                         <div className="faculty-management__actions">
-                          <button
-                            className="faculty-management__remove"
-                            type="button"
-                            disabled
-                            aria-describedby="faculty-removal-unavailable"
-                          >
-                            Remover
-                          </button>
-                          <button
-                            className="faculty-management__removal-info"
-                            type="button"
-                            aria-label={`Por que a remoção de ${professor.full_name} está indisponível?`}
-                            aria-haspopup="dialog"
-                            onClick={() => {
-                              setRemovalNoticeName(professor.full_name)
-                              removalNoticeRef.current?.showModal()
-                            }}
-                          >
-                            Por quê?
-                          </button>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="icon-sm"
+                                  aria-label={`Remover ${professor.full_name}`}
+                                  disabled={removingProfessorId !== null}
+                                  onClick={() => {
+                                    setRemoveError(null)
+                                    setProfessorToRemove(professor)
+                                  }}
+                                />
+                              }
+                            >
+                              {removingProfessorId === professor.id ? (
+                                <LoaderCircle
+                                  className="animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Trash2 aria-hidden="true" />
+                              )}
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {removingProfessorId === professor.id
+                                ? 'Removendo docente...'
+                                : 'Remover docente'}
+                            </TooltipContent>
+                          </Tooltip>
                         </div>
                       </td>
                     </tr>
@@ -368,34 +452,16 @@ function GestaoDocentes({ onNavigate }: { onNavigate: NavigateToPage }) {
               </table>
             </div>
           )}
-          <p className="visually-hidden" id="faculty-removal-unavailable">
-            A API atual não oferece remoção de docentes.
-          </p>
-          <dialog
-            className="faculty-management__dialog"
-            ref={removalNoticeRef}
-            aria-labelledby="faculty-removal-title"
-            aria-describedby="faculty-removal-description"
-            onClose={() => setRemovalNoticeName('')}
-          >
-            <h2 id="faculty-removal-title">Remoção indisponível</h2>
-            <p id="faculty-removal-description">
-              {removalNoticeName
-                ? `Não é possível remover ${removalNoticeName} porque a API ainda não oferece essa operação.`
-                : 'Não é possível remover docentes porque a API ainda não oferece essa operação.'}
-              {' '}Nenhum cadastro foi alterado.
-            </p>
-            <div className="faculty-management__dialog-actions">
-              <button
-                className="faculty-management__dialog-close"
-                type="button"
-                onClick={() => removalNoticeRef.current?.close()}
-              >
-                Entendi
-              </button>
-            </div>
-          </dialog>
         </section>
+        <ConfirmDeleteDialog
+          open={professorToRemove !== null}
+          onOpenChange={(open) => {
+            if (!open) setProfessorToRemove(null)
+          }}
+          professorName={professorToRemove?.full_name ?? ''}
+          loading={removingProfessorId !== null}
+          onConfirm={handleConfirmRemoveProfessor}
+        />
       </section>
     </main>
   )

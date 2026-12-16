@@ -32,6 +32,7 @@ type Store interface {
 	GetProfessor(ctx context.Context, id uuid.UUID) (*Professor, error)
 	CreateProfessor(ctx context.Context, input ProfessorCreate) (*Professor, error)
 	UpdateProfessor(ctx context.Context, id uuid.UUID, patch ProfessorPatch) (*Professor, error)
+	DeleteProfessor(ctx context.Context, id uuid.UUID) error
 
 	ListThemes(ctx context.Context, professorID uuid.UUID) ([]Theme, error)
 	GetTheme(ctx context.Context, professorID, themeID uuid.UUID) (*Theme, error)

@@ -5,7 +5,11 @@ info:
 
 http:
   method: DELETE
-  url: Delete professor
+  url: "{{baseUrl}}/registry/v1/professor/:id"
+  params:
+    - name: id
+      value: 01a1f18a-6d5c-7176-a449-fa11b56c1bd9
+      type: path
   auth: inherit
 
 settings:

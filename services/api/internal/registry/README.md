@@ -133,6 +133,7 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `GET` | `/registry/v1/professor/{professor_id}` | Busca um professor |
 | `POST` | `/registry/v1/professor` | Cria um professor |
 | `PATCH` | `/registry/v1/professor/{professor_id}` | Atualiza um professor |
+| `DELETE` | `/registry/v1/professor/{professor_id}` | Remove um professor (soft delete) |
 | `GET` | `/registry/v1/professor/{professor_id}/theme` | Lista temas do professor |
 | `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
 | `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
@@ -378,6 +379,7 @@ usam o formato `AAAA-MM-DD` e `ends_on` deve ser posterior a `starts_on`.
 | `GET` | `/registry/v1/professor/{professor_id}` | Busca um professor |
 | `POST` | `/registry/v1/professor` | Cria um professor |
 | `PATCH` | `/registry/v1/professor/{professor_id}` | Atualiza um professor |
+| `DELETE` | `/registry/v1/professor/{professor_id}` | Remove um professor (soft delete) |
 
 Exemplo de criação:
 

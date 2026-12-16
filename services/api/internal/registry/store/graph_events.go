@@ -120,6 +120,16 @@ func professorEventData(professor domain.Professor) graph_events.ProfessorData {
 	}
 }
 
+// professorEventDataWithDeleted anexa o deleted_at ao snapshot de remoção.
+func professorEventDataWithDeleted(professor domain.Professor, deletedAt *time.Time) graph_events.ProfessorData {
+	data := professorEventData(professor)
+	data.DeletedAt = deletedAt
+	if deletedAt != nil {
+		data.UpdatedAt = deletedAt.UTC()
+	}
+	return data
+}
+
 func themeEventData(theme domain.Theme) graph_events.TccThemeData {
 	return graph_events.TccThemeData{
 		ID:          theme.ID,
