@@ -27,11 +27,11 @@ import './App.css'
 
 const pageTitles: Record<string, string> = {
   '/': 'Quem somos?',
-  '/docente/perfil': 'Painel docente',
+  '/docente/perfil': 'Perfil',
   '/candidatura': 'Candidatura para orientação',
   '/grafo': 'Grafo de conhecimento',
   '/perfil-docente': 'Perfil docente',
-  '/cadastrar-tema': 'Cadastrar tema',
+  '/docente/perfil/tema/cadastrar': 'Cadastrar tema',
   '/gestao': 'Gestão',
   '/gestao/docentes': 'Gestão de docentes',
   '/login': 'Entre na Bússola',
@@ -49,7 +49,7 @@ const pages: readonly NavigationPage[] = [
   },
   {
     id: 'docentes',
-    label: 'Painel docente',
+    label: 'Perfil',
     access: ['docente', 'coordenador'],
   },
   {
@@ -201,12 +201,16 @@ function AppRoutes({
         }
       />
       <Route
-        path="/cadastrar-tema"
+        path="/docente/perfil/tema/cadastrar"
         element={
           <ProtectedPage page="cadastrar-tema" profile={profile} onSignIn={goToLogin}>
             <CadastrarTema onNavigate={goTo} />
           </ProtectedPage>
         }
+      />
+      <Route
+        path="/cadastrar-tema"
+        element={<Navigate to="/docente/perfil/tema/cadastrar" replace />}
       />
       <Route
         path="/gestao"
@@ -267,7 +271,7 @@ function App() {
     .filter((page) => page.access.includes(profile) && page.showInMenu !== false)
     .map((page) =>
       profile !== 'student' && page.id === 'encontrar-orientacao'
-        ? { ...page, label: 'Explorar docentes' }
+        ? { ...page, label: 'Pesquisar' }
         : page,
     )
 

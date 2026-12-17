@@ -69,7 +69,9 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
   return (
     <main className="topic-registration" id="main-content" tabIndex={-1}>
       <nav className="topic-breadcrumb" aria-label="Trilha de navegação">
-        <button type="button" onClick={() => onNavigate('docentes')}>Painel docente</button>
+        <button type="button" onClick={() => onNavigate('sobre')}>Início</button>
+        <span aria-hidden="true">›</span>
+        <button type="button" onClick={() => onNavigate('docentes')}>Perfil</button>
         <span aria-hidden="true">›</span>
         <span aria-current="page">{isEditing ? 'Editar tema' : 'Adicionar tema'}</span>
       </nav>
@@ -94,7 +96,7 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
         <div className="topic-load-state" role="status">
           <p>Seu usuário não está vinculado a um cadastro docente.</p>
           <button type="button" onClick={() => onNavigate('docentes')}>
-            Voltar ao painel docente
+            Voltar ao perfil
           </button>
         </div>
       )}

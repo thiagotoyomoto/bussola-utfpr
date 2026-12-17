@@ -147,24 +147,36 @@ export interface RegistryPublicationListResponse {
   data: RegistryPublication[]
 }
 
+export interface AcademicTerm {
+  id: string
+  organization_id: string
+  name: string
+  starts_on: string
+  ends_on: string
+  created_at: string
+  updated_at?: string
+}
+
+export interface RegistryAvailability {
+  id: string
+  academic_term: {
+    id: string
+    name: string
+    starts_on: string
+    ends_on: string
+  }
+  status: string
+  theme_ids: string[]
+  created_at: string
+  updated_at?: string
+}
+
 export interface RegistryProfessor {
   id: string
   organizational_unit_id: string
   full_name: string
   email: string
-  availability: Array<{
-    id: string
-    academic_term: {
-      id: string
-      name: string
-      starts_on: string
-      ends_on: string
-    }
-    status: string
-    theme_ids: string[]
-    created_at: string
-    updated_at?: string
-  }>
+  availability: RegistryAvailability[]
   created_at: string
   updated_at?: string
 }

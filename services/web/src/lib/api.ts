@@ -238,6 +238,18 @@ export function buildProfessorThemePath(professorId: string, themeId?: string): 
   return themeId ? `${base}/${encodeURIComponent(themeId)}` : base
 }
 
+export function buildProfessorAvailabilityPath(
+  professorId: string,
+  availabilityId?: string,
+): string {
+  const base = `/registry/v1/professor/${encodeURIComponent(professorId)}/availability`
+  return availabilityId ? `${base}/${encodeURIComponent(availabilityId)}` : base
+}
+
+export function buildAcademicTermListPath(organizationId: string): string {
+  return `/registry/v1/organization/${encodeURIComponent(organizationId)}/academic-term`
+}
+
 export interface ProfessorPublicationListQuery {
   professorId: string
   q?: string

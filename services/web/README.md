@@ -26,7 +26,7 @@ npm run build
 - `/perfil-docente`: perfil docente
 - `/candidatura`: formulário de candidatura
 - `/docentes`: painel docente
-- `/cadastrar-tema`: cadastro de tema
+- `/docente/perfil/tema/cadastrar`: cadastro de tema
 - `/gestao`: painel de coordenação
 - `/403`, `/404` e `/500`: estados de erro
 
