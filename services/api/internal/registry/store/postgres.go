@@ -1229,10 +1229,10 @@ const publicationSelect = `
 	  FROM lattes.professor_publication`
 
 // ListPublications lista as publicações de um docente com filtros opcionais
-// (título, categoria e ano) e paginação via LIMIT/OFFSET. A ordenação por
-// título e id mantém páginas estáveis e preserva a ordem já exibida pelo
-// /search. O filtro textual usa registry.normalized_search (minúsculas e sem
-// acentos) com escape de curingas do LIKE.
+// (título, categorias e intervalo de anos) e paginação via LIMIT/OFFSET. A
+// ordenação por título e id mantém páginas estáveis e preserva a ordem já
+// exibida pelo /search. O filtro textual usa registry.normalized_search
+// (minúsculas e sem acentos) com escape de curingas do LIKE.
 func (s *Postgres) ListPublications(
 	ctx context.Context,
 	professorID uuid.UUID,
@@ -1258,13 +1258,17 @@ func (s *Postgres) ListPublications(
 			len(args),
 		)
 	}
-	if filter.Category != "" {
-		args = append(args, filter.Category)
-		where += fmt.Sprintf(` AND category = $%d`, len(args))
+	if len(filter.Categories) > 0 {
+		args = append(args, filter.Categories)
+		where += fmt.Sprintf(` AND category = ANY($%d)`, len(args))
 	}
-	if filter.Year != nil {
-		args = append(args, *filter.Year)
-		where += fmt.Sprintf(` AND year = $%d`, len(args))
+	if filter.YearMin != nil {
+		args = append(args, *filter.YearMin)
+		where += fmt.Sprintf(` AND year >= $%d`, len(args))
+	}
+	if filter.YearMax != nil {
+		args = append(args, *filter.YearMax)
+		where += fmt.Sprintf(` AND year <= $%d`, len(args))
 	}
 
 	var total int

@@ -141,7 +141,7 @@ just api migrate force 3         # limpa estado dirty marcando versão 3 (shared
 | `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
 | `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
 | `PATCH` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
-| `GET` | `/registry/v1/professor/{professor_id}/publication?q=&category=&year=&page=&page_size=` | Lista publicações do docente com filtros e paginação no servidor |
+| `GET` | `/registry/v1/professor/{professor_id}/publication?q=&category=&year_min=&year_max=&page=&page_size=` | Lista publicações do docente com filtros e paginação no servidor |
 | `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Lista cursos da unidade |
 | `GET` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course/{course_id}` | Busca um curso |
 | `POST` | `/registry/v1/organization/{organization_id}/organizational-unit/{organizational_unit_id}/course` | Cria um curso |
@@ -157,9 +157,11 @@ cross-schema, sem escrita) com paginação e filtros no servidor:
 
 - `q` (opcional, máx. 200 caracteres, não repetível): busca por substring no
   título, insensível a caixa e acentos (`registry.normalized_search`).
-- `category` (opcional, máx. 255 caracteres, não repetível): igualdade exata
-  com a categoria da publicação.
-- `year` (opcional, não repetível): igualdade exata com o ano (1900–2100).
+- `category` (opcional, máx. 255 caracteres, repetível): igualdade exata com
+  a categoria da publicação; valores repetidos são combinados com **OR**.
+- `year_min`/`year_max` (opcionais, não repetíveis): limites inclusivos do
+  ano (1900–2100). Ausente ou vazio significa sem limite; `year_min` não pode
+  ser maior que `year_max`.
 - `page`/`page_size`: mesmas regras das demais listagens (`page >= 1`,
   `page_size` entre 1 e 100; default 1/20).
 
@@ -190,7 +192,7 @@ Resposta (`200 OK`):
 
 `meta.total` é o total que satisfaz os filtros atuais; `total_publications` é
 o total de publicações do docente sem filtro; `filters` traz as opções
-distintas de categoria e ano (essas em ordem decrescente) para os selects.
+distintas de categoria e ano (essas em ordem decrescente) para os filtros.
 Docente inexistente/removido retorna `404`.
 
 ### Áreas de conhecimento
@@ -494,7 +496,7 @@ o `academic_term_id` correspondente no `PATCH /registry/v1/professor/{professor_
 | `GET` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Busca um tema |
 | `POST` | `/registry/v1/professor/{professor_id}/theme` | Cria um tema |
 | `PATCH` | `/registry/v1/professor/{professor_id}/theme/{theme_id}` | Atualiza um tema |
-| `GET` | `/registry/v1/professor/{professor_id}/publication?q=&category=&year=&page=&page_size=` | Lista publicações do docente com filtros e paginação no servidor |
+| `GET` | `/registry/v1/professor/{professor_id}/publication?q=&category=&year_min=&year_max=&page=&page_size=` | Lista publicações do docente com filtros e paginação no servidor |
 
 Os temas continuam vinculados ao professor. `POST` exige `title`; `description`
 é opcional e `active` é opcional na criação. Em ambos os campos de texto, os

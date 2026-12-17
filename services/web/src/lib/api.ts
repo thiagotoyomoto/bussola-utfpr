@@ -253,8 +253,12 @@ export function buildAcademicTermListPath(organizationId: string): string {
 export interface ProfessorPublicationListQuery {
   professorId: string
   q?: string
-  category?: string
-  year?: string | number
+  /** Categoria exata; aceita lista para multi-seleção (enviada como `category` repetido). */
+  category?: string | string[]
+  /** Ano mínimo (inclusive). Enviado como `year_min`. */
+  yearMin?: string | number
+  /** Ano máximo (inclusive). Enviado como `year_max`. */
+  yearMax?: string | number
   page?: number
   pageSize?: number
 }
@@ -262,22 +266,29 @@ export interface ProfessorPublicationListQuery {
 /**
  * Constrói a query de `GET /registry/v1/professor/{professor_id}/publication`
  * (paginado e filtrado no back-end). `q` busca no título (caixa/acentos
- * ignorados), `category` e `year` são iguais exatos.
+ * ignorados), `category` é igualdade exata (repetível, combinada com OR) e
+ * `yearMin`/`yearMax` limitam o ano (inclusive).
  */
 export function buildProfessorPublicationListQuery({
   q = '',
   category = '',
-  year = '',
+  yearMin = '',
+  yearMax = '',
   page = 1,
   pageSize = 10,
 }: Omit<ProfessorPublicationListQuery, 'professorId'> = {}): string {
   const params = new URLSearchParams()
   const trimmedQuery = q.trim()
   if (trimmedQuery) params.set('q', trimmedQuery)
-  const trimmedCategory = category.trim()
-  if (trimmedCategory) params.set('category', trimmedCategory)
-  const trimmedYear = String(year).trim()
-  if (trimmedYear) params.set('year', trimmedYear)
+  const categories = Array.isArray(category) ? category : [category]
+  for (const item of categories) {
+    const trimmedCategory = item.trim()
+    if (trimmedCategory) params.append('category', trimmedCategory)
+  }
+  const trimmedYearMin = String(yearMin).trim()
+  if (trimmedYearMin) params.set('year_min', trimmedYearMin)
+  const trimmedYearMax = String(yearMax).trim()
+  if (trimmedYearMax) params.set('year_max', trimmedYearMax)
   params.set('page', String(page))
   params.set('page_size', String(pageSize))
   return params.toString()

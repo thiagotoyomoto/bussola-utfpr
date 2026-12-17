@@ -11,10 +11,12 @@ interface UseProfessorPublicationsArgs {
   professorId: string
   /** Busca textual no título (aplicada no servidor). */
   query: string
-  /** Categoria exata (aplicada no servidor). */
-  category: string
-  /** Ano exato (aplicado no servidor). */
-  year: string
+  /** Categorias exatas (aplicadas no servidor; vazio = sem filtro). */
+  categories: string[]
+  /** Ano mínimo inclusivo (aplicado no servidor; vazio = sem limite). */
+  yearMin: string
+  /** Ano máximo inclusivo (aplicado no servidor; vazio = sem limite). */
+  yearMax: string
   /** Página atual (1-based). */
   page: number
   pageSize: number
@@ -42,16 +44,21 @@ const EMPTY_FILTER_OPTIONS: RegistryPublicationFilters = { categories: [], years
 export function useProfessorPublications({
   professorId,
   query,
-  category,
-  year,
+  categories,
+  yearMin,
+  yearMax,
   page,
   pageSize,
   enabled = true,
 }: UseProfessorPublicationsArgs): UseProfessorPublicationsResult {
   const trimmedProfessorId = professorId.trim()
   const trimmedQuery = query.trim()
-  const trimmedCategory = category.trim()
-  const trimmedYear = year.trim()
+  const categoriesKey = categories
+    .map((category) => category.trim())
+    .filter((category) => category !== '')
+    .join('\u001f')
+  const trimmedYearMin = yearMin.trim()
+  const trimmedYearMax = yearMax.trim()
   const active = enabled && trimmedProfessorId !== ''
 
   const [publications, setPublications] = useState<RegistryPublication[]>([])
@@ -70,7 +77,7 @@ export function useProfessorPublications({
     setFilterOptions(EMPTY_FILTER_OPTIONS)
   }
 
-  const requestKey = `${trimmedProfessorId}|${trimmedQuery}|${trimmedCategory}|${trimmedYear}|${page}|${pageSize}|${reloadToken}|${active ? 'on' : 'off'}`
+  const requestKey = `${trimmedProfessorId}|${trimmedQuery}|${categoriesKey}|${trimmedYearMin}|${trimmedYearMax}|${page}|${pageSize}|${reloadToken}|${active ? 'on' : 'off'}`
   const [prevKey, setPrevKey] = useState('')
   if (prevKey !== requestKey) {
     setPrevKey(requestKey)
@@ -88,8 +95,9 @@ export function useProfessorPublications({
     const path = buildProfessorPublicationListPath({
       professorId: trimmedProfessorId,
       q: trimmedQuery,
-      category: trimmedCategory,
-      year: trimmedYear,
+      category: categoriesKey === '' ? [] : categoriesKey.split('\u001f'),
+      yearMin: trimmedYearMin,
+      yearMax: trimmedYearMax,
       page,
       pageSize,
     })
@@ -137,8 +145,9 @@ export function useProfessorPublications({
     active,
     trimmedProfessorId,
     trimmedQuery,
-    trimmedCategory,
-    trimmedYear,
+    categoriesKey,
+    trimmedYearMin,
+    trimmedYearMax,
     page,
     pageSize,
     reloadToken,

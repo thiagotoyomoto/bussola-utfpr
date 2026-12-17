@@ -65,14 +65,21 @@ func TestListPublicationsForwardsFiltersAndPagination(t *testing.T) {
 	}
 	service := NewService(store)
 	professorID := uuid.New()
-	year := 2024
+	yearMin := 2020
+	yearMax := 2024
 
 	page, err := service.ListPublications(
 		context.Background(),
 		professorID,
 		"  dados abertos  ",
-		"  Artigos completos publicados em periódicos  ",
-		&year,
+		[]string{
+			"  Artigos completos publicados em periódicos  ",
+			"",
+			"Resumos",
+			"Resumos",
+		},
+		&yearMin,
+		&yearMax,
 		2,
 		10,
 	)
@@ -88,11 +95,16 @@ func TestListPublicationsForwardsFiltersAndPagination(t *testing.T) {
 	if store.gotFilter.Query != "dados abertos" {
 		t.Fatalf("query = %q", store.gotFilter.Query)
 	}
-	if store.gotFilter.Category != "Artigos completos publicados em periódicos" {
-		t.Fatalf("category = %q", store.gotFilter.Category)
+	if len(store.gotFilter.Categories) != 2 ||
+		store.gotFilter.Categories[0] != "Artigos completos publicados em periódicos" ||
+		store.gotFilter.Categories[1] != "Resumos" {
+		t.Fatalf("categories = %v", store.gotFilter.Categories)
 	}
-	if store.gotFilter.Year == nil || *store.gotFilter.Year != 2024 {
-		t.Fatalf("year = %v, esperava 2024", store.gotFilter.Year)
+	if store.gotFilter.YearMin == nil || *store.gotFilter.YearMin != 2020 {
+		t.Fatalf("year_min = %v, esperava 2020", store.gotFilter.YearMin)
+	}
+	if store.gotFilter.YearMax == nil || *store.gotFilter.YearMax != 2024 {
+		t.Fatalf("year_max = %v, esperava 2024", store.gotFilter.YearMax)
 	}
 	if store.gotLimit != 10 || store.gotOffset != 10 {
 		t.Fatalf("limit/offset = %d/%d, esperava 10/10", store.gotLimit, store.gotOffset)
@@ -113,7 +125,8 @@ func TestListPublicationsNormalizesNilSlices(t *testing.T) {
 		context.Background(),
 		uuid.New(),
 		"",
-		"",
+		nil,
+		nil,
 		nil,
 		1,
 		20,
@@ -138,24 +151,30 @@ func TestListPublicationsValidation(t *testing.T) {
 	longCategory := strings.Repeat("a", 256)
 	tooOld := 1899
 	tooNew := 2101
+	yearMin := 2024
+	yearMax := 2020
 
 	tests := []struct {
-		name     string
-		id       uuid.UUID
-		query    string
-		category string
-		year     *int
-		page     int
-		pageSize int
+		name       string
+		id         uuid.UUID
+		query      string
+		categories []string
+		yearMin    *int
+		yearMax    *int
+		page       int
+		pageSize   int
 	}{
-		{"professor vazio", uuid.Nil, "", "", nil, 1, 20},
-		{"page zero", id, "", "", nil, 0, 20},
-		{"page_size zero", id, "", "", nil, 1, 0},
-		{"page_size acima do máximo", id, "", "", nil, 1, 101},
-		{"q longa", id, longQuery, "", nil, 1, 20},
-		{"category longa", id, "", longCategory, nil, 1, 20},
-		{"ano antigo", id, "", "", &tooOld, 1, 20},
-		{"ano futuro", id, "", "", &tooNew, 1, 20},
+		{"professor vazio", uuid.Nil, "", nil, nil, nil, 1, 20},
+		{"page zero", id, "", nil, nil, nil, 0, 20},
+		{"page_size zero", id, "", nil, nil, nil, 1, 0},
+		{"page_size acima do máximo", id, "", nil, nil, nil, 1, 101},
+		{"q longa", id, longQuery, nil, nil, nil, 1, 20},
+		{"category longa", id, "", []string{longCategory}, nil, nil, 1, 20},
+		{"ano mínimo antigo", id, "", nil, &tooOld, nil, 1, 20},
+		{"ano máximo antigo", id, "", nil, nil, &tooOld, 1, 20},
+		{"ano mínimo futuro", id, "", nil, &tooNew, nil, 1, 20},
+		{"ano máximo futuro", id, "", nil, nil, &tooNew, 1, 20},
+		{"intervalo invertido", id, "", nil, &yearMin, &yearMax, 1, 20},
 	}
 
 	for _, tt := range tests {
@@ -164,7 +183,7 @@ func TestListPublicationsValidation(t *testing.T) {
 			service := NewService(store)
 
 			_, err := service.ListPublications(
-				context.Background(), tt.id, tt.query, tt.category, tt.year, tt.page, tt.pageSize,
+				context.Background(), tt.id, tt.query, tt.categories, tt.yearMin, tt.yearMax, tt.page, tt.pageSize,
 			)
 			if !errors.Is(err, domain.ErrInvalidInput) {
 				t.Fatalf("erro = %v, esperava ErrInvalidInput", err)
@@ -181,14 +200,14 @@ func TestListPublicationsPropagatesStoreErrors(t *testing.T) {
 	service := NewService(&publicationStore{listErr: wantErr})
 
 	if _, err := service.ListPublications(
-		context.Background(), uuid.New(), "", "", nil, 1, 20,
+		context.Background(), uuid.New(), "", nil, nil, nil, 1, 20,
 	); !errors.Is(err, wantErr) {
 		t.Fatalf("erro = %v, esperava %v", err, wantErr)
 	}
 
 	service = NewService(&publicationStore{filtersErr: wantErr})
 	if _, err := service.ListPublications(
-		context.Background(), uuid.New(), "", "", nil, 1, 20,
+		context.Background(), uuid.New(), "", nil, nil, nil, 1, 20,
 	); !errors.Is(err, wantErr) {
 		t.Fatalf("erro de filtros = %v, esperava %v", err, wantErr)
 	}

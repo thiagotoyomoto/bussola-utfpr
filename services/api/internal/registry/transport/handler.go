@@ -53,7 +53,7 @@ type Service interface {
 	CreateTheme(ctx context.Context, professorID uuid.UUID, input domain.ThemeCreate) (*domain.Theme, error)
 	UpdateTheme(ctx context.Context, professorID, themeID uuid.UUID, patch domain.ThemePatch) (*domain.Theme, error)
 
-	ListPublications(ctx context.Context, professorID uuid.UUID, query, category string, year *int, page, pageSize int) (domain.PublicationPage, error)
+	ListPublications(ctx context.Context, professorID uuid.UUID, query string, categories []string, yearMin, yearMax *int, page, pageSize int) (domain.PublicationPage, error)
 
 	ListAvailabilities(ctx context.Context, professorID uuid.UUID) ([]domain.Availability, error)
 	GetAvailability(ctx context.Context, professorID, availabilityID uuid.UUID) (*domain.Availability, error)
@@ -1145,18 +1145,23 @@ func (h *Handler) listPublications(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	category, err := parseOptionalQueryParam(r, "category", 255)
+	filterCategories, err := parseOptionalQueryParams(r, "category", 255)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	year, err := parseOptionalYear(r)
+	yearMin, err := parseOptionalYearParam(r, "year_min", "year.min", "min_year")
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	yearMax, err := parseOptionalYearParam(r, "year_max", "year.max", "max_year")
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 
-	paged, err := h.svc.ListPublications(r.Context(), professorID, q, category, year, page, pageSize)
+	paged, err := h.svc.ListPublications(r.Context(), professorID, q, filterCategories, yearMin, yearMax, page, pageSize)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -1188,13 +1193,22 @@ func (h *Handler) listPublications(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func parseOptionalYear(r *http.Request) (*int, error) {
-	values, ok := r.URL.Query()["year"]
-	if !ok {
+func parseOptionalYearParam(r *http.Request, names ...string) (*int, error) {
+	query := r.URL.Query()
+	name := ""
+	var values []string
+	for _, candidate := range names {
+		if found, ok := query[candidate]; ok {
+			name = candidate
+			values = found
+			break
+		}
+	}
+	if name == "" {
 		return nil, nil
 	}
 	if len(values) != 1 {
-		return nil, fmt.Errorf("%w: year não pode ser repetido", domain.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: %s não pode ser repetido", domain.ErrInvalidInput, name)
 	}
 	trimmed := strings.TrimSpace(values[0])
 	if trimmed == "" {
@@ -1202,7 +1216,7 @@ func parseOptionalYear(r *http.Request) (*int, error) {
 	}
 	parsed, err := strconv.Atoi(trimmed)
 	if err != nil || parsed < 1900 || parsed > 2100 {
-		return nil, fmt.Errorf("%w: year deve ser um inteiro entre 1900 e 2100", domain.ErrInvalidInput)
+		return nil, fmt.Errorf("%w: %s deve ser um inteiro entre 1900 e 2100", domain.ErrInvalidInput, name)
 	}
 	return &parsed, nil
 }
@@ -1223,6 +1237,25 @@ func parseOptionalQueryParam(r *http.Request, name string, maxRunes int) (string
 		return "", fmt.Errorf("%w: %s deve ter no máximo %d caracteres", domain.ErrInvalidInput, name, maxRunes)
 	}
 	return trimmed, nil
+}
+
+func parseOptionalQueryParams(r *http.Request, name string, maxRunes int) ([]string, error) {
+	values, ok := r.URL.Query()[name]
+	if !ok {
+		return nil, nil
+	}
+	var parsed []string
+	for _, value := range values {
+		trimmed := strings.TrimSpace(value)
+		if trimmed == "" {
+			continue
+		}
+		if utf8.RuneCountInString(trimmed) > maxRunes {
+			return nil, fmt.Errorf("%w: %s deve ter no máximo %d caracteres", domain.ErrInvalidInput, name, maxRunes)
+		}
+		parsed = append(parsed, trimmed)
+	}
+	return parsed, nil
 }
 
 func academicTermIDs(r *http.Request) (uuid.UUID, uuid.UUID, error) {

@@ -19,8 +19,9 @@ type publicationQueryService struct {
 
 	gotProfessorID uuid.UUID
 	gotQuery       string
-	gotCategory    string
-	gotYear        *int
+	gotCategories  []string
+	gotYearMin     *int
+	gotYearMax     *int
 	gotPage        int
 	gotPageSize    int
 	page           domain.PublicationPage
@@ -30,14 +31,16 @@ type publicationQueryService struct {
 func (s *publicationQueryService) ListPublications(
 	_ context.Context,
 	professorID uuid.UUID,
-	query, category string,
-	year *int,
+	query string,
+	categories []string,
+	yearMin, yearMax *int,
 	page, pageSize int,
 ) (domain.PublicationPage, error) {
 	s.gotProfessorID = professorID
 	s.gotQuery = query
-	s.gotCategory = category
-	s.gotYear = year
+	s.gotCategories = categories
+	s.gotYearMin = yearMin
+	s.gotYearMax = yearMax
 	s.gotPage = page
 	s.gotPageSize = pageSize
 	if s.err != nil {
@@ -60,14 +63,20 @@ func TestListPublicationsQueryParams(t *testing.T) {
 		{"q longo", base + "?q=" + strings.Repeat("a", 201), http.StatusBadRequest},
 		{"category", base + "?category=Artigos%20completos", http.StatusOK},
 		{"category vazia", base + "?category=", http.StatusOK},
-		{"category repetida", base + "?category=a&category=b", http.StatusBadRequest},
+		{"category repetida", base + "?category=a&category=b", http.StatusOK},
 		{"category longa", base + "?category=" + strings.Repeat("a", 256), http.StatusBadRequest},
-		{"year", base + "?year=2024", http.StatusOK},
-		{"year vazio", base + "?year=", http.StatusOK},
-		{"year texto", base + "?year=abc", http.StatusBadRequest},
-		{"year antigo", base + "?year=1899", http.StatusBadRequest},
-		{"year futuro", base + "?year=2101", http.StatusBadRequest},
-		{"year repetido", base + "?year=2024&year=2025", http.StatusBadRequest},
+		{"year_min", base + "?year_min=2020", http.StatusOK},
+		{"year_min vazio", base + "?year_min=", http.StatusOK},
+		{"year_min texto", base + "?year_min=abc", http.StatusBadRequest},
+		{"year_min antigo", base + "?year_min=1899", http.StatusBadRequest},
+		{"year_min futuro", base + "?year_min=2101", http.StatusBadRequest},
+		{"year_min repetido", base + "?year_min=2020&year_min=2021", http.StatusBadRequest},
+		{"year_max", base + "?year_max=2024", http.StatusOK},
+		{"year_max vazio", base + "?year_max=", http.StatusOK},
+		{"year_max texto", base + "?year_max=abc", http.StatusBadRequest},
+		{"year_max antigo", base + "?year_max=1899", http.StatusBadRequest},
+		{"year_max futuro", base + "?year_max=2101", http.StatusBadRequest},
+		{"year_max repetido", base + "?year_max=2024&year_max=2025", http.StatusBadRequest},
 		{"page e page_size", base + "?page=2&page_size=5", http.StatusOK},
 		{"page inválida", base + "?page=0", http.StatusBadRequest},
 		{"page_size inválido", base + "?page_size=101", http.StatusBadRequest},
@@ -119,7 +128,7 @@ func TestListPublicationsForwardsFiltersAndSerializesResponse(t *testing.T) {
 	mux := newTestMux(svc)
 
 	target := "/registry/v1/professor/" + professorID.String() +
-		"/publication?q=dados%20abertos&category=Artigos%20completos&year=2024&page=2&page_size=5"
+		"/publication?q=dados%20abertos&category=Artigos%20completos&category=Resumos&year_min=2020&year_max=2024&page=2&page_size=5"
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 
@@ -132,11 +141,14 @@ func TestListPublicationsForwardsFiltersAndSerializesResponse(t *testing.T) {
 	if svc.gotQuery != "dados abertos" {
 		t.Fatalf("q = %q, esperava %q", svc.gotQuery, "dados abertos")
 	}
-	if svc.gotCategory != "Artigos completos" {
-		t.Fatalf("category = %q, esperava %q", svc.gotCategory, "Artigos completos")
+	if len(svc.gotCategories) != 2 || svc.gotCategories[0] != "Artigos completos" || svc.gotCategories[1] != "Resumos" {
+		t.Fatalf("category = %v, esperava [Artigos completos Resumos]", svc.gotCategories)
 	}
-	if svc.gotYear == nil || *svc.gotYear != 2024 {
-		t.Fatalf("year = %v, esperava 2024", svc.gotYear)
+	if svc.gotYearMin == nil || *svc.gotYearMin != 2020 {
+		t.Fatalf("year_min = %v, esperava 2020", svc.gotYearMin)
+	}
+	if svc.gotYearMax == nil || *svc.gotYearMax != 2024 {
+		t.Fatalf("year_max = %v, esperava 2024", svc.gotYearMax)
 	}
 	if svc.gotPage != 2 || svc.gotPageSize != 5 {
 		t.Fatalf("page/page_size = %d/%d, esperava 2/5", svc.gotPage, svc.gotPageSize)

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
+import { FilterX, Search } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import './PainelDocente.css'
 import type { NavigateToPage, NavigationState } from '../../types'
@@ -22,7 +23,13 @@ import {
 } from '../../lib/availability'
 import { DataTable } from '../../components/data-table'
 import type { DataTableFeatures } from '../../components/data-table-features'
+import MultiSelect from '../../components/MultiSelect'
 import { Toast } from '../../components/Toast'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip'
 import { useLinkedProfessor } from '../../hooks/useLinkedProfessor'
 import { useProfessorPublications } from '../../hooks/useProfessorPublications'
 import { useProfessorThemes } from '../../hooks/useProfessorThemes'
@@ -107,8 +114,12 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [searchReloadToken, setSearchReloadToken] = useState(0)
   const [publicationNameFilter, setPublicationNameFilter] = useState('')
   const [appliedPublicationNameFilter, setAppliedPublicationNameFilter] = useState('')
-  const [publicationTypeFilter, setPublicationTypeFilter] = useState('')
-  const [publicationYearFilter, setPublicationYearFilter] = useState('')
+  const [publicationTypeFilter, setPublicationTypeFilter] = useState<string[]>([])
+  const [appliedPublicationTypeFilter, setAppliedPublicationTypeFilter] = useState<string[]>([])
+  const [publicationYearMinFilter, setPublicationYearMinFilter] = useState('')
+  const [appliedPublicationYearMinFilter, setAppliedPublicationYearMinFilter] = useState('')
+  const [publicationYearMaxFilter, setPublicationYearMaxFilter] = useState('')
+  const [appliedPublicationYearMaxFilter, setAppliedPublicationYearMaxFilter] = useState('')
   const [publicationPage, setPublicationPage] = useState(1)
   const [publicationPageSize, setPublicationPageSize] = useState(10)
   const [availabilityOverride, setAvailabilityOverride] = useState<AvailabilityOverride | null>(null)
@@ -290,32 +301,47 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   } = useProfessorPublications({
     professorId: selectedTeacher?.id ?? '',
     query: appliedPublicationNameFilter,
-    category: publicationTypeFilter,
-    year: publicationYearFilter,
+    categories: appliedPublicationTypeFilter,
+    yearMin: appliedPublicationYearMinFilter,
+    yearMax: appliedPublicationYearMaxFilter,
     page: publicationPage,
     pageSize: publicationPageSize,
     enabled: Boolean(selectedTeacher?.id),
   })
 
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setAppliedPublicationNameFilter(publicationNameFilter.trim())
-      setPublicationPage(1)
-    }, 300)
-    return () => window.clearTimeout(timeoutId)
-  }, [publicationNameFilter])
-
   const publicationTypes = publicationFilterOptions.categories
-  const publicationYears = publicationFilterOptions.years
+  const publicationTypeOptions = publicationTypes.map((type) => ({ id: type, label: type }))
   const hasPublicationFilters =
-    appliedPublicationNameFilter !== '' || publicationTypeFilter !== '' || publicationYearFilter !== ''
+    appliedPublicationNameFilter !== '' ||
+    appliedPublicationTypeFilter.length > 0 ||
+    appliedPublicationYearMinFilter !== '' ||
+    appliedPublicationYearMaxFilter !== ''
+  const hasDraftPublicationFilters =
+    publicationNameFilter.trim() !== '' ||
+    publicationTypeFilter.length > 0 ||
+    publicationYearMinFilter.trim() !== '' ||
+    publicationYearMaxFilter.trim() !== ''
+
+  const handlePublicationSearch = () => {
+    setAppliedPublicationNameFilter(publicationNameFilter.trim())
+    setAppliedPublicationTypeFilter(publicationTypeFilter)
+    setAppliedPublicationYearMinFilter(publicationYearMinFilter.trim())
+    setAppliedPublicationYearMaxFilter(publicationYearMaxFilter.trim())
+    setPublicationPage(1)
+    reloadPublications()
+  }
 
   const clearPublicationFilters = () => {
     setPublicationNameFilter('')
     setAppliedPublicationNameFilter('')
-    setPublicationTypeFilter('')
-    setPublicationYearFilter('')
+    setPublicationTypeFilter([])
+    setAppliedPublicationTypeFilter([])
+    setPublicationYearMinFilter('')
+    setAppliedPublicationYearMinFilter('')
+    setPublicationYearMaxFilter('')
+    setAppliedPublicationYearMaxFilter('')
     setPublicationPage(1)
+    reloadPublications()
   }
 
   const handleRetry = () => {
@@ -501,7 +527,15 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                 </div>
               </div>
               {(totalPublications > 0 || hasPublicationFilters) && (
-                <div className="publication-filters" role="search" aria-label="Filtrar publicações">
+                <form
+                  className="publication-filters"
+                  role="search"
+                  aria-label="Filtrar publicações"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    handlePublicationSearch()
+                  }}
+                >
                   <div className="publication-filter publication-filter--name">
                     <label htmlFor="publication-name-filter">Nome</label>
                     <input
@@ -513,48 +547,100 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                       onChange={(event) => setPublicationNameFilter(event.target.value)}
                     />
                   </div>
-                  <div className="publication-filter">
+                  <div className="publication-filter publication-filter--type">
                     <label htmlFor="publication-type-filter">Tipo de publicação</label>
-                    <select
+                    <MultiSelect
                       id="publication-type-filter"
+                      ariaLabel="Tipo de publicação"
+                      triggerClassName="publication-filter__multi-trigger"
+                      options={publicationTypeOptions}
                       value={publicationTypeFilter}
-                      onChange={(event) => {
-                        setPublicationTypeFilter(event.target.value)
-                        setPublicationPage(1)
-                      }}
-                    >
-                      <option value="">Todos os tipos</option>
-                      {publicationTypes.map((type) => (
-                        <option key={type} value={type}>{type}</option>
-                      ))}
-                    </select>
+                      onChange={setPublicationTypeFilter}
+                      placeholder="Todos os tipos"
+                      searchPlaceholder="Buscar tipo de publicação"
+                      emptyLabel="Nenhum tipo encontrado para a busca."
+                      selectAllLabel="Selecionar todos"
+                      clearLabel="Desmarcar todos"
+                      describeSelected={(count) =>
+                        `${count} tipo${count === 1 ? '' : 's'} selecionado${count === 1 ? '' : 's'}`
+                      }
+                    />
                   </div>
-                  <div className="publication-filter publication-filter--year">
-                    <label htmlFor="publication-year-filter">Ano</label>
-                    <select
-                      id="publication-year-filter"
-                      value={publicationYearFilter}
-                      onChange={(event) => {
-                        setPublicationYearFilter(event.target.value)
-                        setPublicationPage(1)
-                      }}
+                  <div
+                    className="publication-filter publication-filter--year"
+                    role="group"
+                    aria-labelledby="publication-year-filter-label"
+                  >
+                    <span
+                      className="publication-filter__group-label"
+                      id="publication-year-filter-label"
                     >
-                      <option value="">Todos os anos</option>
-                      {publicationYears.map((year) => (
-                        <option key={year} value={String(year)}>{year}</option>
-                      ))}
-                    </select>
+                      Ano
+                    </span>
+                    <div className="publication-filter__year-range">
+                      <div className="publication-filter__year-field">
+                        <label htmlFor="publication-year-min-filter">Min</label>
+                        <input
+                          id="publication-year-min-filter"
+                          type="number"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          min={1900}
+                          max={2100}
+                          placeholder="1900"
+                          value={publicationYearMinFilter}
+                          onChange={(event) => setPublicationYearMinFilter(event.target.value)}
+                        />
+                      </div>
+                      <div className="publication-filter__year-field">
+                        <label htmlFor="publication-year-max-filter">Max</label>
+                        <input
+                          id="publication-year-max-filter"
+                          type="number"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          min={1900}
+                          max={2100}
+                          placeholder="2100"
+                          value={publicationYearMaxFilter}
+                          onChange={(event) => setPublicationYearMaxFilter(event.target.value)}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  {hasPublicationFilters && (
-                    <button
-                      className="publication-filter-clear"
-                      type="button"
-                      onClick={clearPublicationFilters}
-                    >
-                      Limpar filtros
-                    </button>
-                  )}
-                </div>
+                  <div className="publication-filter__actions">
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="submit"
+                            className="publication-filter__icon-button publication-filter__icon-button--primary"
+                            aria-label="Pesquisar publicações"
+                            disabled={!hasPublicationFilters && !hasDraftPublicationFilters}
+                          />
+                        }
+                      >
+                        <Search aria-hidden="true" />
+                      </TooltipTrigger>
+                      <TooltipContent>Pesquisar</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            className="publication-filter__icon-button"
+                            aria-label="Limpar filtros"
+                            onClick={clearPublicationFilters}
+                          />
+                        }
+                      >
+                        <FilterX aria-hidden="true" />
+                      </TooltipTrigger>
+                      <TooltipContent>Limpar filtros</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </form>
               )}
               {publicationsError && !publicationsLoading ? (
                 <div className="dashboard-load-error" role="alert">

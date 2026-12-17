@@ -232,7 +232,7 @@ func (f *fakeService) UpdateTheme(_ context.Context, professor, theme uuid.UUID,
 	return f.theme, f.err
 }
 
-func (f *fakeService) ListPublications(_ context.Context, professorID uuid.UUID, _, _ string, _ *int, page, pageSize int) (domain.PublicationPage, error) {
+func (f *fakeService) ListPublications(_ context.Context, professorID uuid.UUID, _ string, _ []string, _, _ *int, page, pageSize int) (domain.PublicationPage, error) {
 	f.gotProfessorID = professorID
 	return domain.PublicationPage{
 		Items:    []domain.Publication{},

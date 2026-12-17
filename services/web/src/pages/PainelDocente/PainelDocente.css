@@ -483,10 +483,11 @@
 }
 
 .publication-filter--year {
-  flex: 0 1 9rem;
+  flex: 0 1 15rem;
 }
 
-.publication-filter label {
+.publication-filter > label,
+.publication-filter__group-label {
   font-weight: 700;
 }
 
@@ -502,16 +503,75 @@
   width: 100%;
 }
 
-.publication-filter-clear {
+.publication-filter .publication-filter__multi-trigger {
   background: #fff;
   border: 0.0625rem solid #321e4b;
   border-radius: var(--radius);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  width: 100%;
+}
+
+.publication-filter__year-range {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.publication-filter__year-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.publication-filter__year-field label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.publication-filter__year-field input {
+  padding: 0.5rem 0.5rem;
+}
+
+.publication-filter__actions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.publication-filter__icon-button {
+  align-items: center;
+  background: #fff;
+  border: 0.0625rem solid #321e4b;
+  border-radius: var(--radius);
+  box-sizing: border-box;
   color: #321e4b;
   cursor: pointer;
-  font: inherit;
-  font-weight: 700;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.875rem;
+  display: inline-flex;
+  height: 2.75rem;
+  justify-content: center;
+  padding: 0;
+  width: 2.75rem;
+}
+
+.publication-filter__icon-button--primary {
+  background: #ffd54f;
+}
+
+.publication-filter__icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.publication-filter__icon-button svg {
+  display: block;
+  height: 1.25rem;
+  width: 1.25rem;
 }
 
 .topic-area-tags {

@@ -27,7 +27,10 @@ interface MultiSelectProps {
   /** Esconde o botão "Selecionar todas" (ex.: lista paginada no servidor). */
   showSelectAll?: boolean
   disabled?: boolean
+  id?: string
   ariaLabel?: string
+  /** Classe extra aplicada ao botão do gatilho. */
+  triggerClassName?: string
   /** Texto do gatilho quando há seleção (default: "N unidades selecionadas"). */
   describeSelected?: (count: number) => string
   /**
@@ -69,7 +72,9 @@ export default function MultiSelect({
   clearLabel = 'Desmarcar todas',
   showSelectAll = true,
   disabled = false,
+  id,
   ariaLabel,
+  triggerClassName,
   describeSelected = selectedLabel,
   searchValue,
   onSearchChange,
@@ -129,11 +134,12 @@ export default function MultiSelect({
       <PopoverTrigger
         render={
           <Button
+            id={id}
             type="button"
             variant="outline"
             disabled={disabled}
             aria-label={ariaLabel}
-            className="w-full justify-between font-normal"
+            className={`w-full justify-between font-normal${triggerClassName ? ` ${triggerClassName}` : ''}`}
           />
         }
       >

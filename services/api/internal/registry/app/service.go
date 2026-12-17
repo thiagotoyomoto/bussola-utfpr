@@ -403,8 +403,8 @@ func (s *Service) ListPublications(
 	ctx context.Context,
 	professorID uuid.UUID,
 	query string,
-	category string,
-	year *int,
+	categories []string,
+	yearMin, yearMax *int,
 	page, pageSize int,
 ) (domain.PublicationPage, error) {
 	if professorID == uuid.Nil {
@@ -426,17 +426,41 @@ func (s *Service) ListPublications(
 			domain.ErrInvalidInput, maxPublicationQueryLength,
 		)
 	}
-	trimmedCategory := strings.TrimSpace(category)
-	if utf8.RuneCountInString(trimmedCategory) > maxPublicationCategoryLength {
+	var trimmedCategories []string
+	seenCategories := make(map[string]struct{}, len(categories))
+	for _, category := range categories {
+		trimmed := strings.TrimSpace(category)
+		if trimmed == "" {
+			continue
+		}
+		if utf8.RuneCountInString(trimmed) > maxPublicationCategoryLength {
+			return domain.PublicationPage{}, fmt.Errorf(
+				"%w: category deve ter no máximo %d caracteres",
+				domain.ErrInvalidInput, maxPublicationCategoryLength,
+			)
+		}
+		if _, exists := seenCategories[trimmed]; exists {
+			continue
+		}
+		seenCategories[trimmed] = struct{}{}
+		trimmedCategories = append(trimmedCategories, trimmed)
+	}
+	if yearMin != nil && (*yearMin < minPublicationYear || *yearMin > maxPublicationYear) {
 		return domain.PublicationPage{}, fmt.Errorf(
-			"%w: category deve ter no máximo %d caracteres",
-			domain.ErrInvalidInput, maxPublicationCategoryLength,
+			"%w: year_min deve ser um inteiro entre %d e %d",
+			domain.ErrInvalidInput, minPublicationYear, maxPublicationYear,
 		)
 	}
-	if year != nil && (*year < minPublicationYear || *year > maxPublicationYear) {
+	if yearMax != nil && (*yearMax < minPublicationYear || *yearMax > maxPublicationYear) {
 		return domain.PublicationPage{}, fmt.Errorf(
-			"%w: year deve ser um inteiro entre %d e %d",
+			"%w: year_max deve ser um inteiro entre %d e %d",
 			domain.ErrInvalidInput, minPublicationYear, maxPublicationYear,
+		)
+	}
+	if yearMin != nil && yearMax != nil && *yearMin > *yearMax {
+		return domain.PublicationPage{}, fmt.Errorf(
+			"%w: year_min não pode ser maior que year_max",
+			domain.ErrInvalidInput,
 		)
 	}
 
@@ -444,9 +468,10 @@ func (s *Service) ListPublications(
 		ctx,
 		professorID,
 		domain.PublicationFilter{
-			Query:    trimmedQuery,
-			Category: trimmedCategory,
-			Year:     year,
+			Query:      trimmedQuery,
+			Categories: trimmedCategories,
+			YearMin:    yearMin,
+			YearMax:    yearMax,
 		},
 		pageSize,
 		(page-1)*pageSize,

@@ -134,12 +134,14 @@ type Publication struct {
 }
 
 // PublicationFilter restringe a listagem de publicações de um docente.
-// Query casa por substring no título (caixa/acentos ignorados), Category é
-// igualdade exata e Year é igualdade exata quando informado.
+// Query casa por substring no título (caixa/acentos ignorados), Categories
+// aceita qualquer uma das categorias informadas (igualdade exata) e
+// YearMin/YearMax limitam o ano (inclusive) quando informados.
 type PublicationFilter struct {
-	Query    string
-	Category string
-	Year     *int
+	Query      string
+	Categories []string
+	YearMin    *int
+	YearMax    *int
 }
 
 // PublicationPage carrega o resultado paginado e as opções de filtro
