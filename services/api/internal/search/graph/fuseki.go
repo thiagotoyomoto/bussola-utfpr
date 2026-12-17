@@ -223,6 +223,10 @@ func (f *Fuseki) ResolveFilterGraph(ctx context.Context, filters domain.Filters,
 		graph.Links = appendFilterLinks(graph.Links, links)
 	}
 
+	connectedUnits := make(map[uuid.UUID]struct{}, len(units))
+	for _, unit := range units {
+		connectedUnits[unit] = struct{}{}
+	}
 	if (len(filters.Organization) > 0 || len(filters.OrganizationalUnits) > 0) && len(units) > 0 {
 		unitBody, err := f.execute(ctx, f.builder.FilterUnitLinksQuery(filters, units))
 		if err != nil {
@@ -234,8 +238,26 @@ func (f *Fuseki) ResolveFilterGraph(ctx context.Context, filters domain.Filters,
 		if err != nil {
 			return domain.FilterGraph{}, err
 		}
+		for _, link := range links {
+			// Unidades selecionadas no filtro que são ancestrais de alguma
+			// unidade com docente também estão conectadas a docentes.
+			connectedUnits[link.To] = struct{}{}
+		}
 		graph.Links = appendFilterLinks(graph.Links, links)
 	}
+
+	// Só devolve unidades organizacionais que tenham docentes interligados,
+	// direta ou hierarquicamente. Unidades do filtro sem docentes são omitidas.
+	kept := make([]domain.FilterNode, 0, len(graph.Nodes))
+	for _, node := range graph.Nodes {
+		if node.Kind == domain.FilterNodeOrganizationalUnit {
+			if _, ok := connectedUnits[node.ID]; !ok {
+				continue
+			}
+		}
+		kept = append(kept, node)
+	}
+	graph.Nodes = kept
 
 	return graph, nil
 }

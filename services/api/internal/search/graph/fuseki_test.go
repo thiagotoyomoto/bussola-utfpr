@@ -817,6 +817,41 @@ func TestFusekiResolveFilterGraphWithoutFiltersSkipsQueries(t *testing.T) {
 	}
 }
 
+func TestFusekiResolveFilterGraphOmitsUnitsWithoutProfessors(t *testing.T) {
+	fake := &fakeFuseki{
+		t: t,
+		describe: []sparqlRow{
+			{
+				"entity": uriBinding(entityIRI(entityOrganization, organization)),
+				"label":  literalBinding("UTFPR"),
+			},
+			{
+				"entity":       uriBinding(entityIRI(entityOrganizationalUnit, unitB)),
+				"label":        literalBinding("Campus Curitiba"),
+				"abbreviation": literalBinding("CT"),
+			},
+		},
+	}
+	server := httptest.NewServer(fake)
+	defer server.Close()
+
+	fuseki := newTestFuseki(t, server.URL)
+
+	filterGraph, err := fuseki.ResolveFilterGraph(context.Background(), domain.Filters{
+		Organization:        []uuid.UUID{organization},
+		OrganizationalUnits: []uuid.UUID{unitB},
+	}, nil)
+	if err != nil {
+		t.Fatalf("ResolveFilterGraph erro = %v", err)
+	}
+	if len(filterGraph.Nodes) != 1 || filterGraph.Nodes[0].ID != organization {
+		t.Fatalf("nodes = %+v, esperado apenas a organização", filterGraph.Nodes)
+	}
+	if len(filterGraph.Links) != 0 {
+		t.Fatalf("links = %+v, esperado vazio", filterGraph.Links)
+	}
+}
+
 func TestFusekiResolveFilterGraphWithoutPageEntitiesSkipsLinks(t *testing.T) {
 	fake := &fakeFuseki{
 		t: t,
