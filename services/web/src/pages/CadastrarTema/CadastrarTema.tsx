@@ -1,34 +1,84 @@
-import { useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
 import './CadastrarTema.css'
-import type { NavigateToPage, NavigationState } from '../../types'
+import type { NavigateToPage } from '../../types'
 import { ApiError, buildProfessorThemePath, fetchJson } from '../../lib/api'
 import type { RegistryTheme } from '../../lib/types'
 import { useLinkedProfessor } from '../../hooks/useLinkedProfessor'
 
-function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
-  const location = useLocation()
-  const routeState: NavigationState | null =
-    typeof location.state === 'object' && location.state !== null
-      ? (location.state as NavigationState)
-      : null
-  const editingThemeId = routeState?.topicId ?? ''
-  const isEditing = Boolean(editingThemeId)
+interface CadastrarTemaProps {
+  onNavigate: NavigateToPage
+  mode?: 'create' | 'edit'
+  themeId?: string
+}
+
+function CadastrarTema({ onNavigate, mode = 'create', themeId = '' }: CadastrarTemaProps) {
+  const isEditing = mode === 'edit'
+  const editingThemeId = isEditing ? themeId.trim() : ''
   const {
     professor,
     loading,
     error,
     reload,
   } = useLinkedProfessor()
-  const [title, setTitle] = useState(routeState?.topicTitle ?? '')
-  const [description, setDescription] = useState(routeState?.topicDescription ?? '')
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [originalTitle, setOriginalTitle] = useState('')
+  const [originalDescription, setOriginalDescription] = useState('')
   const [titleError, setTitleError] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [themeLoading, setThemeLoading] = useState(isEditing && Boolean(editingThemeId))
+  const [themeError, setThemeError] = useState<ApiError | null>(null)
+  const [themeReloadToken, setThemeReloadToken] = useState(0)
+  const professorId = professor?.id ?? ''
+
+  useEffect(() => {
+    if (!isEditing || !professorId || !editingThemeId) return
+    const controller = new AbortController()
+    fetchJson<RegistryTheme>(buildProfessorThemePath(professorId, editingThemeId), {
+      credentials: 'include',
+      signal: controller.signal,
+    })
+      .then((theme) => {
+        if (controller.signal.aborted) return
+        setTitle(theme.title)
+        setDescription(theme.description)
+        setOriginalTitle(theme.title)
+        setOriginalDescription(theme.description)
+        setThemeError(null)
+        setThemeLoading(false)
+      })
+      .catch((fetchError: unknown) => {
+        if (controller.signal.aborted) return
+        if (fetchError instanceof DOMException && fetchError.name === 'AbortError') return
+        setThemeError(
+          fetchError instanceof ApiError
+            ? fetchError.status === 404
+              ? new ApiError(404, 'Tema não encontrado.')
+              : fetchError
+            : new ApiError(null, 'Não foi possível carregar o tema para edição.'),
+        )
+        setThemeLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [isEditing, professorId, editingThemeId, themeReloadToken])
+
+  const handleRetryTheme = () => {
+    setThemeError(null)
+    setThemeLoading(true)
+    setThemeReloadToken((token) => token + 1)
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (saving || !professor) return
+    if (
+      saving ||
+      !professor ||
+      (isEditing && (!editingThemeId || themeLoading || themeError))
+    ) {
+      return
+    }
     const trimmedTitle = title.trim()
     if (!trimmedTitle) {
       setTitleError(true)
@@ -61,10 +111,20 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
       setSubmitError(
         requestError instanceof ApiError
           ? requestError.message
-          : 'Não foi possível cadastrar o tema. Tente novamente.',
+          : isEditing
+            ? 'Não foi possível atualizar o tema. Tente novamente.'
+            : 'Não foi possível cadastrar o tema. Tente novamente.',
       )
     }
   }
+
+  const showMissingTheme = isEditing && !editingThemeId
+  const showThemeLoading = isEditing && Boolean(editingThemeId) && themeLoading
+  const showThemeError = isEditing && Boolean(editingThemeId) && themeError && !themeLoading
+  const showForm =
+    !isEditing || (Boolean(editingThemeId) && !themeLoading && !themeError)
+  const hasThemeChanges =
+    title.trim() !== originalTitle || description.trim() !== originalDescription
 
   return (
     <main className="topic-registration" id="main-content" tabIndex={-1}>
@@ -77,8 +137,17 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
       </nav>
 
       <header className="topic-page-heading">
-        <h1 id="topic-page-title">{isEditing ? 'Editar tema de TCC' : 'Adicionar tema de TCC'}</h1>
-        <p>Apresente sua proposta de pesquisa e encontre estudantes para desenvolver o TCC.</p>
+        <div className="topic-page-heading__identity">
+          <img src="/bussola.png" alt="" aria-hidden="true" />
+          <div>
+            <h1 id="topic-page-title">{isEditing ? 'Editar tema de TCC' : 'Adicionar tema de TCC'}</h1>
+            <p>
+              {isEditing
+                ? 'Atualize as informações do tema de TCC apresentado aos estudantes.'
+                : 'Apresente sua proposta de pesquisa e encontre estudantes para desenvolver o TCC.'}
+            </p>
+          </div>
+        </div>
       </header>
 
       {loading && (
@@ -101,29 +170,35 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
         </div>
       )}
 
-      {!loading && !error && professor && (
+      {!loading && !error && professor && showMissingTheme && (
+        <div className="topic-load-state" role="status">
+          <p>Nenhum tema selecionado para edição.</p>
+          <button type="button" onClick={() => onNavigate('docentes')}>
+            Voltar ao perfil
+          </button>
+        </div>
+      )}
+      {!loading && !error && professor && showThemeLoading && (
+        <p className="topic-load-state" role="status" aria-live="polite" aria-busy="true">
+          Carregando dados do tema...
+        </p>
+      )}
+      {!loading && !error && professor && showThemeError && themeError && (
+        <div className="topic-load-error" role="alert">
+          <p>{themeError.message}</p>
+          <button type="button" onClick={handleRetryTheme}>Tentar novamente</button>
+        </div>
+      )}
+
+      {!loading && !error && professor && showForm && (
         <div className="topic-registration__layout">
           <form className="topic-form" aria-labelledby="topic-page-title" onSubmit={handleSubmit}>
             <p className="topic-form__required-note">
               Campos com <span aria-hidden="true">*</span> são obrigatórios. A descrição é opcional.
             </p>
 
-            <fieldset className="topic-form__section">
-              <legend><span className="topic-step" aria-hidden="true">1</span> Dados do docente</legend>
-              <div className="topic-teacher-fields">
-                <div className="topic-field">
-                  <label htmlFor="topic-teacher-name">Nome do docente</label>
-                  <input id="topic-teacher-name" name="docente" value={professor.full_name} readOnly />
-                </div>
-                <div className="topic-field">
-                  <label htmlFor="topic-email">E-mail institucional</label>
-                  <input id="topic-email" name="email" type="email" value={professor.email} readOnly />
-                </div>
-              </div>
-            </fieldset>
-
             <fieldset className="topic-form__section topic-form__section--details">
-              <legend><span className="topic-step" aria-hidden="true">2</span> Detalhes do tema</legend>
+              <legend>Detalhes do tema</legend>
               <div className="topic-field">
                 <label htmlFor="topic-title">Tema / provável título <span aria-hidden="true">*</span></label>
                 <input
@@ -162,7 +237,11 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
             </fieldset>
 
             <div className="topic-form__footer">
-              <p>Revise os dados antes de anunciar sua proposta.</p>
+              <p>
+                {isEditing
+                  ? 'Revise os dados antes de salvar suas alterações.'
+                  : 'Revise os dados antes de anunciar sua proposta.'}
+              </p>
               <div className="topic-form__actions">
                 <button
                   className="topic-button topic-button--secondary"
@@ -175,7 +254,7 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
                 <button
                   className="topic-button topic-button--primary"
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || (isEditing && !hasThemeChanges)}
                 >
                   {saving ? (
                     <>
@@ -199,17 +278,27 @@ function CadastrarTema({ onNavigate }: { onNavigate: NavigateToPage }) {
 
           <aside className="topic-registration__sidebar" aria-label="Orientações para publicar o tema">
             <section className="topic-info-card" aria-labelledby="topic-before-title">
-              <h2 id="topic-before-title">Antes de anunciar</h2>
+              <h2 id="topic-before-title">
+                {isEditing ? 'Antes de salvar' : 'Antes de anunciar'}
+              </h2>
               <h3>Defina um título claro</h3>
               <p>Indique o problema ou oportunidade que o trabalho pretende investigar.</p>
               <h3>Descreva o tema</h3>
               <p>A descrição ajuda estudantes a entender o escopo e os objetivos da proposta.</p>
               <h3>Revise antes de enviar</h3>
-              <p>O tema fica vinculado ao seu perfil docente após o cadastro.</p>
+              <p>
+                {isEditing
+                  ? 'O tema atualizado permanece vinculado ao seu perfil docente.'
+                  : 'O tema fica vinculado ao seu perfil docente após o cadastro.'}
+              </p>
             </section>
             <section className="topic-info-card topic-info-card--note">
               <h2>Divulgação do tema</h2>
-              <p>O cadastro do tema não confirma uma orientação.</p>
+              <p>
+                {isEditing
+                  ? 'A edição do tema não altera sua disponibilidade para orientação.'
+                  : 'O cadastro do tema não confirma uma orientação.'}
+              </p>
             </section>
           </aside>
         </div>

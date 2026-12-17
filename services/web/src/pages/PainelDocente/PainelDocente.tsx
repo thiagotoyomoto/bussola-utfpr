@@ -286,11 +286,9 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   const handleEditTheme = useCallback(
     (topic: RegistryTheme) => {
       if (!selectedTeacher) return
-      onNavigate('cadastrar-tema', {
+      onNavigate('editar-tema', {
         teacherId: selectedTeacher.id,
         topicId: topic.id,
-        topicTitle: topic.title,
-        topicDescription: topic.description,
       })
     },
     [onNavigate, selectedTeacher],

@@ -10,13 +10,14 @@ import Gestao from './pages/Gestao/Gestao'
 import GestaoDocentes from './pages/GestaoDocentes/GestaoDocentes'
 import Login from './pages/Login/Login'
 import CadastrarTema from './pages/CadastrarTema/CadastrarTema'
+import EditarTema from './pages/EditarTema/EditarTema'
 import {
   ForbiddenPage,
   InternalServerErrorPage,
   NotFoundPage,
 } from './pages/Errors/ErrorPages'
 import type { NavigationPage, NavigationState, PageId, UserProfile } from './types'
-import { PAGE_PATHS } from './routes'
+import { PAGE_PATHS, buildEditThemePath } from './routes'
 import {
   fetchCurrentUser,
   logoutCurrentUser,
@@ -32,6 +33,7 @@ const pageTitles: Record<string, string> = {
   '/grafo': 'Grafo de conhecimento',
   '/perfil-docente': 'Perfil docente',
   '/docente/perfil/tema/cadastrar': 'Cadastrar tema',
+  '/docente/perfil/tema/editar': 'Editar tema',
   '/gestao': 'Gestão',
   '/gestao/docentes': 'Gestão de docentes',
   '/login': 'Entre na Bússola',
@@ -78,6 +80,12 @@ const pages: readonly NavigationPage[] = [
   {
     id: 'cadastrar-tema',
     label: 'Cadastrar tema',
+    access: ['docente'],
+    showInMenu: false,
+  },
+  {
+    id: 'editar-tema',
+    label: 'Editar tema',
     access: ['docente'],
     showInMenu: false,
   },
@@ -142,8 +150,17 @@ function AppRoutes({
 }) {
   const navigate = useNavigate()
   const goTo = useCallback(
-    (page: PageId, state?: NavigationState) =>
-      navigate(PAGE_PATHS[page], state ? { state } : undefined),
+    (page: PageId, state?: NavigationState) => {
+      if (page === 'editar-tema') {
+        const topicId = state?.topicId?.trim()
+        navigate(
+          topicId ? buildEditThemePath(topicId) : PAGE_PATHS.docentes,
+          state ? { state } : undefined,
+        )
+        return
+      }
+      navigate(PAGE_PATHS[page], state ? { state } : undefined)
+    },
     [navigate],
   )
   const goToLogin = useCallback(() => {
@@ -211,6 +228,14 @@ function AppRoutes({
       <Route
         path="/cadastrar-tema"
         element={<Navigate to="/docente/perfil/tema/cadastrar" replace />}
+      />
+      <Route
+        path="/docente/perfil/tema/:topicId/editar"
+        element={
+          <ProtectedPage page="editar-tema" profile={profile} onSignIn={goToLogin}>
+            <EditarTema onNavigate={goTo} />
+          </ProtectedPage>
+        }
       />
       <Route
         path="/gestao"

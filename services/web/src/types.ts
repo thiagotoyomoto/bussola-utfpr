@@ -8,6 +8,7 @@ export type PageId =
   | 'encontrar-orientacao'
   | 'perfil-docente'
   | 'cadastrar-tema'
+  | 'editar-tema'
   | 'gestao'
   | 'gestao-docentes'
 
