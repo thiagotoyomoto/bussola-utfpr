@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Maximize, ZoomIn, ZoomOut } from 'lucide-react'
-import type { GraphCanvasRef, InternalGraphNode } from 'reagraph'
+import type { GraphCanvasProps, GraphCanvasRef, InternalGraphNode } from 'reagraph'
 import type { GraphEdge, GraphNode, GraphNodeType } from '../lib/types'
 import {
   API_NODE_COLORS,
@@ -223,7 +223,18 @@ export default function ApiGraphView({
 
   // Identidade estável: `layoutOverrides` inline recriaria o objeto a cada
   // render e o `useGraph` do Reagraph refaria o layout, desfazendo o arraste.
-  const layoutOverrides = useMemo(() => ({ radius: 80, concentricSpacing: 150 }), [])
+  const layoutOverrides = useMemo(
+    () =>
+      ({
+        iterations: 100,
+        gravity: 1,
+        scalingRatio: 100,
+        adjustSizes: true,
+        barnesHutOptimize: true,
+        barnesHutTheta: 0.5,
+      }) as unknown as NonNullable<GraphCanvasProps['layoutOverrides']>,
+    [],
+  )
   const glOptions = useMemo(() => ({ preserveDrawingBuffer: true }), [])
 
   const handleGraphReady = useCallback((graph: GraphCanvasRef | null) => {
@@ -428,8 +439,8 @@ export default function ApiGraphView({
               </button>
             </div>
             <p className="visually-hidden" role="status">
-              Layout concêntrico 2D: organização ao centro, seguida por unidades
-              organizacionais, docentes, áreas de conhecimento e temas de TCC nos raios externos.
+              Layout ForceAtlas 2: os nós se organizam conforme as conexões entre
+              organização, unidades organizacionais, docentes, áreas de conhecimento e temas de TCC.
               Temas e publicações começam ocultos; clique em um docente para selecioná-lo e
               escolher o que expandir. Rótulos das arestas aparecem ao aproximar o zoom.
             </p>
@@ -443,7 +454,7 @@ export default function ApiGraphView({
               <ReagraphCanvas
                 nodes={reagraphNodes}
                 edges={reagraphEdges}
-                layoutType="concentric2d"
+                layoutType="forceatlas2"
                 layoutOverrides={layoutOverrides}
                 labelType={showEdgeLabels ? 'all' : 'nodes'}
                 edgeLabelPosition="inline"

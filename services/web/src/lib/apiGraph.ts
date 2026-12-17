@@ -5,7 +5,7 @@ import type { GraphEdge, GraphNode, GraphNodeType } from './types'
  * (`reagraph@4.32` com `peerDependencies.react >= 16`, em uso na página
  * `/grafo`), então não há necessidade de fallback para
  * `react-force-graph-2d`. Não criamos layout proprietário: usamos
- * `concentric2d` do Reagraph (Concentric 2D).
+ * `forceatlas2` do Reagraph (Force Atlas 2).
  */
 
 export const API_NODE_COLORS: Record<GraphNodeType, string> = {
@@ -142,10 +142,9 @@ export function toApiReagraphNodes(nodes: GraphNode[]): ApiReagraphNode[] {
 }
 
 /**
- * Anel do `concentric2d` por tipo de nó (lido via `data.level`):
- * organização no centro (0), unidades no 1º raio, docentes no 2º,
- * áreas de conhecimento no 3º e temas de TCC, publicações,
- * disponibilidades (ou tipos futuros) no 4º.
+ * Nível hierárquico do tipo de nó (metadado em `data.level`):
+ * organização (0), unidades (1), docentes (2), áreas de conhecimento (3)
+ * e temas de TCC, publicações, disponibilidades (ou tipos futuros) (4).
  */
 export function levelForKind(kind: string): number {
   switch (kind) {
