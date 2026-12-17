@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
-import { FilterX, Search } from 'lucide-react'
+import { FilterX, LoaderCircle, Pencil, Search, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import './PainelDocente.css'
 import type { NavigateToPage, NavigationState } from '../../types'
@@ -8,12 +8,14 @@ import type {
   AcademicTerm,
   RegistryAvailability,
   RegistryPublication,
+  RegistryTheme,
   SearchGraphFilters,
 } from '../../lib/types'
 import {
   ApiError,
   buildAcademicTermListPath,
   buildProfessorAvailabilityPath,
+  buildProfessorThemePath,
   fetchJson,
 } from '../../lib/api'
 import {
@@ -25,6 +27,18 @@ import { DataTable } from '../../components/data-table'
 import type { DataTableFeatures } from '../../components/data-table-features'
 import MultiSelect from '../../components/MultiSelect'
 import { Toast } from '../../components/Toast'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../components/ui/alert-dialog'
+import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
 import {
   Tooltip,
   TooltipContent,
@@ -71,6 +85,101 @@ const publicationColumns = publicationColumnHelper.columns([
     ),
   }),
 ])
+
+const topicColumnHelper = createColumnHelper<DataTableFeatures, RegistryTheme>()
+
+interface CreateTopicColumnsOptions {
+  onEdit: (topic: RegistryTheme) => void
+  onDelete: (topic: RegistryTheme) => void
+  deletingThemeId: string | null
+}
+
+function createTopicColumns({
+  onEdit,
+  onDelete,
+  deletingThemeId,
+}: CreateTopicColumnsOptions) {
+  return topicColumnHelper.columns([
+    topicColumnHelper.accessor('title', {
+      header: 'Tema',
+      cell: ({ getValue }) => (
+        <span className="topic-table__text font-semibold text-foreground">
+          {getValue()}
+        </span>
+      ),
+    }),
+    topicColumnHelper.accessor('description', {
+      header: 'Descrição',
+      cell: ({ getValue }) => {
+        const description = getValue()
+        return (
+          <span
+            className={
+              description
+                ? 'topic-table__text text-foreground'
+                : 'topic-table__text text-muted-foreground'
+            }
+          >
+            {description || 'Descrição não informada.'}
+          </span>
+        )
+      },
+    }),
+    topicColumnHelper.display({
+      id: 'actions',
+      header: 'Ações',
+      cell: ({ row }) => {
+        const isDeleting = deletingThemeId === row.original.id
+        return (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={`Editar tema ${row.original.title}`}
+                    disabled={deletingThemeId !== null}
+                    onClick={() => onEdit(row.original)}
+                  />
+                }
+              >
+                <Pencil aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>Editar tema</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon-sm"
+                    aria-label={`Deletar tema ${row.original.title}`}
+                    disabled={deletingThemeId !== null}
+                    onClick={() => onDelete(row.original)}
+                  />
+                }
+              >
+                {isDeleting ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 aria-hidden="true" />
+                )}
+              </TooltipTrigger>
+              <TooltipContent>
+                {isDeleting ? 'Deletando tema...' : 'Deletar tema'}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )
+      },
+    }),
+  ])
+}
+
+const DELETE_CONFIRMATION_WORD = 'deletar'
 
 const EMPTY_FILTERS: SearchGraphFilters = {
   knowledgeAreaIds: [],
@@ -124,7 +233,13 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   const [publicationPageSize, setPublicationPageSize] = useState(10)
   const [availabilityOverride, setAvailabilityOverride] = useState<AvailabilityOverride | null>(null)
   const [availabilitySaving, setAvailabilitySaving] = useState(false)
+  const [themeToDelete, setThemeToDelete] = useState<RegistryTheme | null>(null)
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
+  const [deletingThemeId, setDeletingThemeId] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
+  const deleteConfirmationInputId = useId()
+  const canConfirmDelete =
+    deleteConfirmation.trim() === DELETE_CONFIRMATION_WORD
   const toastSequence = useRef(0)
   const closeToast = useCallback(() => setToast(null), [])
   const showToast = (variant: ToastState['variant'], message: string) => {
@@ -167,6 +282,70 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
     enabled: Boolean(selectedTeacher?.id),
   })
   const topics = themes.filter((topic) => topic.active !== false)
+
+  const handleEditTheme = useCallback(
+    (topic: RegistryTheme) => {
+      if (!selectedTeacher) return
+      onNavigate('cadastrar-tema', {
+        teacherId: selectedTeacher.id,
+        topicId: topic.id,
+        topicTitle: topic.title,
+        topicDescription: topic.description,
+      })
+    },
+    [onNavigate, selectedTeacher],
+  )
+
+  const handleDeleteTheme = useCallback((topic: RegistryTheme) => {
+    setThemeToDelete(topic)
+  }, [])
+
+  const handleConfirmDeleteTheme = async () => {
+    if (
+      !canConfirmDelete ||
+      !themeToDelete ||
+      !selectedTeacher ||
+      deletingThemeId !== null
+    ) {
+      return
+    }
+    const topic = themeToDelete
+    setDeleteConfirmation('')
+    setThemeToDelete(null)
+    setDeletingThemeId(topic.id)
+    try {
+      await fetchJson<RegistryTheme>(
+        buildProfessorThemePath(selectedTeacher.id, topic.id),
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ active: false }),
+        },
+      )
+      showToast('success', 'Tema deletado com sucesso.')
+      reloadThemes()
+    } catch (requestError: unknown) {
+      showToast(
+        'error',
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Não foi possível deletar o tema. Tente novamente.',
+      )
+    } finally {
+      setDeletingThemeId(null)
+    }
+  }
+
+  const topicColumns = useMemo(
+    () =>
+      createTopicColumns({
+        onEdit: handleEditTheme,
+        onDelete: handleDeleteTheme,
+        deletingThemeId,
+      }),
+    [handleEditTheme, handleDeleteTheme, deletingThemeId],
+  )
 
   const currentOverride =
     selectedTeacher && availabilityOverride?.professorId === selectedTeacher.id
@@ -491,23 +670,20 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                     Tentar novamente
                   </button>
                 </div>
-              ) : themesLoading && topics.length === 0 ? (
-                <p className="dashboard-empty-state" role="status" aria-busy="true">
-                  Carregando temas do docente...
-                </p>
-              ) : topics.length > 0 ? (
-                <ul className="topic-list" aria-label={`Temas ativos de ${selectedTeacher.name}`}>
-                  {topics.map((topic) => (
-                    <li className="topic-item" key={topic.id}>
-                      <div className="topic-item__details">
-                        <h3>{topic.title}</h3>
-                        <p>{topic.description || 'Descrição não informada.'}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
               ) : (
-                <p className="dashboard-empty-state">Nenhum tema ativo informado para este docente.</p>
+                <DataTable
+                  columns={topicColumns}
+                  data={topics}
+                  loading={themesLoading}
+                  caption={`Temas ativos de ${selectedTeacher.name}`}
+                  emptyMessage="Nenhum tema ativo informado para este docente."
+                  regionLabel={`Temas ativos de ${selectedTeacher.name}`}
+                  itemLabel={{
+                    singular: 'tema',
+                    plural: 'temas',
+                    empty: 'Nenhum tema para exibir.',
+                  }}
+                />
               )}
             </section>
 
@@ -679,6 +855,60 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
             </section>
         </div>
       )}
+
+      <AlertDialog
+        open={themeToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingThemeId === null) {
+            setDeleteConfirmation('')
+            setThemeToDelete(null)
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deletar tema?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja deletar este tema? Essa ação não pode ser
+              desfeita. Para confirmar, digite{' '}
+              <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                {DELETE_CONFIRMATION_WORD}
+              </code>{' '}
+              abaixo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="grid gap-1.5">
+            <label
+              htmlFor={deleteConfirmationInputId}
+              className="text-sm font-medium text-foreground"
+            >
+              Digite “{DELETE_CONFIRMATION_WORD}” para confirmar
+            </label>
+            <Input
+              id={deleteConfirmationInputId}
+              value={deleteConfirmation}
+              onChange={(event) => setDeleteConfirmation(event.target.value)}
+              autoComplete="off"
+              autoFocus
+              disabled={deletingThemeId !== null}
+              placeholder={DELETE_CONFIRMATION_WORD}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingThemeId !== null}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              type="button"
+              variant="destructive"
+              disabled={!canConfirmDelete || deletingThemeId !== null}
+              onClick={handleConfirmDeleteTheme}
+            >
+              {deletingThemeId !== null ? 'Deletando...' : 'Deletar'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {toast && (
         <Toast
