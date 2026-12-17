@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, fetchJson } from '../lib/api'
 import type { RegistryProfessor } from '../lib/types'
 
+interface UseLinkedProfessorArgs {
+  /** Quando `false`, nenhuma requisição é feita e o resultado fica vazio. */
+  enabled?: boolean
+}
+
 interface UseLinkedProfessorResult {
   professor: RegistryProfessor | null
   loading: boolean
@@ -14,22 +19,27 @@ interface UseLinkedProfessorResult {
  * `GET /registry/v1/professor/by-user`. A associação vive no registry
  * (`registry.professor_user`); 404 significa que não há vínculo.
  */
-export function useLinkedProfessor(): UseLinkedProfessorResult {
+export function useLinkedProfessor({
+  enabled = true,
+}: UseLinkedProfessorArgs = {}): UseLinkedProfessorResult {
   const [professor, setProfessor] = useState<RegistryProfessor | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<ApiError | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const requestId = useRef(0)
 
-  const [previousToken, setPreviousToken] = useState(reloadToken)
-  if (previousToken !== reloadToken) {
-    setPreviousToken(reloadToken)
-    setLoading(true)
+  const requestKey = `${enabled ? 'on' : 'off'}|${reloadToken}`
+  const [prevKey, setPrevKey] = useState('')
+  if (prevKey !== requestKey) {
+    setPrevKey(requestKey)
+    setLoading(enabled)
     setError(null)
+    if (!enabled) setProfessor(null)
   }
 
   useEffect(() => {
     const controller = new AbortController()
+    if (!enabled) return () => controller.abort()
     const current = ++requestId.current
 
     fetchJson<RegistryProfessor>('/registry/v1/professor/by-user', {
@@ -59,7 +69,7 @@ export function useLinkedProfessor(): UseLinkedProfessorResult {
       })
 
     return () => controller.abort()
-  }, [reloadToken])
+  }, [enabled, requestKey])
 
   return {
     professor,

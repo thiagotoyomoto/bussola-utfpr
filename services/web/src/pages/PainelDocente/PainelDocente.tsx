@@ -1,9 +1,9 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
-import { FilterX, LoaderCircle, Pencil, Search, Trash2 } from 'lucide-react'
+import { Eye, FilterX, LoaderCircle, Pencil, Search, Send, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import './PainelDocente.css'
-import type { NavigateToPage, NavigationState } from '../../types'
+import type { NavigateToPage, NavigationState, UserProfile } from '../../types'
 import type {
   AcademicTerm,
   RegistryAvailability,
@@ -89,23 +89,33 @@ const publicationColumns = publicationColumnHelper.columns([
 const topicColumnHelper = createColumnHelper<DataTableFeatures, RegistryTheme>()
 
 interface CreateTopicColumnsOptions {
+  onView: (topic: RegistryTheme) => void
   onEdit: (topic: RegistryTheme) => void
   onDelete: (topic: RegistryTheme) => void
+  onApply: (topic: RegistryTheme) => void
   deletingThemeId: string | null
+  mode: 'manage' | 'apply'
 }
 
 function createTopicColumns({
+  onView,
   onEdit,
   onDelete,
+  onApply,
   deletingThemeId,
+  mode,
 }: CreateTopicColumnsOptions) {
   return topicColumnHelper.columns([
     topicColumnHelper.accessor('title', {
       header: 'Tema',
-      cell: ({ getValue }) => (
-        <span className="topic-table__text font-semibold text-foreground">
+      cell: ({ getValue, row }) => (
+        <button
+          type="button"
+          className="topic-title-link font-semibold text-foreground"
+          onClick={() => onView(row.original)}
+        >
           {getValue()}
-        </span>
+        </button>
       ),
     }),
     topicColumnHelper.accessor('description', {
@@ -129,9 +139,48 @@ function createTopicColumns({
       id: 'actions',
       header: 'Ações',
       cell: ({ row }) => {
+        if (mode === 'apply') {
+          return (
+            <div className="flex flex-nowrap items-center justify-end gap-2">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={`Visualizar tema ${row.original.title}`}
+                      onClick={() => onView(row.original)}
+                    />
+                  }
+                >
+                  <Eye aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>Visualizar tema</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      className="border-[#321e4b] bg-[#ffd54f] text-[#321e4b] hover:bg-[#ffd54f]/85"
+                      aria-label={`Enviar candidatura para o tema ${row.original.title}`}
+                      onClick={() => onApply(row.original)}
+                    />
+                  }
+                >
+                  <Send aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>Enviar candidatura</TooltipContent>
+              </Tooltip>
+            </div>
+          )
+        }
         const isDeleting = deletingThemeId === row.original.id
         return (
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-nowrap items-center justify-end gap-2">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -207,19 +256,29 @@ interface ToastState {
   message: string
 }
 
-function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
+function PainelDocente({
+  profile,
+  onNavigate,
+}: {
+  profile: UserProfile
+  onNavigate: NavigateToPage
+}) {
+  const isStudent = profile === 'student'
   const location = useLocation()
   const routeState: NavigationState | null =
     typeof location.state === 'object' && location.state !== null
       ? (location.state as NavigationState)
       : null
   const notice = routeState?.notice ?? ''
+  const routeTeacherId = routeState?.teacherId ?? ''
+  const isTeacherProfilePage = isStudent || Boolean(routeTeacherId)
   const {
     professor: linkedProfessor,
     loading: linkedLoading,
     error: linkedError,
     reload: reloadLinkedProfessor,
-  } = useLinkedProfessor()
+  } = useLinkedProfessor({ enabled: !isTeacherProfilePage })
+  const [selectedTeacherId, setSelectedTeacherId] = useState('')
   const [searchReloadToken, setSearchReloadToken] = useState(0)
   const [publicationNameFilter, setPublicationNameFilter] = useState('')
   const [appliedPublicationNameFilter, setAppliedPublicationNameFilter] = useState('')
@@ -248,11 +307,13 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   }
 
   const filters = useMemo<SearchGraphFilters>(
-    () => ({
-      ...EMPTY_FILTERS,
-      professorId: linkedProfessor?.id ?? '',
-    }),
-    [linkedProfessor?.id],
+    () => isTeacherProfilePage
+      ? EMPTY_FILTERS
+      : {
+          ...EMPTY_FILTERS,
+          professorId: linkedProfessor?.id ?? '',
+        },
+    [isTeacherProfilePage, linkedProfessor?.id],
   )
   const {
     professors,
@@ -263,13 +324,18 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
     page: 1,
     pageSize: 100,
     reloadToken: searchReloadToken,
-    enabled: Boolean(linkedProfessor?.id),
+    enabled: isTeacherProfilePage || Boolean(linkedProfessor?.id),
   })
 
-  const loading = linkedLoading || (Boolean(linkedProfessor?.id) && searchLoading)
-  const error = linkedError ?? searchError
-  const selectedTeacher = linkedProfessor
-    ? professors.find((professor) => professor.id === linkedProfessor.id)
+  const loading = isTeacherProfilePage
+    ? searchLoading
+    : linkedLoading || (Boolean(linkedProfessor?.id) && searchLoading)
+  const error = isTeacherProfilePage ? searchError : linkedError ?? searchError
+  const activeTeacherId = isTeacherProfilePage
+    ? routeTeacherId || selectedTeacherId
+    : linkedProfessor?.id ?? ''
+  const selectedTeacher = activeTeacherId
+    ? professors.find((professor) => professor.id === activeTeacherId)
     : undefined
 
   const {
@@ -282,6 +348,17 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
     enabled: Boolean(selectedTeacher?.id),
   })
   const topics = themes.filter((topic) => topic.active !== false)
+
+  const handleViewTheme = useCallback(
+    (topic: RegistryTheme) => {
+      if (!selectedTeacher) return
+      onNavigate('visualizar-tema', {
+        teacherId: selectedTeacher.id,
+        topicId: topic.id,
+      })
+    },
+    [onNavigate, selectedTeacher],
+  )
 
   const handleEditTheme = useCallback(
     (topic: RegistryTheme) => {
@@ -297,6 +374,17 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   const handleDeleteTheme = useCallback((topic: RegistryTheme) => {
     setThemeToDelete(topic)
   }, [])
+
+  const handleApplyTheme = useCallback(
+    (topic: RegistryTheme) => {
+      if (!selectedTeacher) return
+      onNavigate('candidatura', {
+        teacherId: selectedTeacher.id,
+        topicTitle: topic.title,
+      })
+    },
+    [onNavigate, selectedTeacher],
+  )
 
   const handleConfirmDeleteTheme = async () => {
     if (
@@ -338,11 +426,21 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   const topicColumns = useMemo(
     () =>
       createTopicColumns({
+        onView: handleViewTheme,
         onEdit: handleEditTheme,
         onDelete: handleDeleteTheme,
+        onApply: handleApplyTheme,
         deletingThemeId,
+        mode: isStudent ? 'apply' : 'manage',
       }),
-    [handleEditTheme, handleDeleteTheme, deletingThemeId],
+    [
+      handleViewTheme,
+      handleEditTheme,
+      handleDeleteTheme,
+      handleApplyTheme,
+      deletingThemeId,
+      isStudent,
+    ],
   )
 
   const currentOverride =
@@ -364,6 +462,13 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
         ? linkedCurrentAvailability.status === 'available'
         : null
   const currentAvailable = currentOverride ? currentOverride.available : baseAvailable
+  const canEditAvailability =
+    !isStudent &&
+    Boolean(
+      linkedProfessor &&
+      selectedTeacher &&
+      linkedProfessor.id === selectedTeacher.id,
+    )
 
   const handleAvailabilityChange = async () => {
     if (!selectedTeacher || !linkedProfessor || availabilitySaving) return
@@ -522,7 +627,7 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
   }
 
   const handleRetry = () => {
-    reloadLinkedProfessor()
+    if (!isTeacherProfilePage) reloadLinkedProfessor()
     setSearchReloadToken((token) => token + 1)
   }
 
@@ -560,19 +665,65 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
           </button>
         </div>
       )}
-      {!loading && !error && !linkedProfessor && (
+      {!loading && !error && isTeacherProfilePage && !selectedTeacher && (
+        professors.length === 0 ? (
+          <p className="dashboard-load-state" role="status">
+            Nenhum docente foi encontrado.
+          </p>
+        ) : routeTeacherId ? (
+          <p className="dashboard-load-state" role="status">
+            O perfil docente solicitado não foi encontrado na lista carregada.
+          </p>
+        ) : (
+          <div className="docente-profile-picker">
+            <label htmlFor="profile-teacher">
+              Selecione um docente para consultar o perfil
+            </label>
+            <select
+              id="profile-teacher"
+              value={selectedTeacherId}
+              onChange={(event) => setSelectedTeacherId(event.target.value)}
+            >
+              <option value="">Selecione um docente</option>
+              {professors.map((professor) => (
+                <option key={professor.id} value={professor.id}>
+                  {professor.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )
+      )}
+      {!loading && !error && !isTeacherProfilePage && !linkedProfessor && (
         <p className="dashboard-load-state" role="status">
           Seu usuário não está vinculado a um cadastro docente.
         </p>
       )}
-      {!loading && !error && linkedProfessor && !selectedTeacher && (
+      {!loading && !error && !isTeacherProfilePage && linkedProfessor && !selectedTeacher && (
         <p className="dashboard-load-state" role="status">
           Não foi possível localizar os dados do docente vinculado.
         </p>
       )}
 
       {!loading && !error && selectedTeacher && (
-        <div className="docentes-layout">
+        <>
+          {isTeacherProfilePage && !routeTeacherId && (
+            <div className="docente-profile-picker">
+              <label htmlFor="profile-teacher">Docente do perfil</label>
+              <select
+                id="profile-teacher"
+                value={selectedTeacherId}
+                onChange={(event) => setSelectedTeacherId(event.target.value)}
+              >
+                {professors.map((professor) => (
+                  <option key={professor.id} value={professor.id}>
+                    {professor.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="docentes-layout">
           <div className="docentes-top-row">
             <section className="dashboard-card availability-card" aria-label="Disponibilidade para orientação de TCC">
               <div className="dashboard-card__heading">
@@ -608,15 +759,17 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                     </div>
                   </div>
                 </div>
-                <button
-                  className="dashboard-button dashboard-button--primary"
-                  type="button"
-                  onClick={handleAvailabilityChange}
-                  disabled={availabilitySaving}
-                  aria-busy={availabilitySaving}
-                >
-                  Alterar disponibilidade
-                </button>
+                {canEditAvailability && (
+                  <button
+                    className="dashboard-button dashboard-button--primary"
+                    type="button"
+                    onClick={handleAvailabilityChange}
+                    disabled={availabilitySaving}
+                    aria-busy={availabilitySaving}
+                  >
+                    Alterar disponibilidade
+                  </button>
+                )}
               </div>
             </section>
 
@@ -651,15 +804,27 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                       : `${topics.length} temas ativos cadastrados.`}
                   </p>
                 </div>
-                <button
-                  className="dashboard-button dashboard-button--primary"
-                  type="button"
-                  onClick={() =>
-                    onNavigate('cadastrar-tema', { teacherId: selectedTeacher.id })
-                  }
-                >
-                  Adicionar tema
-                </button>
+                {isStudent ? (
+                  <button
+                    className="dashboard-button dashboard-button--primary"
+                    type="button"
+                    onClick={() =>
+                      onNavigate('candidatura', { teacherId: selectedTeacher.id })
+                    }
+                  >
+                    Enviar candidatura para um novo tema
+                  </button>
+                ) : (
+                  <button
+                    className="dashboard-button dashboard-button--primary"
+                    type="button"
+                    onClick={() =>
+                      onNavigate('cadastrar-tema', { teacherId: selectedTeacher.id })
+                    }
+                  >
+                    Adicionar tema
+                  </button>
+                )}
               </div>
               {themesError && !themesLoading ? (
                 <div className="dashboard-load-error" role="alert">
@@ -851,9 +1016,11 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
                 />
               )}
             </section>
-        </div>
+          </div>
+        </>
       )}
 
+      {!isStudent && (
       <AlertDialog
         open={themeToDelete !== null}
         onOpenChange={(open) => {
@@ -907,6 +1074,7 @@ function PainelDocente({ onNavigate }: { onNavigate: NavigateToPage }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      )}
 
       {toast && (
         <Toast

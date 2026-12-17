@@ -73,7 +73,7 @@ export function createTeacherColumns({
                     size="icon-sm"
                     aria-label={`Ver perfil de ${row.original.name}`}
                     onClick={() =>
-                      onNavigate("perfil-docente", {
+                      onNavigate("docentes", {
                         teacherId: row.original.id,
                       })
                     }

@@ -139,7 +139,7 @@ function Candidatura({ onNavigate, user }: { onNavigate: NavigateToPage; user?: 
   }
 
   const navigateToProfile = () =>
-    onNavigate('perfil-docente', teacher ? { teacherId: teacher.id } : undefined)
+    onNavigate('docentes', teacher ? { teacherId: teacher.id } : undefined)
 
   return (
     <main className="student-application" id="main-content" tabIndex={-1}>

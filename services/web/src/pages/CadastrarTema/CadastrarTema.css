@@ -191,6 +191,26 @@
   color: #777181;
 }
 
+.topic-field .topic-view__value {
+  background: #fff;
+  border: 0.0625rem solid #9583a8;
+  border-radius: var(--radius);
+  color: var(--text);
+  margin: 0;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+  white-space: pre-wrap;
+}
+
+.topic-field .topic-view__value--description {
+  min-height: 6.5rem;
+}
+
+.topic-field .topic-view__value--empty {
+  color: var(--text-soft);
+}
+
 .topic-field textarea {
   min-height: 6.5rem;
   resize: vertical;

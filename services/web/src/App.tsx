@@ -5,19 +5,19 @@ import QuemSomos from './pages/QuemSomos/QuemSomos'
 import PainelDocente from './pages/PainelDocente/PainelDocente'
 import Candidatura from './pages/Candidatura/Candidatura'
 import GrafoConhecimento from './pages/GrafoConhecimento/GrafoConhecimento'
-import PerfilDocente from './pages/PerfilDocente/PerfilDocente'
 import Gestao from './pages/Gestao/Gestao'
 import GestaoDocentes from './pages/GestaoDocentes/GestaoDocentes'
 import Login from './pages/Login/Login'
 import CadastrarTema from './pages/CadastrarTema/CadastrarTema'
 import EditarTema from './pages/EditarTema/EditarTema'
+import VisualizarTema from './pages/VisualizarTema/VisualizarTema'
 import {
   ForbiddenPage,
   InternalServerErrorPage,
   NotFoundPage,
 } from './pages/Errors/ErrorPages'
 import type { NavigationPage, NavigationState, PageId, UserProfile } from './types'
-import { PAGE_PATHS, buildEditThemePath } from './routes'
+import { PAGE_PATHS, buildEditThemePath, buildViewThemePath } from './routes'
 import {
   fetchCurrentUser,
   logoutCurrentUser,
@@ -31,7 +31,6 @@ const pageTitles: Record<string, string> = {
   '/docente/perfil': 'Perfil',
   '/candidatura': 'Candidatura para orientação',
   '/grafo': 'Grafo de conhecimento',
-  '/perfil-docente': 'Perfil docente',
   '/docente/perfil/tema/cadastrar': 'Cadastrar tema',
   '/docente/perfil/tema/editar': 'Editar tema',
   '/gestao': 'Gestão',
@@ -52,7 +51,7 @@ const pages: readonly NavigationPage[] = [
   {
     id: 'docentes',
     label: 'Perfil',
-    access: ['docente', 'coordenador'],
+    access: ['student', 'docente', 'coordenador'],
   },
   {
     id: 'candidatura',
@@ -72,12 +71,6 @@ const pages: readonly NavigationPage[] = [
     access: ['student', 'docente', 'coordenador'],
   },
   {
-    id: 'perfil-docente',
-    label: 'Perfil docente',
-    access: ['student', 'docente', 'coordenador'],
-    showInMenu: false,
-  },
-  {
     id: 'cadastrar-tema',
     label: 'Cadastrar tema',
     access: ['docente'],
@@ -87,6 +80,12 @@ const pages: readonly NavigationPage[] = [
     id: 'editar-tema',
     label: 'Editar tema',
     access: ['docente'],
+    showInMenu: false,
+  },
+  {
+    id: 'visualizar-tema',
+    label: 'Visualizar tema',
+    access: ['student', 'docente', 'coordenador'],
     showInMenu: false,
   },
   {
@@ -159,6 +158,14 @@ function AppRoutes({
         )
         return
       }
+      if (page === 'visualizar-tema') {
+        const topicId = state?.topicId?.trim()
+        navigate(
+          topicId ? buildViewThemePath(topicId) : PAGE_PATHS.docentes,
+          state ? { state } : undefined,
+        )
+        return
+      }
       navigate(PAGE_PATHS[page], state ? { state } : undefined)
     },
     [navigate],
@@ -184,7 +191,7 @@ function AppRoutes({
         path="/docente/perfil"
         element={
           <ProtectedPage page="docentes" profile={profile} onSignIn={goToLogin}>
-            <PainelDocente onNavigate={goTo} />
+            <PainelDocente profile={profile} onNavigate={goTo} />
           </ProtectedPage>
         }
       />
@@ -210,14 +217,6 @@ function AppRoutes({
         element={<Navigate to="/grafo" replace />}
       />
       <Route
-        path="/perfil-docente"
-        element={
-          <ProtectedPage page="perfil-docente" profile={profile} onSignIn={goToLogin}>
-            <PerfilDocente profile={profile} onNavigate={goTo} />
-          </ProtectedPage>
-        }
-      />
-      <Route
         path="/docente/perfil/tema/cadastrar"
         element={
           <ProtectedPage page="cadastrar-tema" profile={profile} onSignIn={goToLogin}>
@@ -234,6 +233,14 @@ function AppRoutes({
         element={
           <ProtectedPage page="editar-tema" profile={profile} onSignIn={goToLogin}>
             <EditarTema onNavigate={goTo} />
+          </ProtectedPage>
+        }
+      />
+      <Route
+        path="/docente/perfil/tema/:themeId"
+        element={
+          <ProtectedPage page="visualizar-tema" profile={profile} onSignIn={goToLogin}>
+            <VisualizarTema onNavigate={goTo} />
           </ProtectedPage>
         }
       />
@@ -293,7 +300,12 @@ function App() {
     : 'guest'
 
   const visiblePages = pages
-    .filter((page) => page.access.includes(profile) && page.showInMenu !== false)
+    .filter(
+      (page) =>
+        page.access.includes(profile) &&
+        page.showInMenu !== false &&
+        !(profile === 'student' && page.id === 'docentes'),
+    )
     .map((page) =>
       profile !== 'student' && page.id === 'encontrar-orientacao'
         ? { ...page, label: 'Pesquisar' }

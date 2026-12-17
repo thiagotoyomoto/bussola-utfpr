@@ -430,6 +430,24 @@
   margin-top: 0.75rem;
 }
 
+.topic-title-link {
+  background: transparent;
+  border: 0;
+  color: #321e4b;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  white-space: normal;
+}
+
+.topic-title-link:hover {
+  color: var(--brand);
+  filter: brightness(0.85);
+}
+
 .topic-table__text {
   display: -webkit-box;
   -webkit-box-orient: vertical;

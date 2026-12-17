@@ -6,9 +6,9 @@ export type PageId =
   | 'candidatura'
   | 'grafo'
   | 'encontrar-orientacao'
-  | 'perfil-docente'
   | 'cadastrar-tema'
   | 'editar-tema'
+  | 'visualizar-tema'
   | 'gestao'
   | 'gestao-docentes'
 

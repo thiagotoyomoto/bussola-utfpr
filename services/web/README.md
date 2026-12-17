@@ -23,10 +23,11 @@ npm run build
 - `/`: apresentação
 - `/encontrar-orientacao`: redireciona à busca no grafo
 - `/grafo`: busca de docentes, áreas de interesse e disponibilidade para TCC
-- `/perfil-docente`: perfil docente
+- `/docente/perfil`: perfil docente
 - `/candidatura`: formulário de candidatura
-- `/docentes`: painel docente
+- `/docente/perfil/tema/:themeId`: visualização completa de tema
 - `/docente/perfil/tema/cadastrar`: cadastro de tema
+- `/docente/perfil/tema/:topicId/editar`: edição de tema
 - `/gestao`: painel de coordenação
 - `/403`, `/404` e `/500`: estados de erro
 
